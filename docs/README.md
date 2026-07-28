@@ -16,7 +16,8 @@ Plataforma de **ranking e desafios de tênis** do TCC. App web (Next.js 16 / App
 
 - [`ARQUITETURA.md`](./ARQUITETURA.md) — visão geral da stack, fluxo de request, camadas e decisões.
 - [`GLOSSARIO.md`](./GLOSSARIO.md) — termos do domínio (ponto azul, desafio de acesso, WO, rodada, snapshot…).
-- [`DEPLOY_COOLIFY.md`](./DEPLOY_COOLIFY.md) — guia de deploy em produção (Coolify + Supabase + MinIO).
+- [`DEPLOY_COOLIFY.md`](./DEPLOY_COOLIFY.md) — guia de deploy em produção **hoje** (Coolify + Supabase + MinIO).
+- [`DEPLOY_EASYPANEL.md`](./DEPLOY_EASYPANEL.md) — guia da **migração planejada** para o EasyPanel (ainda não executada).
 
 ## Índice rápido
 
