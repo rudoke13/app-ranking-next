@@ -25,10 +25,19 @@ export const isPendingChallengeStatus = (status: string) => PENDING_STATUSES.has
 
 // R7: desafio do mês ainda sem resultado (agendado ou aceito) vira W.O. duplo
 // quando o admin salva o mês. Cancelados e recusados ficam de fora.
+// R9: o desafio guarda, no evento de criação, se era de acesso.
+export function accessFromCreatedEvent(payload: unknown): boolean | null {
+  if (!payload || typeof payload !== "object") return null
+  const value = (payload as { access?: unknown }).access
+  return typeof value === "boolean" ? value : null
+}
+
 export function buildMonthEvents(
   rows: MonthChallengeRow[],
   options: {
     accessByUser: Map<number, boolean>
+    // O que o desafio guardou ao ser criado; desafio antigo cai no cadastro.
+    accessByChallenge?: Map<number, boolean>
     accessLimit: number | null
     adminCreatedIds: Set<number>
   }
@@ -51,7 +60,9 @@ export function buildMonthEvents(
         : winner === "challenged"
         ? "challenger_loss"
         : "double_wo"
-    const isAccess = Boolean(options.accessByUser.get(row.challenger_id))
+    const isAccess = Boolean(
+      options.accessByChallenge?.get(row.id) ?? options.accessByUser.get(row.challenger_id)
+    )
 
     events.push({
       challengeId: row.id,

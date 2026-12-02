@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import {
+  accessFromCreatedEvent,
   buildMonthEvents,
   closeBlockReason,
   saveBlockReason,
@@ -113,4 +114,27 @@ test("prévia: separa quem mudou de posição (com quanto subiu ou caiu) de quem
     [[2, 1], [3, -1], [4, null]]
   )
   assert.deepEqual(unchanged.map((row) => row.userId), [1])
+})
+
+// R9 (02/12/2026): o acesso do jogador acaba na rodada; o cálculo usa o que o
+// desafio guardou ao ser criado, não a marcação atual do jogador.
+test("acesso: usa o que o desafio guardou ao ser criado; desafio antigo usa o cadastro", () => {
+  const { events } = buildMonthEvents(
+    [row({ id: 1, winner: "challenged" }), row({ id: 2, winner: "challenged", challenger_id: 11 })],
+    {
+      accessByUser: new Map([[10, false], [11, true]]),
+      accessByChallenge: new Map([[1, true]]),
+      accessLimit: 30,
+      adminCreatedIds: new Set<number>(),
+    }
+  )
+  assert.deepEqual(events.map((event) => event.isAccess), [true, true])
+  assert.deepEqual(events.map((event) => event.accessLimit), [30, 30])
+})
+
+test("acesso: lê a marcação do evento de criação", () => {
+  assert.equal(accessFromCreatedEvent({ access: true }), true)
+  assert.equal(accessFromCreatedEvent({ access: false }), false)
+  assert.equal(accessFromCreatedEvent({ status: "scheduled" }), null)
+  assert.equal(accessFromCreatedEvent(null), null)
 })

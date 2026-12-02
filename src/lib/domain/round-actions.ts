@@ -13,6 +13,7 @@ import {
 } from "@/lib/domain/ranking"
 import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import {
+  accessFromCreatedEvent,
   buildMonthEvents,
   closeBlockReason,
   saveBlockReason,
@@ -356,16 +357,19 @@ const loadMonthCalculation = async (rankingId: number, referenceMonth: string) =
   })
 
   const adminCreatedIds = new Set<number>()
+  const accessByChallenge = new Map<number, boolean>()
   if (challenges.length) {
     const createdEvents = await db.challenge_events.findMany({
       where: {
         challenge_id: { in: challenges.map((challenge) => challenge.id) },
         event_type: "created",
       },
-      select: { challenge_id: true, users: { select: { role: true } } },
+      select: { challenge_id: true, payload: true, users: { select: { role: true } } },
     })
     createdEvents.forEach((event) => {
       if (event.users?.role === "admin") adminCreatedIds.add(event.challenge_id)
+      const access = accessFromCreatedEvent(event.payload)
+      if (access !== null) accessByChallenge.set(event.challenge_id, access)
     })
   }
 
@@ -373,6 +377,7 @@ const loadMonthCalculation = async (rankingId: number, referenceMonth: string) =
     accessByUser: new Map(
       memberships.map((member) => [member.user_id, member.is_access_challenge])
     ),
+    accessByChallenge,
     accessLimit: getAccessThreshold(ranking.slug) ?? null,
     adminCreatedIds,
   })
@@ -732,6 +737,13 @@ export async function closeMonth(
   await rolloverRound(rankingId, referenceMonth, actorId, {
     targetMonth: options.targetMonth,
     includeAll: options.includeAll,
+  })
+
+  // R9 (02/12/2026): o desafio de acesso vale só na rodada em que o jogador
+  // entrou; com a rodada fechada, quem não usou perde o acesso.
+  await db.ranking_memberships.updateMany({
+    where: { ranking_id: { in: targetIds }, is_access_challenge: true },
+    data: { is_access_challenge: false },
   })
 }
 

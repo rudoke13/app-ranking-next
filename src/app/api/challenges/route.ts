@@ -1072,6 +1072,8 @@ const handleCreateChallenge = async (request: Request) => {
           challenger_position_at_challenge: challengerPosition,
           challenged_position_at_challenge: challengedPosition,
           status: "scheduled",
+          // R9: o calculo do mes usa isto, nao a marcacao atual do jogador.
+          access: Boolean(challengerMembership.is_access_challenge),
         },
         created_by: challengerId,
       },
