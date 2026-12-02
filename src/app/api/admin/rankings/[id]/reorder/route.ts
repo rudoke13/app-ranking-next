@@ -11,6 +11,7 @@ import {
   MANUAL_ORDER_LOG_LINE,
   MANUAL_ORDER_LOG_MESSAGE,
 } from "@/lib/domain/round-overrides"
+import { isMonthSaved, updateSavedMonthOrder } from "@/lib/domain/round-actions"
 
 const bodySchema = z.object({
   orderedUserIds: z.array(z.number().int().positive()).min(1),
@@ -155,50 +156,37 @@ export async function POST(
     )
 
     if (monthStart && !Number.isNaN(monthStart.getTime())) {
-      const uniqueByUser = new Map<number, number>()
-      for (const row of positionsMap) {
-        const current = uniqueByUser.get(row.userId)
-        if (!current || row.position < current) {
-          uniqueByUser.set(row.userId, row.position)
-        }
-      }
+      const order = [...positionsMap]
+        .sort((a, b) => a.position - b.position)
+        .map((entry) => entry.userId)
 
-      const dedupedSnapshots = Array.from(uniqueByUser.entries()).map(
-        ([userId, position]) => ({
-          ranking_id: rankingId,
-          round_month: monthStart,
-          snapshot_type: "start" as const,
-          user_id: userId,
-          position,
+      if (await isMonthSaved(rankingId, monthStart)) {
+        // Depois do Salvar, o ajuste manual muda o resultado do mês (foto de fim).
+        await updateSavedMonthOrder(rankingId, monthStart, order)
+      } else {
+        // Antes do Salvar, o ajuste manual muda o ranking de início do mês.
+        await db.ranking_snapshots.deleteMany({
+          where: {
+            ranking_id: rankingId,
+            round_month: monthStart,
+            snapshot_type: "start",
+          },
         })
-      )
-
-      await db.ranking_snapshots.deleteMany({
-        where: {
-          ranking_id: rankingId,
-          round_month: monthStart,
-          snapshot_type: "start",
-        },
-      })
-
-      if (dedupedSnapshots.length) {
         await db.ranking_snapshots.createMany({
-          data: dedupedSnapshots,
+          data: order.map((userId, index) => ({
+            ranking_id: rankingId,
+            round_month: monthStart,
+            snapshot_type: "start" as const,
+            user_id: userId,
+            position: index + 1,
+          })),
           skipDuplicates: true,
         })
       }
 
+      // Marcador antigo de "ordem manual": não é mais usado pelo fluxo do mês.
       await db.round_logs.deleteMany({
         where: {
-          ranking_id: rankingId,
-          reference_month: monthStart,
-          line_no: MANUAL_ORDER_LOG_LINE,
-          message: MANUAL_ORDER_LOG_MESSAGE,
-        },
-      })
-
-      await db.round_logs.create({
-        data: {
           ranking_id: rankingId,
           reference_month: monthStart,
           line_no: MANUAL_ORDER_LOG_LINE,

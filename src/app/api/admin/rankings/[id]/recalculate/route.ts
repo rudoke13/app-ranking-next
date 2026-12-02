@@ -2,10 +2,9 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
-import { db } from "@/lib/db"
 import { canManageRanking } from "@/lib/domain/collaborator-access"
 import { hasStaffAccess } from "@/lib/domain/permissions"
-import { closeRound } from "@/lib/domain/round-actions"
+import { MonthFlowError, previewMonth } from "@/lib/domain/round-actions"
 
 const bodySchema = z.object({
   referenceMonth: z.string().regex(/^\d{4}-\d{2}$/),
@@ -57,76 +56,25 @@ export async function POST(
   }
 
   try {
-    const openRankingRound = await db.rounds.findFirst({
-      where: { status: "open", ranking_id: rankingId },
-      select: { reference_month: true },
-      orderBy: { reference_month: "desc" },
-    })
-
-    const openGlobalRound = openRankingRound
-      ? null
-      : await db.rounds.findFirst({
-          where: { status: "open", ranking_id: null },
-          select: { reference_month: true },
-          orderBy: { reference_month: "desc" },
-        })
-
-    const monthValue = (value: Date) => {
-      const year = value.getUTCFullYear()
-      const month = String(value.getUTCMonth() + 1).padStart(2, "0")
-      return `${year}-${month}`
-    }
-
-    const openMonthValue = openRankingRound?.reference_month
-      ? monthValue(openRankingRound.reference_month)
-      : openGlobalRound?.reference_month
-      ? monthValue(openGlobalRound.reference_month)
-      : null
-
-    const isOpenMonth = !openMonthValue
-      ? true
-      : parsed.data.referenceMonth === openMonthValue
-
-    const result = await closeRound(
-      rankingId,
-      parsed.data.referenceMonth,
-      Number(session.userId) || null,
-      {
-        persistMemberships: isOpenMonth,
-        closeStatus: false,
-      }
-    )
-
-    if (result.violations.length) {
-      return NextResponse.json(
-        {
-          ok: false,
-          message: "Falha ao atualizar ranking. Verifique as violacoes.",
-          issues: result.violations,
-        },
-        { status: 422 }
-      )
-    }
-
-    const message = result.manualOverride
-      ? "Ranking fechado com ordem manual."
-      : "Ranking atualizado com sucesso."
-
+    const preview = await previewMonth(rankingId, parsed.data.referenceMonth)
     return NextResponse.json({
       ok: true,
       data: {
-        message,
-        logCount: result.log.length,
+        message: "Previa calculada. Confira e clique em Salvar.",
+        preview,
       },
     })
   } catch (error) {
+    if (error instanceof MonthFlowError) {
+      return NextResponse.json({ ok: false, message: error.message }, { status: 422 })
+    }
     return NextResponse.json(
       {
         ok: false,
         message:
           error instanceof Error
             ? error.message
-            : "Nao foi possivel atualizar o ranking.",
+            : "Nao foi possivel calcular o ranking.",
       },
       { status: 500 }
     )

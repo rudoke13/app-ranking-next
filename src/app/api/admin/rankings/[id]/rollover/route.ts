@@ -4,7 +4,7 @@ import { z } from "zod"
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { canManageRanking } from "@/lib/domain/collaborator-access"
 import { hasStaffAccess } from "@/lib/domain/permissions"
-import { rolloverRound } from "@/lib/domain/round-actions"
+import { closeMonth, MonthFlowError } from "@/lib/domain/round-actions"
 
 const bodySchema = z.object({
   referenceMonth: z.string().regex(/^\d{4}-\d{2}$/),
@@ -75,7 +75,7 @@ export async function POST(
         { status: 400 }
       )
     }
-    await rolloverRound(
+    await closeMonth(
       rankingId,
       parsed.data.referenceMonth,
       Number(session.userId) || null,
@@ -89,6 +89,9 @@ export async function POST(
       data: { message: "Rodada encerrada e proximo mes aberto." },
     })
   } catch (error) {
+    if (error instanceof MonthFlowError) {
+      return NextResponse.json({ ok: false, message: error.message }, { status: 422 })
+    }
     return NextResponse.json(
       {
         ok: false,
