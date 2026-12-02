@@ -7,6 +7,8 @@ export type SessionPayload = {
   role: Role
   sessionToken: string
   avatarUrl?: string | null
+  /** Vem do banco (nunca do JWT): precisa trocar a senha provisória. */
+  mustResetPassword?: boolean
 }
 
 export const SESSION_COOKIE_NAME = "tcc_session"
