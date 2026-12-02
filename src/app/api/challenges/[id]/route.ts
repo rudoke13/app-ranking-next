@@ -5,7 +5,10 @@ import { getSessionFromCookies } from "@/lib/auth/session"
 import { resolveChallengeStatus } from "@/lib/challenges/result"
 import { db } from "@/lib/db"
 import { hasAdminAccess } from "@/lib/domain/permissions"
-import { challengeReferenceDate } from "@/lib/domain/challenge-month"
+import {
+  challengeReferenceDate,
+  rescheduleBlockReason,
+} from "@/lib/domain/challenge-month"
 import { ensureBaselineSnapshot, monthStartFrom } from "@/lib/domain/ranking"
 import { normalizeAppDateTimeInput, parseAppDateTime } from "@/lib/timezone"
 
@@ -144,6 +147,30 @@ export async function PATCH(
         { ok: false, message: "Data do desafio invalida." },
         { status: 400 }
       )
+    }
+    if (!isAdmin) {
+      const rounds = await db.rounds.findMany({
+        where: {
+          reference_month: monthStartFrom(
+            challengeReferenceDate(challenge)
+          ),
+          OR: [{ ranking_id: challenge.ranking_id }, { ranking_id: null }],
+        },
+        select: { ranking_id: true, matches_deadline: true },
+      })
+      const round =
+        rounds.find((row) => row.ranking_id === challenge.ranking_id) ??
+        rounds[0]
+      const blockReason = rescheduleBlockReason({
+        newScheduledFor: scheduledFor,
+        matchesDeadline: round?.matches_deadline ?? null,
+      })
+      if (blockReason) {
+        return NextResponse.json(
+          { ok: false, message: blockReason },
+          { status: 422 }
+        )
+      }
     }
     updates.scheduled_for = scheduledFor
   }

@@ -1,7 +1,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { challengeReferenceDate, challengesInPeriod } from "./challenge-month"
+import {
+  challengeReferenceDate,
+  challengesInPeriod,
+  rescheduleBlockReason,
+} from "./challenge-month"
 import { resolveChallengeMonthValue } from "./walkover-penalty"
 
 // Caso real (Master 45+, desafio #776): criado em 04/11, resultado lançado em 01/12.
@@ -33,5 +37,38 @@ test("W.O. conta no mês do desafio, mesmo com resultado lançado no mês seguin
   assert.equal(
     resolveChallengeMonthValue({ ...lateResult, challenger_walkover: true }),
     "2026-11"
+  )
+})
+
+// Prazo real da rodada de novembro/2026: 30/11 às 23:59 (horário de Brasília).
+const novemberDeadline = new Date("2026-12-01T02:59:00Z")
+
+test("jogador pode remarcar até o prazo da rodada", () => {
+  assert.equal(
+    rescheduleBlockReason({
+      newScheduledFor: new Date("2026-11-30T22:00:00-03:00"),
+      matchesDeadline: novemberDeadline,
+    }),
+    null
+  )
+})
+
+test("jogador não pode remarcar para depois do prazo da rodada", () => {
+  assert.match(
+    rescheduleBlockReason({
+      newScheduledFor: new Date("2026-12-02T20:00:00-03:00"),
+      matchesDeadline: novemberDeadline,
+    }) ?? "",
+    /prazo/
+  )
+})
+
+test("sem rodada cadastrada para o mês, a remarcação não é bloqueada", () => {
+  assert.equal(
+    rescheduleBlockReason({
+      newScheduledFor: new Date("2026-12-02T20:00:00-03:00"),
+      matchesDeadline: null,
+    }),
+    null
   )
 })

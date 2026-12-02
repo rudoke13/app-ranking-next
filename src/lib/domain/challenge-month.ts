@@ -14,3 +14,19 @@ export function challengesInPeriod(
 ): Prisma.challengesWhereInput {
   return { scheduled_for: { gte: start, lt: end } }
 }
+
+// Trava (confirmada em 02/12/2026): o jogador não remarca o desafio para depois
+// do prazo de jogos da rodada; assim o desafio não muda de mês. O admin não passa
+// por esta trava (ele corrige datas quando precisa).
+export function rescheduleBlockReason(input: {
+  newScheduledFor: Date
+  matchesDeadline: Date | null
+}): string | null {
+  if (
+    input.matchesDeadline &&
+    input.newScheduledFor.getTime() > input.matchesDeadline.getTime()
+  ) {
+    return "A nova data passa do prazo de jogos da rodada. Se precisar, fale com o admin."
+  }
+  return null
+}
