@@ -1,7 +1,20 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { hashPassword, normalizePassword, verifyPassword } from "./password"
+import {
+  hashPassword,
+  isBcryptHash,
+  normalizePassword,
+  verifyPassword,
+} from "./password"
+
+test("isBcryptHash reconhece os prefixos bcrypt e recusa texto puro", () => {
+  for (const prefix of ["$2a$", "$2b$", "$2y$"]) {
+    assert.equal(isBcryptHash(`${prefix}10$abcdefghijklmnopqrstuv`), true)
+  }
+  assert.equal(isBcryptHash("player123"), false)
+  assert.equal(isBcryptHash(""), false)
+})
 
 test("normalizePassword remove espacos nas extremidades", () => {
   assert.equal(normalizePassword("  senha123  "), "senha123")

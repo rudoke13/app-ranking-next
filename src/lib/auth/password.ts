@@ -17,22 +17,25 @@ export function hashPassword(raw: string): Promise<string> {
   return bcrypt.hash(normalizePassword(raw), BCRYPT_ROUNDS)
 }
 
+/** Hash bcrypt ($2a$/$2b$/$2y$). Qualquer outra coisa e senha legada em texto puro. */
+export function isBcryptHash(hash: string): boolean {
+  return (
+    hash.startsWith("$2a$") || hash.startsWith("$2b$") || hash.startsWith("$2y$")
+  )
+}
+
 /**
  * Valida a senha informada contra o hash armazenado. Aceita hashes bcrypt
  * ($2a$/$2b$/$2y$) e, como fallback legado, comparacao direta.
  */
 export function verifyPassword(raw: string, storedHash: string): Promise<boolean> {
   const input = normalizePassword(raw)
-  const isBcryptHash =
-    storedHash.startsWith("$2a$") ||
-    storedHash.startsWith("$2b$") ||
-    storedHash.startsWith("$2y$")
 
   const normalizedHash = storedHash.startsWith("$2y$")
     ? `$2b$${storedHash.slice(4)}`
     : storedHash
 
-  return isBcryptHash
+  return isBcryptHash(storedHash)
     ? bcrypt.compare(input, normalizedHash)
     : Promise.resolve(input === storedHash)
 }
