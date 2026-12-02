@@ -12,6 +12,13 @@ const formatPlayerName = (
   return full || "Jogador"
 }
 
+/**
+ * Namespace do pg_advisory_xact_lock que serializa os pedidos de saída de um
+ * mesmo usuário. Distinto dos usados em challenges/route.ts (rankingId e
+ * -rankingId).
+ */
+const REMOVAL_REQUEST_LOCK_NAMESPACE = 2000000001
+
 type RemovalRequestResult =
   | { ok: true }
   | { ok: false; code: "no_membership" | "already_pending" | "not_pending" }
@@ -52,24 +59,46 @@ export async function createRemovalRequest(params: {
   rankingId: number
   reason?: string | null
 }): Promise<RemovalRequestResult> {
-  const membership = await db.ranking_memberships.findFirst({
-    where: { user_id: params.userId, ranking_id: params.rankingId },
-    select: { id: true },
-  })
-  if (!membership) {
-    return { ok: false, code: "no_membership" }
-  }
+  const reason = params.reason?.trim() || null
 
-  const existing = await db.ranking_removal_requests.findFirst({
-    where: {
-      user_id: params.userId,
-      ranking_id: params.rankingId,
-      status: "pending",
-    },
-    select: { id: true },
+  // Checagem + criação sob lock por usuário: dois cliques simultâneos não
+  // criam dois pedidos pendentes.
+  const created = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(CAST(${REMOVAL_REQUEST_LOCK_NAMESPACE} AS integer), CAST(${params.userId} AS integer))`
+
+    const membership = await tx.ranking_memberships.findFirst({
+      where: { user_id: params.userId, ranking_id: params.rankingId },
+      select: { id: true },
+    })
+    if (!membership) {
+      return { ok: false as const, code: "no_membership" as const }
+    }
+
+    const existing = await tx.ranking_removal_requests.findFirst({
+      where: {
+        user_id: params.userId,
+        ranking_id: params.rankingId,
+        status: "pending",
+      },
+      select: { id: true },
+    })
+    if (existing) {
+      return { ok: false as const, code: "already_pending" as const }
+    }
+
+    const request = await tx.ranking_removal_requests.create({
+      data: {
+        user_id: params.userId,
+        ranking_id: params.rankingId,
+        reason,
+        status: "pending",
+      },
+    })
+    return { ok: true as const, requestId: request.id }
   })
-  if (existing) {
-    return { ok: false, code: "already_pending" }
+
+  if (!created.ok) {
+    return created
   }
 
   const [user, ranking] = await Promise.all([
@@ -89,19 +118,9 @@ export async function createRemovalRequest(params: {
     user?.nickname
   )
   const rankingName = ranking?.name ?? "o ranking"
-  const reason = params.reason?.trim() || null
-
-  const request = await db.ranking_removal_requests.create({
-    data: {
-      user_id: params.userId,
-      ranking_id: params.rankingId,
-      reason,
-      status: "pending",
-    },
-  })
 
   await notifyAdminsRemovalRequested({
-    requestId: request.id,
+    requestId: created.requestId,
     userId: params.userId,
     userName,
     rankingId: params.rankingId,
@@ -168,20 +187,27 @@ export async function approveRemovalRequest(
   })
   const rankingName = ranking?.name ?? "o ranking"
 
-  await db.$transaction(async (tx) => {
-    await removeRankingMembership(tx, {
-      userId: request.user_id,
-      rankingId: request.ranking_id,
-    })
-    await tx.ranking_removal_requests.update({
-      where: { id: requestId },
+  // A troca de status só acontece se o pedido ainda estiver pendente: com
+  // aprovar e recusar ao mesmo tempo, só um efetiva.
+  const approved = await db.$transaction(async (tx) => {
+    const updated = await tx.ranking_removal_requests.updateMany({
+      where: { id: requestId, status: "pending" },
       data: {
         status: "approved",
         resolved_by: adminId,
         resolved_at: new Date(),
       },
     })
+    if (updated.count === 0) return false
+    await removeRankingMembership(tx, {
+      userId: request.user_id,
+      rankingId: request.ranking_id,
+    })
+    return true
   })
+  if (!approved) {
+    return { ok: false, code: "not_pending" }
+  }
 
   await createNotification({
     userId: request.user_id,
@@ -211,14 +237,17 @@ export async function rejectRemovalRequest(
   })
   const rankingName = ranking?.name ?? "o ranking"
 
-  await db.ranking_removal_requests.update({
-    where: { id: requestId },
+  const updated = await db.ranking_removal_requests.updateMany({
+    where: { id: requestId, status: "pending" },
     data: {
       status: "rejected",
       resolved_by: adminId,
       resolved_at: new Date(),
     },
   })
+  if (updated.count === 0) {
+    return { ok: false, code: "not_pending" }
+  }
 
   await createNotification({
     userId: request.user_id,
