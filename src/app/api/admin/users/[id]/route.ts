@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client"
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { hashPassword, normalizePassword } from "@/lib/auth/password"
 import { db } from "@/lib/db"
+import { accessOnJoin, accessToggleBlockReason } from "@/lib/domain/access"
 import { getAllowedRankingIds } from "@/lib/domain/collaborator-access"
 import { removeRankingMembership } from "@/lib/domain/memberships"
 import { hasStaffAccess } from "@/lib/domain/permissions"
@@ -389,6 +390,28 @@ export async function PATCH(
     if (membershipInput.is_access_challenge !== undefined) {
       membershipUpdates.is_access_challenge = membershipInput.is_access_challenge
     }
+    if (membershipInput.is_access_challenge === true) {
+      // R10: acesso de novo so depois de 6 meses sem jogar naquele ranking.
+      const accessRankingId =
+        membershipInput.ranking_id ??
+        (membershipInput.id
+          ? (
+              await db.ranking_memberships.findFirst({
+                where: { id: membershipInput.id, user_id: userId },
+                select: { ranking_id: true },
+              })
+            )?.ranking_id
+          : undefined)
+      const accessReason = accessRankingId
+        ? await accessToggleBlockReason(accessRankingId, userId)
+        : null
+      if (accessReason) {
+        return NextResponse.json(
+          { ok: false, message: accessReason },
+          { status: 422 }
+        )
+      }
+    }
     if (membershipInput.is_suspended !== undefined) {
       membershipUpdates.is_suspended = membershipInput.is_suspended
     }
@@ -557,6 +580,13 @@ export async function PATCH(
             }
             if (membershipUpdates.is_access_challenge !== undefined) {
               createData.is_access_challenge = membershipUpdates.is_access_challenge
+            } else {
+              // R9/R10: quem entra na categoria ja entra com o desafio de acesso.
+              createData.is_access_challenge = await accessOnJoin(
+                membershipInput.ranking_id,
+                userId,
+                tx
+              )
             }
             if (membershipUpdates.is_suspended !== undefined) {
               createData.is_suspended = membershipUpdates.is_suspended
@@ -721,6 +751,8 @@ export async function PATCH(
               user_id: userId,
               position: nextPosition,
               is_suspended: defaultSuspended,
+              // R9/R10: quem entra na categoria ja entra com o desafio de acesso.
+              is_access_challenge: await accessOnJoin(rankingId, userId, tx),
             },
           })
         }

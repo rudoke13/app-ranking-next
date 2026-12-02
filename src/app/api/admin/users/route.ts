@@ -5,6 +5,7 @@ import { z } from "zod"
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { hashPassword, normalizePassword } from "@/lib/auth/password"
 import { db } from "@/lib/db"
+import { accessOnJoin } from "@/lib/domain/access"
 import { getAllowedRankingIds } from "@/lib/domain/collaborator-access"
 import { hasStaffAccess } from "@/lib/domain/permissions"
 
@@ -259,6 +260,8 @@ export async function POST(request: Request) {
             ranking_id: targetRankingId,
             user_id: user.id,
             position: nextPosition,
+            // R9/R10: jogador novo entra com o desafio de acesso (categoria com regra).
+            is_access_challenge: await accessOnJoin(targetRankingId, user.id, tx),
           },
           select: {
             id: true,
