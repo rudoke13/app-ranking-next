@@ -49,13 +49,15 @@ export function savedMonthBlockReason(input: {
   return null
 }
 
-// Com o mês salvo, apagar ou tirar do mês um desafio deixaria o ranking salvo
-// contando um jogo que sumiu, sem o Fechar mês perceber.
+// Com o mês salvo e ainda aberto, apagar ou tirar do mês um desafio deixaria o
+// ranking salvo contando um jogo que sumiu, sem o Fechar mês perceber. Mês já
+// fechado não tem Restaurar: o admin apaga e move como antes.
 export function savedMonthAdminBlockReason(input: {
   monthSaved: boolean
+  monthOpen: boolean
   action: "delete" | "move"
 }): string | null {
-  if (!input.monthSaved) return null
+  if (!input.monthSaved || !input.monthOpen) return null
   return input.action === "delete"
     ? "O ranking deste mes ja foi salvo. Para apagar este desafio, use Restaurar antes; depois Atualizar e Salvar de novo."
     : "O ranking deste mes ja foi salvo. Para tirar este desafio do mes, use Restaurar antes; depois Atualizar e Salvar de novo."

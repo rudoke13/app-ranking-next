@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { accessBlockReason, grantsAccessOnJoin } from "./access-rules"
+import { accessBlockReason, accessChangeBlockReason, grantsAccessOnJoin } from "./access-rules"
 
 const now = new Date("2027-02-10T12:00:00Z")
 
@@ -27,5 +27,19 @@ test("acesso automático ao entrar: só em categoria com regra de acesso e sem j
   assert.equal(
     grantsAccessOnJoin({ accessThreshold: 30, lastGameAt: new Date("2026-12-01T12:00:00Z"), now }),
     false
+  )
+})
+
+test("acesso: a trava dos 6 meses só vale quando o acesso é ligado agora", () => {
+  const lastGameAt = new Date("2027-01-20T12:00:00Z")
+  // Já estava ligado (ex.: W.O. automático no Salvar): salvar o jogador não recusa.
+  assert.equal(accessChangeBlockReason({ current: true, requested: true, lastGameAt, now }), null)
+  // Desligar ou não mexer nunca recusa.
+  assert.equal(accessChangeBlockReason({ current: true, requested: false, lastGameAt, now }), null)
+  assert.equal(accessChangeBlockReason({ current: false, requested: undefined, lastGameAt, now }), null)
+  // Ligar agora, com jogo nos últimos 6 meses: recusa.
+  assert.match(
+    accessChangeBlockReason({ current: false, requested: true, lastGameAt, now }) ?? "",
+    /ultimos 6 meses/
   )
 })

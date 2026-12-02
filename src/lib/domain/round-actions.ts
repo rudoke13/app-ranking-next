@@ -280,6 +280,15 @@ export async function isOpenMonth(rankingId: number, referenceMonth: string) {
   return !openMonth || openMonth === referenceMonth
 }
 
+// Mês salvo e ainda aberto: só nele existe Restaurar.
+export async function isSavedOpenMonth(rankingId: number, monthStart: Date) {
+  const [saved, open] = await Promise.all([
+    isMonthSaved(rankingId, monthStart),
+    isOpenMonth(rankingId, utcMonthValue(monthStart)),
+  ])
+  return { monthSaved: saved, monthOpen: open }
+}
+
 export async function isMonthSaved(rankingId: number, monthStart: Date) {
   const count = await db.ranking_snapshots.count({
     where: {

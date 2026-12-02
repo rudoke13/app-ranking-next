@@ -113,7 +113,19 @@ test("remarcar: recusa data antes do mês do desafio", () => {
 // Com o mês salvo, o admin não apaga nem tira do mês um desafio: o Fechar mês
 // não teria como perceber. Precisa Restaurar antes.
 test("mês salvo: admin não apaga nem tira do mês um desafio sem Restaurar", () => {
-  assert.match(savedMonthAdminBlockReason({ monthSaved: true, action: "delete" }) ?? "", /Restaurar/)
-  assert.match(savedMonthAdminBlockReason({ monthSaved: true, action: "move" }) ?? "", /Restaurar/)
-  assert.equal(savedMonthAdminBlockReason({ monthSaved: false, action: "delete" }), null)
+  assert.match(
+    savedMonthAdminBlockReason({ monthSaved: true, monthOpen: true, action: "delete" }) ?? "",
+    /Restaurar/
+  )
+  assert.match(
+    savedMonthAdminBlockReason({ monthSaved: true, monthOpen: true, action: "move" }) ?? "",
+    /Restaurar/
+  )
+  assert.equal(savedMonthAdminBlockReason({ monthSaved: false, monthOpen: true, action: "delete" }), null)
+})
+
+test("admin: mês já fechado não tem Restaurar, então apagar e mover voltam a valer", () => {
+  // Restaurar só existe no mês aberto; num mês antigo a trava não teria saída.
+  assert.equal(savedMonthAdminBlockReason({ monthSaved: true, monthOpen: false, action: "delete" }), null)
+  assert.equal(savedMonthAdminBlockReason({ monthSaved: true, monthOpen: false, action: "move" }), null)
 })

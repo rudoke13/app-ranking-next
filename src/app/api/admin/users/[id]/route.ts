@@ -390,28 +390,6 @@ export async function PATCH(
     if (membershipInput.is_access_challenge !== undefined) {
       membershipUpdates.is_access_challenge = membershipInput.is_access_challenge
     }
-    if (membershipInput.is_access_challenge === true) {
-      // R10: acesso de novo so depois de 6 meses sem jogar naquele ranking.
-      const accessRankingId =
-        membershipInput.ranking_id ??
-        (membershipInput.id
-          ? (
-              await db.ranking_memberships.findFirst({
-                where: { id: membershipInput.id, user_id: userId },
-                select: { ranking_id: true },
-              })
-            )?.ranking_id
-          : undefined)
-      const accessReason = accessRankingId
-        ? await accessToggleBlockReason(accessRankingId, userId)
-        : null
-      if (accessReason) {
-        return NextResponse.json(
-          { ok: false, message: accessReason },
-          { status: 422 }
-        )
-      }
-    }
     if (membershipInput.is_suspended !== undefined) {
       membershipUpdates.is_suspended = membershipInput.is_suspended
     }
@@ -457,6 +435,29 @@ export async function PATCH(
         { ok: false, message: "Sem permissao para este ranking." },
         { status: 403 }
       )
+    }
+  }
+
+  if (membershipInput?.is_access_challenge === true) {
+    // R10: acesso de novo so depois de 6 meses sem jogar naquele ranking, e so
+    // quando o acesso esta sendo ligado agora (o salvar manda as marcacoes sempre).
+    const currentMembership = await db.ranking_memberships.findFirst({
+      where: membershipInput.id
+        ? { id: membershipInput.id, user_id: userId }
+        : { ranking_id: membershipInput.ranking_id, user_id: userId },
+      select: { ranking_id: true, is_access_challenge: true },
+    })
+    const accessRankingId = currentMembership?.ranking_id ?? membershipInput.ranking_id
+    const accessReason = accessRankingId
+      ? await accessToggleBlockReason({
+          rankingId: accessRankingId,
+          userId,
+          current: Boolean(currentMembership?.is_access_challenge),
+          requested: membershipInput.is_access_challenge,
+        })
+      : null
+    if (accessReason) {
+      return NextResponse.json({ ok: false, message: accessReason }, { status: 422 })
     }
   }
 

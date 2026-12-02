@@ -11,7 +11,7 @@ import {
   savedMonthAdminBlockReason,
   savedMonthBlockReason,
 } from "@/lib/domain/challenge-month"
-import { isMonthSaved } from "@/lib/domain/round-actions"
+import { isMonthSaved, isSavedOpenMonth } from "@/lib/domain/round-actions"
 import { ensureBaselineSnapshot, monthStartFrom } from "@/lib/domain/ranking"
 import { normalizeAppDateTimeInput, parseAppDateTime } from "@/lib/timezone"
 
@@ -194,7 +194,7 @@ export async function PATCH(
       const currentMonth = monthStartFrom(challengeReferenceDate(challenge))
       if (monthStartFrom(scheduledFor).getTime() !== currentMonth.getTime()) {
         const moveReason = savedMonthAdminBlockReason({
-          monthSaved: await isMonthSaved(challenge.ranking_id, currentMonth),
+          ...(await isSavedOpenMonth(challenge.ranking_id, currentMonth)),
           action: "move",
         })
         if (moveReason) {
@@ -340,10 +340,10 @@ export async function DELETE(
   }
 
   const deleteReason = savedMonthAdminBlockReason({
-    monthSaved: await isMonthSaved(
+    ...(await isSavedOpenMonth(
       challenge.ranking_id,
       monthStartFrom(challengeReferenceDate(challenge))
-    ),
+    )),
     action: "delete",
   })
   if (deleteReason) {

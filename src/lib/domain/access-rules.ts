@@ -24,6 +24,18 @@ export function accessBlockReason(input: { lastGameAt: Date | null; now: Date })
   )
 }
 
+// A trava só vale quando o acesso é ligado agora (estava desligado). Salvar o
+// jogador manda as marcações sempre; quem já estava com acesso não é recusado.
+export function accessChangeBlockReason(input: {
+  current: boolean
+  requested: boolean | undefined
+  lastGameAt: Date | null
+  now: Date
+}): string | null {
+  if (input.requested !== true || input.current) return null
+  return accessBlockReason({ lastGameAt: input.lastGameAt, now: input.now })
+}
+
 // Quem entra numa categoria com regra de acesso ganha o acesso automaticamente,
 // se não jogou nela nos últimos 6 meses. Categoria sem regra (Feminino B) não tem acesso.
 export function grantsAccessOnJoin(input: {

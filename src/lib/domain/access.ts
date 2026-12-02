@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client"
 
 import { db } from "@/lib/db"
-import { accessBlockReason, grantsAccessOnJoin } from "@/lib/domain/access-rules"
+import { accessChangeBlockReason, grantsAccessOnJoin } from "@/lib/domain/access-rules"
 import { getAccessThreshold } from "@/lib/domain/ranking"
 
 type Client = Prisma.TransactionClient | PrismaClient
@@ -45,14 +45,17 @@ export async function accessOnJoin(
 }
 
 // R10: o admin não liga o acesso de quem jogou no ranking nos últimos 6 meses.
+// Só quando o acesso passa de desligado para ligado.
 export async function accessToggleBlockReason(
-  rankingId: number,
-  userId: number,
+  input: { rankingId: number; userId: number; current: boolean; requested: boolean | undefined },
   client: Client = db,
   now = new Date()
 ) {
-  return accessBlockReason({
-    lastGameAt: await lastGameInRanking(rankingId, userId, client),
+  if (input.requested !== true || input.current) return null
+  return accessChangeBlockReason({
+    current: input.current,
+    requested: input.requested,
+    lastGameAt: await lastGameInRanking(input.rankingId, input.userId, client),
     now,
   })
 }

@@ -11,7 +11,7 @@ import {
   savedMonthAdminBlockReason,
 } from "@/lib/domain/challenge-month"
 import { monthStartFrom } from "@/lib/domain/ranking"
-import { isMonthSaved } from "@/lib/domain/round-actions"
+import { isSavedOpenMonth } from "@/lib/domain/round-actions"
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -333,10 +333,10 @@ export async function POST(
     }
 
     const deleteReason = savedMonthAdminBlockReason({
-      monthSaved: await isMonthSaved(
+      ...(await isSavedOpenMonth(
         rankingId,
         monthStartFrom(challengeReferenceDate(challenge))
-      ),
+      )),
       action: "delete",
     })
     if (deleteReason) {
