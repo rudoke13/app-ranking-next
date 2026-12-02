@@ -212,3 +212,22 @@
 
 ### Task 14: Novembro do Feminino B
 - Tabela de quem muda; gravar só com o ok do usuário, com backup.
+
+## Adendo 2 (02/12, fim da tarde): R4c, ajustes de R9/R10 e a 2ª revisão
+
+### Task 15: Vencedor não passa quem estava à frente do adversário dele (R4c)
+- Teste em `month-ranking.test.ts` com o caso do Sergio reduzido: o perdedor que estava à frente do derrotado termina na frente do vencedor; quem caiu para trás do lugar do derrotado (Pistilli/Croza) continua atrás; o perdedor nunca passa quem o venceu.
+- `applyLoserGuarantee` recebe os vencedores desafiantes (vencedor → derrotado) e a posição de cada um depois dos jogos; na posição x, se o escolhido é um vencedor desafiante, entra antes dele o primeiro (na ordem calculada) que começou à frente do derrotado e, depois dos jogos, estava no lugar de início do derrotado ou acima.
+- `month-ranking.nov-2026.test.ts` e as fixtures: novembro com R4c (Master e Geral).
+
+### Task 16: Correções da 2ª revisão (Important 1 e 2)
+- I1: a trava dos 6 meses só vale quando o acesso passa de desligado para ligado (o salvar do jogador manda as três marcações sempre).
+- I2: a trava de apagar/tirar do mês só vale no mês salvo **e aberto**; mês já fechado volta ao comportamento antigo.
+
+### Task 17: Acesso no Fechar e na troca de categoria (R9/R10 ajustados)
+- `closeMonth` apaga o acesso só de quem está na foto `end` do mês fechado.
+- Troca de categoria (`move_to_ranking_id`) usa `accessOnJoin` na categoria nova.
+- I4 da 2ª revisão: conferir em produção (só leitura) se há desafio do mês aberto sem `payload.access`.
+
+### Task 18: Novembro com R4c
+- Tabela de quem muda (Geral e Master); gravar só com o ok do usuário, com backup.

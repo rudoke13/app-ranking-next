@@ -91,6 +91,17 @@ Aplicada depois dos jogos e antes de R4. O jogador é penalizado no mês se acon
 **R10. Quem sai do ranking e volta só tem acesso de novo depois de 6 meses sem jogar,** contados do último jogo dele naquele ranking (qualquer resultado). Se voltar antes, entra no fim da lista sem acesso e joga normal.
 Chamadas do construtor (para o usuário corrigir): jogador que entra numa categoria com regra de acesso (Masculino Geral 30, Feminino A 10, Master 20) ganha o acesso automaticamente se não jogou nela nos últimos 6 meses; o admin pode desligar. O admin não consegue ligar o acesso de quem jogou nos últimos 6 meses. O Feminino B não tem regra de acesso e continua assim.
 
+### Ajustes confirmados em 02/12 (fim da tarde)
+
+**R4c. Vencedor não passa quem estava à frente do adversário dele.** Quem desafiou e venceu não termina à frente de um jogador que começou o mês à frente do adversário que ele venceu, a não ser que esse jogador tenha caído para trás do lugar de início do adversário nos jogos. Exemplo: Albert (27º) venceu Badaro (17º). Sergio (16º) perdeu para o Vinícius, e Pistilli (12º) e Croza (13º) caíram para 20º e 21º. Albert fica atrás do Sergio, e Pistilli e Croza ficam atrás do Albert.
+- R4c vence R4: quando alguém de cima cai para trás, o perdedor sobe junto com a fila e pode terminar acima do início. Assim, Sergio termina 14º (começou 16º). Ele continua atrás de quem o venceu e de todos que estavam à frente dele e não caíram.
+- Aplicação, no passo da garantia (R4): em cada posição, se o escolhido é um vencedor desafiante, entra antes dele quem começou à frente do adversário dele e, na lista calculada (jogos + penalidade de W.O.), não está atrás do lugar de início desse adversário. Entre vários, fica quem tem o melhor início (R3). O empate de limites de queda (o de pior início fica abaixo do limite) não conta como queda; a penalidade de W.O. conta (não é devolvida).
+- Conferido em novembro: Calixto (33º) perdeu para o Ícaro (27º), distância 6, e caiu até 39º, passando do lugar do Mafort (38º): o Enzo, que venceu o Mafort, pode passá-lo (como o Albert passa Pistilli e Croza).
+- Novembro/2026: o Geral e o Master mudam, 19 jogadores (escolha do usuário: "Vencedor não passa"). Grava só com o ok dele e com backup.
+
+**R9 (ajuste).** O Fechar mês apaga o acesso só de quem estava no mês: quem está na foto `end` (Salvar) do mês fechado. Quem entrou depois do Salvar leva o acesso para a rodada seguinte.
+**R10 (ajuste).** Quem muda de categoria ganha o acesso automático na nova, como quem entra, com a mesma trava dos 6 meses naquela categoria.
+
 ## Fluxo do admin (aprovado)
 
 Mês aberto, bloco "Administração da rodada":

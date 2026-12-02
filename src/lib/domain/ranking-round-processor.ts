@@ -28,6 +28,8 @@ export type RankingRoundResult = {
   rankingAtualizado: Array<Record<string, unknown>>
   logExplicativo: string[]
   violacoes: string[]
+  // Limite de queda de cada perdedor (desafiante: início + distância; W.O. duplo: + 1).
+  limitesDeQueda?: Array<{ userId: number; maximumPosition: number }>
 }
 
 const normalizeRanking = (ranking: RankingBaselineRow[]) => {
@@ -367,5 +369,9 @@ export function atualizarRanking(
     rankingAtualizado,
     logExplicativo: logs,
     violacoes: Array.from(new Set(violacoes)),
+    limitesDeQueda: defeatProtectionEntries.map(({ userId, maximumPosition }) => ({
+      userId,
+      maximumPosition,
+    })),
   }
 }

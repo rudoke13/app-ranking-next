@@ -1,6 +1,7 @@
 import {
   atualizarRanking,
   type RankingRoundEvent,
+  type RankingRoundResult,
 } from "@/lib/domain/ranking-round-processor"
 import { RankingSimulator } from "@/lib/domain/ranking-simulator"
 import { WALKOVER_PENALTY_POSITIONS } from "@/lib/domain/walkover-rules"
@@ -9,7 +10,8 @@ import { WALKOVER_PENALTY_POSITIONS } from "@/lib/domain/walkover-rules"
 // 02/12/2026, ver docs/superpowers/specs/2026-12-02-ranking-calculo-e-fluxo-design.md):
 // R2 jogo a jogo do 1º ao último (motor atual) · R3 desempate pela melhor
 // posição de início · R5 penalidade de W.O. uma vez, depois dos jogos ·
-// R4 quem perde termina abaixo do início · R6 só ativos recebem número.
+// R4 quem perde termina abaixo do início · R4c vencedor não passa quem estava
+// à frente do adversário dele (vence R4) · R6 só ativos recebem número.
 
 export type MonthMember = {
   userId: number
@@ -87,24 +89,75 @@ const losersOf = (events: RankingRoundEvent[], inRanking: Set<number>) => {
   return losers
 }
 
+// Desafiante que venceu → quem ele venceu.
+const challengerWinsOf = (events: RankingRoundEvent[], inRanking: Set<number>) => {
+  const beaten = new Map<number, number>()
+  for (const event of events) {
+    if (event.result !== "challenger_win") continue
+    if (!inRanking.has(event.challengerId) || !inRanking.has(event.challengedId)) continue
+    beaten.set(event.challengerId, event.challengedId)
+  }
+  return beaten
+}
+
 // R4: percorre as posições de 1 a N; cada uma fica com o primeiro da ordem que
 // pode ocupá-la (quem não perdeu, ou perdedor com início + 1 <= posição).
+// R4c (vence R4): se o escolhido é um desafiante que venceu, entra antes dele quem
+// começou à frente do adversário dele e, nos jogos, não caiu para trás do lugar de
+// início desse adversário (`fallenTo`) — mesmo um perdedor, que então pode terminar
+// acima do início. Entre vários, fica quem tem o melhor início (R3).
 const applyLoserGuarantee = (
   order: number[],
   losers: Set<number>,
-  startPosition: Map<number, number>
+  startPosition: Map<number, number>,
+  winners: { beaten: Map<number, number>; fallenTo: Map<number, number> }
 ) => {
+  const startOf = (userId: number) => startPosition.get(userId) ?? Number.MAX_SAFE_INTEGER
   const remaining = [...order]
   const result: number[] = []
   for (let position = 1; remaining.length; position += 1) {
-    const index = remaining.findIndex(
-      (userId) =>
-        !losers.has(userId) || (startPosition.get(userId) ?? 0) + 1 <= position
+    let index = remaining.findIndex(
+      (userId) => !losers.has(userId) || startOf(userId) + 1 <= position
     )
-    const [picked] = remaining.splice(index === -1 ? 0 : index, 1)
+    if (index === -1) index = 0
+    // O adversário de cada novo escolhido está mais acima, então isto termina.
+    for (let defeated = winners.beaten.get(remaining[index]); defeated !== undefined; ) {
+      const limit = startOf(defeated)
+      let ahead = -1
+      remaining.forEach((userId, candidate) => {
+        const qualifies =
+          startOf(userId) < limit &&
+          (winners.fallenTo.get(userId) ?? Number.MAX_SAFE_INTEGER) <= limit
+        if (qualifies && (ahead === -1 || startOf(userId) < startOf(remaining[ahead]))) {
+          ahead = candidate
+        }
+      })
+      if (ahead === -1 || ahead === index) break
+      index = ahead
+      defeated = winners.beaten.get(remaining[index])
+    }
+    const [picked] = remaining.splice(index, 1)
     result.push(picked)
   }
   return result
+}
+
+// Onde cada um está na lista calculada (jogos + penalidade de W.O.), sem passar do
+// próprio limite de queda: no empate de limites (R3) o de pior início fica abaixo do
+// limite, e isso não conta. Quem levou a penalidade não tem esse desconto (R4c não
+// devolve a penalidade).
+const fallenBeforeGuarantee = (
+  positionAfterPenalties: Map<number, number>,
+  limits: RankingRoundResult["limitesDeQueda"],
+  penalized: Set<number>
+) => {
+  const fallen = new Map(positionAfterPenalties)
+  for (const { userId, maximumPosition } of limits ?? []) {
+    const position = fallen.get(userId)
+    if (position === undefined || penalized.has(userId)) continue
+    fallen.set(userId, Math.min(position, maximumPosition))
+  }
+  return fallen
 }
 
 export function calcularRankingDoMes(input: MonthRankingInput): MonthRankingResult {
@@ -142,10 +195,19 @@ export function calcularRankingDoMes(input: MonthRankingInput): MonthRankingResu
     afterPenalties.map((userId, index) => [userId, index + 1])
   )
 
+  const inRanking = new Set(startOrder)
   const final = applyLoserGuarantee(
     afterPenalties,
-    losersOf(input.events, new Set(startOrder)),
-    startPosition
+    losersOf(input.events, inRanking),
+    startPosition,
+    {
+      beaten: challengerWinsOf(input.events, inRanking),
+      fallenTo: fallenBeforeGuarantee(
+        positionAfterPenalties,
+        calculated.limitesDeQueda,
+        new Set(penalized)
+      ),
+    }
   )
 
   const memberById = new Map(input.members.map((member) => [member.userId, member]))

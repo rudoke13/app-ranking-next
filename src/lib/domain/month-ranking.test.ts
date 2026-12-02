@@ -45,6 +45,40 @@ test("quem perde termina abaixo da posição de início", () => {
   assert.deepEqual(result.active, [1, 2, 5, 3, 4, 6, 7, 8])
 })
 
+test("vencedor não passa quem estava à frente do adversário dele (R4c)", () => {
+  // Caso Sergio (Master, nov/2026) reduzido: o 6 desafia o 1 e perde (cai para 11º,
+  // passando do lugar do 9); o 8 desafia o 7 e perde; o 12 vence o 9.
+  // O 8 começou à frente do 9 e não passou do lugar dele: fica na frente do 12,
+  // mesmo terminando acima do início (o 6 caiu para trás dele). O 6 caiu para trás
+  // do lugar do 9 e fica atrás do 12. O 8 continua atrás do 7, que o venceu.
+  const ids = Array.from({ length: 14 }, (_, index) => index + 1)
+  const result = run({
+    start: startOf(ids),
+    members: membersOf(ids),
+    events: [
+      game(6, 1, "challenger_loss", 6, 1),
+      game(8, 7, "challenger_loss", 8, 7),
+      game(12, 9, "challenger_win", 12, 9),
+    ],
+  })
+  assert.deepEqual(result.active, [1, 2, 3, 4, 5, 7, 8, 12, 10, 9, 6, 11, 13, 14])
+})
+
+test("R4c não devolve a penalidade de W.O.: quem perdeu 10 continua atrás do vencedor", () => {
+  // O 8 começou à frente do 10, fez W.O. duplo com o 7 (cai para 9, limite de queda 9)
+  // e leva a penalidade depois dos jogos (9 → 19). O 12 vence o 10: o 8 não volta para a frente do 12, nem pelo
+  // limite de queda do W.O. duplo.
+  const ids = Array.from({ length: 20 }, (_, index) => index + 1)
+  const result = run({
+    start: startOf(ids),
+    members: membersOf(ids),
+    events: [game(8, 7, "double_wo", 8, 7), game(12, 10, "challenger_win", 12, 10)],
+    penalizedUserIds: [8],
+  })
+  assert.equal(result.active.indexOf(8) + 1, 19)
+  assert.ok(result.active.indexOf(12) < result.active.indexOf(10))
+})
+
 test("penalidade de W.O. aplicada uma vez só, mesmo repetida na lista", () => {
   const ids = Array.from({ length: 15 }, (_, index) => index + 1)
   const result = run({ start: startOf(ids), members: membersOf(ids), penalizedUserIds: [2, 2] })
