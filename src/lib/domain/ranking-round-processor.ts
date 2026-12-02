@@ -286,6 +286,20 @@ export function atualizarRanking(
     if (result === "double_wo") {
       simulator.applyPenalty(challengerId, 1, baseline.length)
       simulator.applyPenalty(challengedId, 1, baseline.length)
+      // W.O. duplo não cai mais que 1 (regra de 02/12/2026), mesmo com
+      // vencedores de baixo passando. A penalidade de W.O. vem depois.
+      defeatProtectionEntries.push(
+        {
+          userId: challengerId,
+          maximumPosition: Math.min(baseline.length, challengerSnapshot + 1),
+          baselinePosition: challengerBaseline,
+        },
+        {
+          userId: challengedId,
+          maximumPosition: Math.min(baseline.length, challengedSnapshot + 1),
+          baselinePosition: challengedBaseline,
+        }
+      )
       continue
     }
 

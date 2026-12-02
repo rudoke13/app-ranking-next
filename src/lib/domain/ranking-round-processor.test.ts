@@ -28,3 +28,34 @@ test("no mesmo limite de queda, fica na frente quem tinha melhor posição de in
   assert.equal(positions.get(4), 7)
   assert.equal(positions.get(5), 8)
 })
+
+const eightPlayers = Array.from({ length: 8 }, (_, index) => ({ id: index + 1, pos: index + 1 }))
+
+// Regra (02/12/2026): quem perde não cai mais que o devido; no W.O. duplo,
+// no máximo início + 1, mesmo quando vencedores de baixo passam na frente.
+test("W.O. duplo termina no máximo 1 abaixo do início, mesmo com vencedor de baixo passando", () => {
+  const events: RankingRoundEvent[] = [
+    { challengerId: 7, challengedId: 1, result: "challenger_win", isAccess: false, challengerSnapshot: 7, challengedSnapshot: 1, ignoreRules: true },
+    { challengerId: 3, challengedId: 2, result: "double_wo", isAccess: false, challengerSnapshot: 3, challengedSnapshot: 2 },
+  ]
+
+  const positions = positionsOf(atualizarRanking(eightPlayers, events, 10))
+
+  assert.equal(positions.get(2), 3)
+  assert.equal(positions.get(3), 4)
+})
+
+// Decisão do usuário (02/12/2026, caso Gisiel x Guilherme Menezes): quem foi
+// desafiado e perdeu fica logo atrás de quem venceu; se outro vencedor de
+// baixo passa os dois, os dois descem juntos.
+test("desafiado que perde fica logo atrás de quem venceu, mesmo descendo mais de 1", () => {
+  const events: RankingRoundEvent[] = [
+    { challengerId: 7, challengedId: 2, result: "challenger_win", isAccess: false, challengerSnapshot: 7, challengedSnapshot: 2 },
+    { challengerId: 8, challengedId: 5, result: "challenger_win", isAccess: false, challengerSnapshot: 8, challengedSnapshot: 5 },
+  ]
+
+  const positions = positionsOf(atualizarRanking(eightPlayers, events, 10))
+
+  assert.equal(positions.get(8), 6)
+  assert.equal(positions.get(5), 7)
+})
