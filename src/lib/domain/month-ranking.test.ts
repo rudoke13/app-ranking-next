@@ -79,6 +79,59 @@ test("R4c não devolve a penalidade de W.O.: quem perdeu 10 continua atrás do v
   assert.ok(result.active.indexOf(12) < result.active.indexOf(10))
 })
 
+test("R4c termina mesmo com jogo gravado fora de ordem ou que o motor pulou", () => {
+  // Achado da revisão de 02/12: o 2 "vence" o 6 com posições gravadas 7 x 6 (começou
+  // à frente dele) e o 4 "vence" o 10 sem posição gravada (de cima para baixo: o motor
+  // pula esse jogo). Antes, o cálculo ficava preso para sempre e travava o app.
+  const ids = Array.from({ length: 12 }, (_, index) => index + 1)
+  const result = run({
+    start: startOf(ids),
+    members: membersOf(ids),
+    events: [
+      game(9, 5, "challenger_win", 9, 5),
+      game(2, 6, "challenger_win", 7, 6),
+      { challengerId: 4, challengedId: 10, result: "challenger_win", isAccess: false },
+    ],
+  })
+  assert.deepEqual([...result.active].sort((a, b) => a - b), ids)
+  assert.ok(result.active.indexOf(9) < result.active.indexOf(5))
+})
+
+test("R4c não põe quem perdeu na frente de quem o venceu", () => {
+  // Achado da revisão de 02/12: o 10 vence o 3, o 12 vence o 5 e o 11 vence o 10.
+  // O R4c do 11 traz o 5 para a frente dele; o 12, que venceu o 5, vem junto, na frente.
+  const ids = Array.from({ length: 12 }, (_, index) => index + 1)
+  const result = run({
+    start: startOf(ids),
+    members: membersOf(ids),
+    events: [
+      game(10, 3, "challenger_win", 10, 3),
+      game(12, 5, "challenger_win", 12, 5),
+      game(11, 10, "challenger_win", 11, 10),
+    ],
+  })
+  assert.ok(result.active.indexOf(12) < result.active.indexOf(5), `12 atrás do 5: ${result.active}`)
+  assert.ok(result.active.indexOf(11) < result.active.indexOf(10), `11 atrás do 10: ${result.active}`)
+  assert.deepEqual(result.active, [1, 2, 3, 4, 12, 5, 6, 7, 11, 8, 10, 9])
+})
+
+test("R4c não traz junto o vencedor que levou a penalidade de W.O.", () => {
+  // O 9 vence o 1 mas leva a penalidade (−10, vai para o fim). O R4c do 11 traz o 1
+  // para a frente; o 9 não vem junto, a penalidade continua valendo.
+  const ids = Array.from({ length: 11 }, (_, index) => index + 1)
+  const result = run({
+    start: startOf(ids),
+    members: membersOf(ids),
+    events: [
+      game(9, 1, "challenger_win", 9, 1),
+      game(7, 2, "challenger_win", 7, 2),
+      game(11, 6, "challenger_win", 11, 6),
+    ],
+    penalizedUserIds: [9],
+  })
+  assert.deepEqual(result.active, [1, 7, 2, 3, 4, 5, 11, 6, 8, 10, 9])
+})
+
 test("penalidade de W.O. aplicada uma vez só, mesmo repetida na lista", () => {
   const ids = Array.from({ length: 15 }, (_, index) => index + 1)
   const result = run({ start: startOf(ids), members: membersOf(ids), penalizedUserIds: [2, 2] })

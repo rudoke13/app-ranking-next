@@ -89,15 +89,23 @@ const losersOf = (events: RankingRoundEvent[], inRanking: Set<number>) => {
   return losers
 }
 
-// Desafiante que venceu → quem ele venceu.
-const challengerWinsOf = (events: RankingRoundEvent[], inRanking: Set<number>) => {
+// Desafiante que venceu vindo de baixo (na foto de início) → quem ele venceu, e o
+// contrário (quem perdeu → quem o venceu). Jogo gravado de cima para baixo não conta.
+const challengerWinsOf = (
+  events: RankingRoundEvent[],
+  inRanking: Set<number>,
+  startPosition: Map<number, number>
+) => {
   const beaten = new Map<number, number>()
+  const beatenBy = new Map<number, number[]>()
   for (const event of events) {
     if (event.result !== "challenger_win") continue
     if (!inRanking.has(event.challengerId) || !inRanking.has(event.challengedId)) continue
+    if (startPosition.get(event.challengerId)! <= startPosition.get(event.challengedId)!) continue
     beaten.set(event.challengerId, event.challengedId)
+    beatenBy.set(event.challengedId, [...(beatenBy.get(event.challengedId) ?? []), event.challengerId])
   }
-  return beaten
+  return { beaten, beatenBy }
 }
 
 // R4: percorre as posições de 1 a N; cada uma fica com o primeiro da ordem que
@@ -105,24 +113,44 @@ const challengerWinsOf = (events: RankingRoundEvent[], inRanking: Set<number>) =
 // R4c (vence R4): se o escolhido é um desafiante que venceu, entra antes dele quem
 // começou à frente do adversário dele e, nos jogos, não caiu para trás do lugar de
 // início desse adversário (`fallenTo`) — mesmo um perdedor, que então pode terminar
-// acima do início. Entre vários, fica quem tem o melhor início (R3).
+// acima do início. Entre vários, fica quem tem o melhor início (R3). Se quem entra
+// antes perdeu para um desafiante que não perdeu no mês, esse desafiante entra antes
+// dele (quem venceu fica na frente de quem perdeu), a não ser que tenha levado a
+// penalidade de W.O.
 const applyLoserGuarantee = (
   order: number[],
   losers: Set<number>,
   startPosition: Map<number, number>,
-  winners: { beaten: Map<number, number>; fallenTo: Map<number, number> }
+  winners: {
+    beaten: Map<number, number>
+    beatenBy: Map<number, number[]>
+    fallenTo: Map<number, number>
+    penalized: Set<number>
+  }
 ) => {
   const startOf = (userId: number) => startPosition.get(userId) ?? Number.MAX_SAFE_INTEGER
   const remaining = [...order]
   const result: number[] = []
+  // Quem levou a penalidade de W.O. não vem junto: a penalidade continua valendo.
+  const winnerAhead = (userId: number) =>
+    (winners.beatenBy.get(userId) ?? [])
+      .filter(
+        (winner) =>
+          !losers.has(winner) && !winners.penalized.has(winner) && remaining.includes(winner)
+      )
+      .sort((a, b) => startOf(a) - startOf(b))[0]
   for (let position = 1; remaining.length; position += 1) {
     let index = remaining.findIndex(
       (userId) => !losers.has(userId) || startOf(userId) + 1 <= position
     )
     if (index === -1) index = 0
-    // O adversário de cada novo escolhido está mais acima, então isto termina.
+    // Cada passo exige um limite (início do derrotado) menor que o anterior: termina
+    // mesmo com jogo gravado fora de ordem.
+    let ceiling = Number.MAX_SAFE_INTEGER
     for (let defeated = winners.beaten.get(remaining[index]); defeated !== undefined; ) {
       const limit = startOf(defeated)
+      if (limit >= ceiling) break
+      ceiling = limit
       let ahead = -1
       remaining.forEach((userId, candidate) => {
         const qualifies =
@@ -134,6 +162,8 @@ const applyLoserGuarantee = (
       })
       if (ahead === -1 || ahead === index) break
       index = ahead
+      const winner = winnerAhead(remaining[index])
+      if (winner !== undefined) index = remaining.indexOf(winner)
       defeated = winners.beaten.get(remaining[index])
     }
     const [picked] = remaining.splice(index, 1)
@@ -196,17 +226,19 @@ export function calcularRankingDoMes(input: MonthRankingInput): MonthRankingResu
   )
 
   const inRanking = new Set(startOrder)
+  const penalizedSet = new Set(penalized)
   const final = applyLoserGuarantee(
     afterPenalties,
     losersOf(input.events, inRanking),
     startPosition,
     {
-      beaten: challengerWinsOf(input.events, inRanking),
+      ...challengerWinsOf(input.events, inRanking, startPosition),
       fallenTo: fallenBeforeGuarantee(
         positionAfterPenalties,
         calculated.limitesDeQueda,
-        new Set(penalized)
+        penalizedSet
       ),
+      penalized: penalizedSet,
     }
   )
 
