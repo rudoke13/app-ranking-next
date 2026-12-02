@@ -20,8 +20,12 @@ import { cookies } from "next/headers"
 const formatDateInput = (value?: Date | null) =>
   value ? value.toISOString().split("T")[0] : ""
 
+const NOT_INFORMED = "Não informado"
+
+// Data sem hora (gravada à meia-noite UTC): formatar em UTC evita mostrar o
+// dia anterior no fuso do Brasil.
 const formatDateDisplay = (value?: Date | null) =>
-  value ? value.toLocaleDateString("pt-BR") : "12/07/1994"
+  value ? value.toLocaleDateString("pt-BR", { timeZone: "UTC" }) : NOT_INFORMED
 
 export default async function PerfilPage() {
   const session = await getSessionFromCookies()
@@ -106,13 +110,11 @@ export default async function PerfilPage() {
     }))
 
   const fullName = user
-    ? `${user.first_name} ${user.last_name}`.trim() ||
-      session?.name ||
-      "Rodolfo Lelis"
-    : session?.name ?? "Rodolfo Lelis"
-  const nickname = user?.nickname ?? "Rodo"
-  const email = user?.email ?? "rodolfo@tcc.com.br"
-  const phone = user?.phone ?? "(11) 99999-0000"
+    ? `${user.first_name} ${user.last_name}`.trim() || session?.name || ""
+    : session?.name ?? ""
+  const nickname = user?.nickname ?? ""
+  const email = user?.email ?? session?.email ?? ""
+  const phone = user?.phone ?? ""
   const birthDateLabel = formatDateDisplay(user?.birth_date ?? null)
   const birthDateValue = formatDateInput(user?.birth_date ?? null)
   const roleLabel =
@@ -140,7 +142,7 @@ export default async function PerfilPage() {
                   {fullName}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Apelido: {nickname}
+                  Apelido: {nickname || NOT_INFORMED}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   Funcao: {roleLabel}
@@ -148,8 +150,8 @@ export default async function PerfilPage() {
               </div>
             </div>
             <div className="grid gap-2 text-sm text-muted-foreground sm:text-right">
-              <span>E-mail: {email}</span>
-              <span>Celular: {phone}</span>
+              <span>E-mail: {email || NOT_INFORMED}</span>
+              <span>Celular: {phone || NOT_INFORMED}</span>
               <span>Nascimento: {birthDateLabel}</span>
             </div>
           </div>

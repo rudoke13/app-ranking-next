@@ -30,8 +30,10 @@ type ProfileFormProps = {
 export default function ProfileForm({ initialData }: ProfileFormProps) {
   const [savedData, setSavedData] = useState<ProfileFormData>(initialData)
   const [form, setForm] = useState<ProfileFormData>(initialData)
+  const [currentPassword, setCurrentPassword] = useState("")
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
@@ -45,12 +47,16 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
     }
   }
 
+  const emailChanged =
+    form.email.trim().toLowerCase() !== savedData.email.trim().toLowerCase()
+  const wantsPasswordChange = Boolean(password || confirm)
+
   const handleSave = async () => {
     setError(null)
     setMessage(null)
 
-    if (password || confirm) {
-      if (password.length < 6) {
+    if (wantsPasswordChange) {
+      if (password.trim().length < 6) {
         setError("A senha deve ter ao menos 6 caracteres.")
         return
       }
@@ -58,6 +64,14 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
         setError("Senha e confirmacao nao conferem.")
         return
       }
+    }
+    if ((wantsPasswordChange || emailChanged) && !currentPassword) {
+      setError(
+        emailChanged
+          ? "Informe sua senha atual para alterar o e-mail."
+          : "Informe sua senha atual para alterar a senha."
+      )
+      return
     }
 
     setIsSaving(true)
@@ -71,8 +85,8 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
       birthDate: form.birthDate,
     }
 
-    if (password) {
-      payload.password = password
+    if (emailChanged) {
+      payload.currentPassword = currentPassword
     }
 
     const response = await fetch("/api/users/me", {
@@ -90,7 +104,31 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
     }
 
     setSavedData(form)
-    setMessage(data?.data?.message ?? "Perfil atualizado com sucesso.")
+
+    if (wantsPasswordChange) {
+      const passwordResponse = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword: password }),
+      })
+      const passwordData = await passwordResponse.json().catch(() => null)
+      if (!passwordResponse.ok || !passwordData?.ok) {
+        setError(
+          `Dados salvos, mas a senha nao foi alterada: ${
+            passwordData?.message ?? "tente novamente."
+          }`
+        )
+        setIsSaving(false)
+        return
+      }
+    }
+
+    setMessage(
+      wantsPasswordChange
+        ? "Perfil e senha atualizados."
+        : data?.data?.message ?? "Perfil atualizado com sucesso."
+    )
+    setCurrentPassword("")
     setPassword("")
     setConfirm("")
     setIsEditing(false)
@@ -99,6 +137,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
 
   const handleStartEditing = () => {
     setForm(savedData)
+    setCurrentPassword("")
     setPassword("")
     setConfirm("")
     setError(null)
@@ -108,8 +147,10 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
 
   const handleCancelEditing = () => {
     setForm(savedData)
+    setCurrentPassword("")
     setPassword("")
     setConfirm("")
+    setShowCurrentPassword(false)
     setShowPassword(false)
     setShowConfirm(false)
     setError(null)
@@ -144,7 +185,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
                   id="nome"
                   value={form.firstName}
                   onChange={handleChange("firstName")}
-                  placeholder="Rodolfo"
+                  placeholder="Nome"
                 />
               </div>
               <div className="space-y-2">
@@ -153,7 +194,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
                   id="sobrenome"
                   value={form.lastName}
                   onChange={handleChange("lastName")}
-                  placeholder="Lelis"
+                  placeholder="Sobrenome"
                 />
               </div>
               <div className="space-y-2">
@@ -162,7 +203,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
                   id="apelido"
                   value={form.nickname}
                   onChange={handleChange("nickname")}
-                  placeholder="Rodo"
+                  placeholder="Apelido"
                 />
               </div>
               <div className="space-y-2">
@@ -172,7 +213,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
                   type="email"
                   value={form.email}
                   onChange={handleChange("email")}
-                  placeholder="rodolfo@tcc.com.br"
+                  placeholder="seu@email.com"
                 />
               </div>
               <div className="space-y-2">
@@ -181,7 +222,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
                   id="celular"
                   value={form.phone}
                   onChange={handleChange("phone")}
-                  placeholder="(11) 99999-0000"
+                  placeholder="DDD + número"
                 />
               </div>
               <div className="space-y-2">
@@ -199,10 +240,46 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
               <div className="space-y-1">
                 <h3 className="text-base font-semibold text-foreground">Senha</h3>
                 <p className="text-sm text-muted-foreground">
-                  Deixe em branco se nao quiser alterar.
+                  Deixe a nova senha em branco se nao quiser alterar. Para
+                  trocar a senha ou o e-mail, informe a senha atual.
                 </p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="senha-atual">
+                    Senha atual
+                    {emailChanged || wantsPasswordChange ? " (obrigatoria)" : ""}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="senha-atual"
+                      type={showCurrentPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      value={currentPassword}
+                      onChange={(event) => setCurrentPassword(event.target.value)}
+                      className="pr-12"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      onClick={() => setShowCurrentPassword((prev) => !prev)}
+                      aria-label={
+                        showCurrentPassword ? "Ocultar senha" : "Mostrar senha"
+                      }
+                    >
+                      {showCurrentPassword ? (
+                        <EyeOff className="size-4" />
+                      ) : (
+                        <Eye className="size-4" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
                 <div className="space-y-2">
                   <Label htmlFor="nova-senha">Nova senha</Label>
                   <div className="relative">

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
-import { hashPassword, normalizePassword } from "@/lib/auth/password"
+import { verifyPassword } from "@/lib/auth/password"
 import { db } from "@/lib/db"
 import {
   SHOW_OTHER_RANKINGS_COOKIE,
@@ -18,7 +18,8 @@ const updateSchema = z.object({
   email: z.string().email().optional(),
   phone: z.string().max(30).optional().nullable(),
   birthDate: z.string().optional().nullable(),
-  password: z.string().min(6).max(100).optional(),
+  // A troca de senha é feita em /api/auth/change-password.
+  currentPassword: z.string().max(100).optional(),
   showOtherRankings: z.boolean().optional(),
   visibleRankingIds: z.array(z.number().int().positive()).max(200).optional(),
 })
@@ -84,6 +85,21 @@ export async function POST(request: Request) {
   if (parsed.data.email !== undefined) {
     const value = parsed.data.email.trim().toLowerCase()
     if (value && value !== user.email) {
+      // Trocar o e-mail muda o login e o destino do "esqueci a senha": pede a
+      // senha atual, para uma sessão esquecida aberta não bastar.
+      const currentPassword = parsed.data.currentPassword ?? ""
+      if (!currentPassword.trim()) {
+        return NextResponse.json(
+          { ok: false, message: "Informe sua senha atual para alterar o e-mail." },
+          { status: 400 }
+        )
+      }
+      if (!(await verifyPassword(currentPassword, user.password_hash))) {
+        return NextResponse.json(
+          { ok: false, message: "Senha atual incorreta." },
+          { status: 400 }
+        )
+      }
       const existing = await db.users.findUnique({ where: { email: value } })
       if (existing && existing.id !== user.id) {
         return NextResponse.json(
@@ -112,16 +128,6 @@ export async function POST(request: Request) {
         )
       }
       updates.birth_date = parsedDate
-    }
-  }
-
-  if (parsed.data.password) {
-    const passwordValue = normalizePassword(parsed.data.password)
-    if (passwordValue) {
-      updates.password_hash = await hashPassword(passwordValue)
-      updates.must_reset_password = false
-      updates.password_reset_token = null
-      updates.password_reset_expires_at = null
     }
   }
 
