@@ -185,3 +185,30 @@
 - [ ] Banco descartável (Docker Postgres + `prisma db push`), script `tsx` com um ranking pequeno: prévia → salvar (com 1 pendente e 1 suspenso no meio) → salvar de novo recusa → editar placar como admin → fechar recusa → restaurar → prévia → salvar → fechar. Conferir posições sem buraco e W.O. uma vez.
 - [ ] Produção, só leitura: rodar `calcularRankingDoMes` com os dados de novembro lidos do banco e comparar com a foto `end` de nov (Master: 0 diferenças; Geral: 0 diferenças considerando o Marcos Filho como ativo no fechamento). Conferir que nenhum mês aberto tem foto `end`.
 - [ ] Atualizar a memória e o doc `docs/superpowers/snapshot-restore-rollover.md` com o fluxo novo; commit "Documenta o fluxo novo do mes".
+
+
+---
+
+## Adendo (02/12, depois da revisão final): regras R4b, R9, R10 e correções da revisão
+
+### Task 10: Teto do W.O. duplo e vencedor na frente (R4b)
+- Teste em `ranking-round-processor.test.ts`: W.O. duplo empurrado por vencedores de baixo termina no máximo em início + 1; desafiado que perde fica logo atrás de quem venceu mesmo quando outros passam os dois.
+- `atualizarRanking`: entradas de teto para os dois jogadores do W.O. duplo (`snapshot + 1`).
+
+### Task 11: Acesso guardado no desafio e vencido no Fechar mês (R9)
+- Puro: `accessFromCreatedEvent(payload)` em `month-flow.ts`; `buildMonthEvents` recebe `accessChallengeIds` (com o cadastro como reserva para desafios antigos).
+- Criação do desafio grava `access: true|false` no evento `created`.
+- `closeMonth` apaga `is_access_challenge` dos rankings fechados.
+
+### Task 12: Acesso automático ao entrar e trava dos 6 meses (R10)
+- Puro: `accessAllowed({ lastGameAt, now })` (6 meses).
+- Rotas do admin que criam/mudam inscrição: liga o acesso de quem entra (categoria com regra de acesso, sem jogo nos últimos 6 meses); recusa ligar manualmente dentro dos 6 meses.
+
+### Task 13: Correções da revisão final (Important 1–4)
+- Fechar recusa desafio do mês criado depois do Salvar ou ainda pendente; admin não apaga nem tira do mês um desafio de mês salvo.
+- Jogador não remarca para antes do mês do desafio.
+- Prévia mostra o log; log e violações com nomes.
+- `saveMonth`: hora do Salvar antes da leitura; trava por ranking/mês (advisory lock) e recusa limpa no clique duplo.
+
+### Task 14: Novembro do Feminino B
+- Tabela de quem muda; gravar só com o ok do usuário, com backup.

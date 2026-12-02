@@ -81,6 +81,16 @@ Aplicada depois dos jogos e antes de R4. O jogador é penalizado no mês se acon
 - *Decisão do construtor:* depois do Salvar, o jogador também não cria desafio novo naquele mês nem lança resultado nele (todos já têm resultado por R7).
 - Se o admin mudar algum resultado do mês depois do Salvar, o "Fechar mês" recusa e lista os desafios, pedindo Restaurar → Atualizar → Salvar.
 
+### Ajustes confirmados em 02/12 (depois da revisão)
+
+**R4b. Quem perde não cai mais que o devido.** Quem desafiou e perdeu termina no máximo em início + distância. W.O. duplo: no máximo início + 1 (antes da penalidade de W.O.). Pode cair menos quando outros de cima também perderam (o método de outubro continua). Se dois disputam a mesma posição, fica quem tinha o melhor ranking (R3).
+**Vencedor fica na frente.** Quem foi desafiado e perdeu fica sempre logo atrás de quem venceu. Se outros vencedores de baixo passaram os dois, os dois descem juntos (decisão do usuário: Gisiel x Guilherme Menezes, nov/2026).
+**Novembro/2026:** refazer com a regra nova. Master, Geral e Feminino A não mudam. O Feminino B muda (empate 298/29 e a suspensa 222 para o fim); só grava depois do ok do usuário, com backup.
+
+**R9. Desafio de acesso vale só na rodada em que o jogador entrou.** O 1º desafio do jogador novo é o de acesso. Se a rodada fechar sem ele usar, ou depois de fazer o desafio, o acesso acaba. No sistema: o acesso é apagado no Fechar mês, e o desafio guarda, ao ser criado, se era de acesso (o cálculo do mês usa isso, não a marcação atual do jogador).
+**R10. Quem sai do ranking e volta só tem acesso de novo depois de 6 meses sem jogar,** contados do último jogo dele naquele ranking (qualquer resultado). Se voltar antes, entra no fim da lista sem acesso e joga normal.
+Chamadas do construtor (para o usuário corrigir): jogador que entra numa categoria com regra de acesso (Masculino Geral 30, Feminino A 10, Master 20) ganha o acesso automaticamente se não jogou nela nos últimos 6 meses; o admin pode desligar. O admin não consegue ligar o acesso de quem jogou nos últimos 6 meses. O Feminino B não tem regra de acesso e continua assim.
+
 ## Fluxo do admin (aprovado)
 
 Mês aberto, bloco "Administração da rodada":
