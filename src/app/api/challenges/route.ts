@@ -12,7 +12,8 @@ import { resolveChallengeWindows } from "@/lib/domain/challenges"
 import { notifyChallengeReceived } from "@/lib/domain/notifications"
 import { maxPositionsUp, ensureBaselineSnapshot, getAccessThreshold, monthStartFrom } from "@/lib/domain/ranking"
 import { shiftMonthValue } from "@/lib/date"
-import { hasAdminAccess } from "@/lib/domain/permissions"
+import { canSeeParticipantPhone } from "@/lib/domain/challenge-phone"
+import { hasAdminAccess, hasStaffAccess } from "@/lib/domain/permissions"
 import {
   readShowOtherRankingsFromCookieHeader,
   readVisibleRankingIdsFromCookieHeader,
@@ -166,6 +167,7 @@ export async function GET(request: Request) {
 
   const isAdmin = hasAdminAccess(session)
   const viewerId = Number(session.userId)
+  const viewerIsStaff = hasStaffAccess(session)
   const isRestrictedToMembership =
     session.role === "player" || session.role === "member"
   const cookieHeader = request.headers.get("cookie")
@@ -562,13 +564,29 @@ export async function GET(request: Request) {
         id: challenger.id,
         name: entry.challengerName,
         avatarUrl: challenger.avatarUrl ?? null,
-        phone: challenger.phone ?? null,
+        phone: canSeeParticipantPhone({
+          viewerId,
+          isStaff: viewerIsStaff,
+          participantId: challenger.id,
+          challengerId: challenger.id,
+          challengedId: challenged.id,
+        })
+          ? challenger.phone ?? null
+          : null,
       },
       challenged: {
         id: challenged.id,
         name: entry.challengedName,
         avatarUrl: challenged.avatarUrl ?? null,
-        phone: challenged.phone ?? null,
+        phone: canSeeParticipantPhone({
+          viewerId,
+          isStaff: viewerIsStaff,
+          participantId: challenged.id,
+          challengerId: challenger.id,
+          challengedId: challenged.id,
+        })
+          ? challenged.phone ?? null
+          : null,
       },
       cancelWindowOpen,
       cancelWindowClosesAt,
