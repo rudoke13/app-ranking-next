@@ -318,13 +318,16 @@ export function atualizarRanking(
     }
   }
 
+  // No mesmo limite, aplica primeiro quem tinha a pior posição de início: o
+  // último a ser aplicado fica com a posição, e ela é de quem tinha a melhor
+  // (regra do clube, confirmada em 02/12/2026).
   defeatProtectionEntries
     .sort((a, b) => {
       if (a.maximumPosition === b.maximumPosition) {
         if (a.baselinePosition === b.baselinePosition) {
           return a.userId - b.userId
         }
-        return a.baselinePosition - b.baselinePosition
+        return b.baselinePosition - a.baselinePosition
       }
       return a.maximumPosition - b.maximumPosition
     })
