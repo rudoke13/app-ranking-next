@@ -160,10 +160,15 @@ São três caminhos de rede diferentes ([s3.ts:21-26](../src/lib/storage/s3.ts#L
 seja, `S3_ENDPOINT_INTERNAL=http://minio:9000`. Confirme o hostname exato na aba de
 credenciais/rede do serviço antes de dar deploy.
 
-**O bucket é criado sozinho.** `ensureBucketExists()` cria o bucket e tenta aplicar
-policy public-read e CORS, mas **engole erros silenciosamente**
-([s3.ts:100-130](../src/lib/storage/s3.ts#L100-L130)). Se as imagens voltarem 403 depois
-da migração, aplique a policy manualmente no console do MinIO — o app não vai reclamar.
+**Policy e CORS só são aplicados quando o próprio app cria o bucket.** Se o bucket não
+existe, `ensureBucketExists()` cria e tenta aplicar policy public-read e CORS (origem =
+`APP_URL`, ou `*` sem `APP_URL`), **engolindo erros silenciosamente**
+([s3.ts](../src/lib/storage/s3.ts)). Se o bucket **já existe** — inclusive quando foi
+criado pela migração da seção 6 (`mc mirror`) —, o app **não mexe** na policy nem no
+CORS (antes ele reaplicava a cada upload). Nesse caso, configure à mão no console do
+MinIO: leitura pública (`s3:GetObject`) e CORS com `GET`/`PUT` para a origem do app.
+Sintomas de configuração faltando: imagens voltando 403 (policy) ou upload falhando no
+navegador por CORS — o app não vai reclamar.
 
 ---
 

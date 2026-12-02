@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
 import { getInitials } from "@/lib/user/initials"
+import { MAX_IMAGE_UPLOAD_BYTES } from "@/lib/storage/upload-limits"
 
-const MAX_FILE_SIZE = 2 * 1024 * 1024
+const MAX_FILE_SIZE = MAX_IMAGE_UPLOAD_BYTES
 const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"]
 
 type PresignResponse = {
@@ -78,7 +79,7 @@ export default function AvatarUploader({
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ contentType: file.type }),
+        body: JSON.stringify({ contentType: file.type, size: file.size }),
       })
 
       let presignData: PresignResponse | null = null

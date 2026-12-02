@@ -5,6 +5,10 @@ import { getSessionFromCookies } from "@/lib/auth/session"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 import { inferExtFromContentType } from "@/lib/storage/avatar"
 import {
+  MAX_IMAGE_UPLOAD_BYTES,
+  MAX_IMAGE_UPLOAD_MESSAGE,
+} from "@/lib/storage/upload-limits"
+import {
   createPresignedPutUrl,
   ensureBucketExists,
   getPublicObjectUrl,
@@ -13,6 +17,7 @@ import {
 const bodySchema = z.object({
   contentType: z.string().min(1),
   kind: z.enum(["logo", "favicon", "pwa"]),
+  size: z.number().int().positive(),
 })
 
 const allowedTypes = [
@@ -57,6 +62,13 @@ export async function POST(request: Request) {
       )
     }
 
+    if (parsed.data.size > MAX_IMAGE_UPLOAD_BYTES) {
+      return NextResponse.json(
+        { ok: false, message: MAX_IMAGE_UPLOAD_MESSAGE },
+        { status: 400 }
+      )
+    }
+
     const bucket = process.env.S3_BUCKET
     const baseUrl = process.env.S3_PUBLIC_BASE_URL
 
@@ -76,6 +88,7 @@ export async function POST(request: Request) {
       bucket,
       key,
       contentType: parsed.data.contentType,
+      contentLength: parsed.data.size,
     })
 
     const publicUrl = getPublicObjectUrl({ baseUrl, bucket, key })
