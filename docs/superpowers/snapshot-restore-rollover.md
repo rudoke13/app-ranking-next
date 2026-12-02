@@ -1,97 +1,55 @@
-# Superpower — Snapshot / Restore / Rollover
+# Superpower — Fluxo do mês: Atualizar, Salvar, Restaurar, Fechar
 
-**Arquivo:** `src/lib/domain/round-actions.ts` (~1000 linhas). O orquestrador do ciclo de vida de uma rodada.
+**Arquivos:** `src/lib/domain/round-actions.ts` (banco), `month-ranking.ts`, `month-flow.ts` e `walkover-rules.ts` (regras puras, com testes).
+**Regras:** [spec de 02/12/2026](./specs/2026-12-02-ranking-calculo-e-fluxo-design.md) (R1–R8, confirmadas pelo responsável do clube).
 
-Três operações públicas: `closeRound`, `restoreSnapshot`, `rolloverRound`.
+## O fluxo na tela do admin
 
-## Snapshots — a fonte de verdade histórica
+```
+Atualizar ranking ──► prévia (nada gravado) ──► Salvar ──► ajustes no Modo edição ──► Fechar mes
+                                 │                  │
+                              Cancelar          Restaurar (volta ao início do mês e apaga o salvo)
+```
+
+| Botão | Rota | Função | Grava? |
+|---|---|---|---|
+| Atualizar ranking | `POST /api/admin/rankings/[id]/recalculate` | `previewMonth` | Não. Desabilitado com o mês salvo ou com a prévia aberta. |
+| Salvar | `POST .../save` `{referenceMonth, expectedOrder}` | `saveMonth` | Sim. Não fecha a rodada. |
+| Modo edição → Salvar ordem | `POST .../reorder` | `updateSavedMonthOrder` (depois do Salvar) | Posições + foto `end` no lugar. |
+| Restaurar | `POST .../restore` | `restoreMonth` | Posições ← foto `start`; apaga foto `end` e logs do mês. |
+| Fechar mes | `POST .../rollover` | `closeMonth` → `rolloverRound` | Fecha a rodada e abre a próxima. Não recalcula. |
+
+**"Mês salvo" = existe foto `end` do mês** (`isMonthSaved`). A API de jogadores devolve `data.month.saved`.
+
+## Snapshots
 
 Tabela `ranking_snapshots`, por mês:
-- **`start`** — foto das posições no **início** da rodada (baseline).
-- **`end`** — foto após o **recálculo**.
+- **`start`** — posições no início do mês. Criada quando o mês recebe o primeiro desafio/resultado (`ensureBaselineSnapshot`, ativos primeiro e suspensos depois) ou, se faltar, no Salvar.
+- **`end`** — resultado salvo. `created_at` = hora do Salvar (gravada explicitamente; o `now()` do Postgres é a hora do início da transação).
 
-Snapshots permitem: recalcular sem perder o ponto de partida, restaurar um mês e encadear meses (o `end` de um mês é o `start` candidato do seguinte).
+## O cálculo (`calcularRankingDoMes`, puro)
 
-## `closeRound(rankingId, "YYYY-MM", actorId, options)`
+1. Lista de início = foto `start` + quem entrou no ranking depois (ativo e fora da foto), pela ordem de inscrição.
+2. Jogos do mês (`scheduled_for` no mês — R1), de cima para baixo (método de outubro — R2); empate vai para quem começou melhor (R3).
+3. Penalidade de W.O. (10 posições, uma vez só — R5): 2 W.O. em rodadas seguidas **ou** 3 W.O. no ano civil (a conta do ano zera ao penalizar). W.O. duplo conta para os dois.
+4. Garantia: quem perdeu termina pelo menos em início + 1 (R4).
+5. Suspensos e quem saiu do ranking saem da numeração: ativos 1..K, suspensos depois (R6). **Sem buracos.**
 
-Fecha/recalcula a rodada de um mês. Passos:
+Desafio do mês ainda sem resultado (agendado/aceito) vira **W.O. duplo** no Salvar (R7). Cancelados e recusados ficam de fora.
 
-### 1. Resolver o baseline (ordem de preferência)
-1. Snapshot `start` do mês.
-2. Snapshot `end` do **mês anterior**.
-3. **Hints** (`buildBaselineFromHints`): reconstrói a ordem a partir das posições gravadas nos desafios do mês (`*_position_at_challenge`).
-4. **Fallback**: ordem atual das memberships.
+## Travas
 
-Depois grava o snapshot `start` (garante baseline registrado).
+- **Salvar** recusa: mês já salvo; desafios fora da regra (violações); ordem diferente da prévia (`expectedOrder`) — "mudou desde a prévia".
+- **Fechar mes** recusa: mês não salvo; algum desafio do mês com `updated_at` depois do Salvar (lista os `#ids`) — use Restaurar, Atualizar e Salvar de novo.
+- **Jogador** (R8): com o mês salvo, não cria desafio, não lança resultado, não edita placar e não reagenda naquele mês (`savedMonthBlockReason`). O admin pode.
+- Salvar e Restaurar só no mês aberto (`isOpenMonth`).
 
-### 2. Caminho "ordem manual / preserve"
-Se `manualOverride`/`preserveCurrentState`, **ou** se existe o marcador `MANUAL_ORDER` em `round_logs`:
-- Usa a **ordem atual** das memberships como final.
-- Aplica **penalidades automáticas de WO** mesmo assim.
-- Grava posições + snapshot `end` + logs; marca rodada `closed`.
-- Reavalia ponto azul (salvo `recomputeBluePoints = false`).
-- **Ignora violações.**
+## `rolloverRound` (usado pelo Fechar mes)
 
-### 3. Caminho normal (recálculo)
-1. Lê desafios `completed` do mês (por `played_at`/`scheduled_for`).
-2. Detecta desafios **criados por admin** (`challenge_events`) → marca `ignoreRules`.
-3. Converte em `RankingRoundEvent[]` e chama `atualizarRanking()` (ver [ranking-simulator](./ranking-simulator.md)).
-4. **Se houver violações e `!ignoreViolations`** → retorna violações e **não persiste**.
-5. Aplica **penalidades automáticas de WO** (`applyAutomaticPenalties`).
-6. **Transação:** grava posições (`applyMembershipPositions`, UPDATE em lote via `VALUES`), snapshot `end`, `round_logs`, e (se `closeStatus`) marca `rounds` como `closed`.
-7. Reavalia **ponto azul**.
-
-### Options
-```ts
-{
-  manualOverride, preserveCurrentState, ignoreViolations,
-  persistMemberships = true, recomputeBluePoints = true,
-  closeStatus = true, closeGlobal = false
-}
-```
-`closeGlobal` também fecha a rodada global (`ranking_id = null`) do mês.
-
-### Retorno
-`{ log, violations, positions, manualOverride }`.
-
-## `restoreSnapshot(rankingId, "YYYY-MM", options)`
-
-Restaura as posições das memberships a partir de um snapshot:
-- `preferEndSnapshot` → tenta `end`, senão `start`.
-- Sem snapshot → erro.
-- Aplica via transação (salvo `persistMemberships = false`).
-
-Usado por `POST /api/admin/rankings/[id]/restore` para desfazer/voltar um estado.
-
-## `rolloverRound(rankingId, "YYYY-MM", actorId, options)`
-
-Fecha o mês atual e **abre o próximo**:
-
-1. Define `nextMonth` (`targetMonth` ou `nextActiveMonth` pulando `inactiveMonths`).
-2. `targetIds`: o ranking; com `includeAll`, também os três canônicos (`ranking-masculino`, `ranking-feminino`, `ranking-master-45`).
-3. Salvo `skipRecalculate`, chama `closeRound` (modo `manualOverride + preserveCurrentState`, sem reavaliar ponto azul) para cada ranking; se houver violações, **aborta** com erro.
-4. Para cada ranking: fecha a rodada-fonte e **cria/atualiza** a rodada do `nextMonth`, **deslocando os horários** (`shiftMonth`) da rodada anterior — ou usa defaults (ponto azul 07:00–23:59 do 1º dia; livres no dia seguinte; deadline).
-
-### Options
-```ts
-{ skipRecalculate, targetMonth?, includeAll? }
-```
-
-## Helpers internos relevantes
-
-- `applyMembershipPositions` — UPDATE em lote via `Prisma.sql VALUES` (performático).
-- `fetchSnapshot` / `storeSnapshot` / `storeEndSnapshot` — leitura/gravação de snapshots (dedupe por usuário).
-- `buildBaselineFromHints` — reconstrói ordem a partir dos desafios.
-- `applyAutomaticPenalties` — aplica WO consecutivo via `RankingSimulator` e gera logs.
-
-## Garantias
-
-- **Idempotente por mês:** regrava snapshot/logs; reexecutável.
-- **Atômico:** persistência crítica em `$transaction`.
-- **Seguro contra violações:** não persiste recálculo inválido sem override.
+Fecha a rodada-fonte e cria/atualiza a do mês escolhido em "Abrir rodada em" (padrão: mês seguinte), deslocando os horários da rodada anterior. Com `includeAll`, também os três rankings canônicos — cada um precisa estar salvo.
 
 ## Ao mexer aqui
 
-- Cuidado com a **ordem do baseline** — é a base de tudo. Não altere a precedência sem entender o impacto histórico.
-- Rollover com `includeAll` afeta vários rankings de uma vez; teste em staging.
-- Penalidades de WO são aplicadas **mesmo no caminho manual** — não remova isso sem intenção.
+- `month-ranking.nov-2026.test.ts` reproduz o novembro/2026 aprovado (Master 45+ e Masculino Geral). Se ele quebrar, a regra mudou.
+- Verificação de ponta a ponta: Postgres descartável (Docker) — nunca o `.env` de produção.
+- Atestado (W.O. justificado) ainda não existe: `WalkoverEntry.justified` já é respeitado pela regra, falta a tela e a coluna no banco (Parte 2 do spec).
