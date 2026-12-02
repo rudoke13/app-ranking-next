@@ -2,33 +2,24 @@ import { cookies } from "next/headers"
 import type { NextResponse } from "next/server"
 
 import { verifySession } from "@/lib/auth/jwt"
+import {
+  createSessionRecordCache,
+  resolveSession,
+  type SessionOptions,
+  type SessionRecord,
+  type SessionRecordCache,
+} from "@/lib/auth/session-state"
 import { db } from "@/lib/db"
-import { SESSION_COOKIE_NAME, SESSION_MAX_AGE } from "@/lib/auth/types"
-
-type SessionTokenCacheEntry = {
-  sessionToken: string
-  expiresAt: number
-}
+import {
+  SESSION_COOKIE_NAME,
+  SESSION_MAX_AGE,
+  type Role,
+  type SessionPayload,
+} from "@/lib/auth/types"
 
 type SessionCacheGlobal = typeof globalThis & {
-  __sessionTokenCache?: Map<number, SessionTokenCacheEntry>
-  __sessionTokenInFlight?: Map<number, Promise<string | null>>
-}
-
-const sessionCacheGlobal = globalThis as SessionCacheGlobal
-const sessionTokenCache =
-  sessionCacheGlobal.__sessionTokenCache ??
-  new Map<number, SessionTokenCacheEntry>()
-const sessionTokenInFlight =
-  sessionCacheGlobal.__sessionTokenInFlight ??
-  new Map<number, Promise<string | null>>()
-
-if (!sessionCacheGlobal.__sessionTokenCache) {
-  sessionCacheGlobal.__sessionTokenCache = sessionTokenCache
-}
-
-if (!sessionCacheGlobal.__sessionTokenInFlight) {
-  sessionCacheGlobal.__sessionTokenInFlight = sessionTokenInFlight
+  __sessionRecordCache?: SessionRecordCache
+  __sessionRecordInFlight?: Map<number, Promise<SessionRecord | null>>
 }
 
 const SESSION_TOKEN_CACHE_TTL_MS = Math.max(
@@ -37,67 +28,77 @@ const SESSION_TOKEN_CACHE_TTL_MS = Math.max(
 )
 const MAX_SESSION_TOKEN_CACHE_ENTRIES = 500
 
-const pruneSessionTokenCache = () => {
-  while (sessionTokenCache.size > MAX_SESSION_TOKEN_CACHE_ENTRIES) {
-    const oldestKey = sessionTokenCache.keys().next().value
-    if (oldestKey === undefined) break
-    sessionTokenCache.delete(oldestKey)
-  }
-}
-
-const getCachedToken = (userId: number) => {
-  if (SESSION_TOKEN_CACHE_TTL_MS <= 0) return null
-  const cached = sessionTokenCache.get(userId)
-  if (!cached) return null
-  if (cached.expiresAt <= Date.now()) {
-    sessionTokenCache.delete(userId)
-    return null
-  }
-  return cached.sessionToken
-}
-
-const setCachedToken = (userId: number, sessionToken: string) => {
-  if (SESSION_TOKEN_CACHE_TTL_MS <= 0) return
-  sessionTokenCache.set(userId, {
-    sessionToken,
-    expiresAt: Date.now() + SESSION_TOKEN_CACHE_TTL_MS,
+const sessionCacheGlobal = globalThis as SessionCacheGlobal
+const sessionRecordCache =
+  sessionCacheGlobal.__sessionRecordCache ??
+  createSessionRecordCache({
+    ttlMs: SESSION_TOKEN_CACHE_TTL_MS,
+    maxEntries: MAX_SESSION_TOKEN_CACHE_ENTRIES,
   })
-  pruneSessionTokenCache()
+const sessionRecordInFlight =
+  sessionCacheGlobal.__sessionRecordInFlight ??
+  new Map<number, Promise<SessionRecord | null>>()
+
+if (!sessionCacheGlobal.__sessionRecordCache) {
+  sessionCacheGlobal.__sessionRecordCache = sessionRecordCache
 }
 
-const readSessionTokenFromDb = async (userId: number) => {
-  const pending = sessionTokenInFlight.get(userId)
+if (!sessionCacheGlobal.__sessionRecordInFlight) {
+  sessionCacheGlobal.__sessionRecordInFlight = sessionRecordInFlight
+}
+
+const readSessionRecordFromDb = (userId: number) => {
+  const pending = sessionRecordInFlight.get(userId)
   if (pending) {
     return pending
   }
 
-  const fetchPromise = db.users
+  // Geração capturada antes da leitura: se um clear acontecer no meio, o
+  // resultado (talvez com o token antigo) não entra no cache.
+  const generation = sessionRecordCache.generation(userId)
+  const fetchPromise: Promise<SessionRecord | null> = db.users
     .findUnique({
       where: { id: userId },
-      select: { sessionToken: true },
+      select: { sessionToken: true, role: true, must_reset_password: true },
     })
-    .then((user) => user?.sessionToken ?? null)
+    .then((user) => {
+      if (!user) return null
+      const record: SessionRecord = {
+        sessionToken: user.sessionToken ?? null,
+        role: user.role as Role,
+        mustResetPassword: user.must_reset_password,
+      }
+      sessionRecordCache.set(userId, record, generation)
+      return record
+    })
     .finally(() => {
-      if (sessionTokenInFlight.get(userId) === fetchPromise) {
-        sessionTokenInFlight.delete(userId)
+      if (sessionRecordInFlight.get(userId) === fetchPromise) {
+        sessionRecordInFlight.delete(userId)
       }
     })
 
-  sessionTokenInFlight.set(userId, fetchPromise)
+  sessionRecordInFlight.set(userId, fetchPromise)
   return fetchPromise
 }
 
-export function primeSessionTokenCache(userId: number, sessionToken: string) {
-  if (!Number.isFinite(userId) || userId <= 0 || !sessionToken) return
-  setCachedToken(userId, sessionToken)
+export function primeSessionCache(userId: number, record: SessionRecord) {
+  if (!Number.isFinite(userId) || userId <= 0 || !record.sessionToken) return
+  sessionRecordCache.set(userId, record)
 }
 
+/**
+ * Esquece o que se sabe da sessão do usuário. Chamar DEPOIS que a escrita que
+ * muda token, papel, senha ou marcação de troca tiver sido efetivada.
+ */
 export function clearSessionTokenCache(userId: number) {
   if (!Number.isFinite(userId) || userId <= 0) return
-  sessionTokenCache.delete(userId)
+  sessionRecordInFlight.delete(userId)
+  sessionRecordCache.clear(userId)
 }
 
-export async function getSessionFromCookies() {
+export async function getSessionFromCookies(
+  options?: SessionOptions
+): Promise<SessionPayload | null> {
   const cookieStore = await cookies()
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value
 
@@ -115,25 +116,15 @@ export async function getSessionFromCookies() {
     return null
   }
 
-  const expectedSessionToken = session.sessionToken
-  const cachedToken = getCachedToken(userId)
-  if (cachedToken) {
-    if (cachedToken === expectedSessionToken) {
-      return session
-    }
-    // Cache pode ficar stale entre instancias/deploys; valida no banco antes de negar.
-    clearSessionTokenCache(userId)
+  const cached = sessionRecordCache.get(userId)
+  if (cached && cached.sessionToken === session.sessionToken) {
+    return resolveSession(session, cached, options)
   }
 
-  const dbSessionToken = await readSessionTokenFromDb(userId)
-
-  if (!dbSessionToken || dbSessionToken !== expectedSessionToken) {
-    clearSessionTokenCache(userId)
-    return null
-  }
-
-  setCachedToken(userId, dbSessionToken)
-  return session
+  // Sem cache, ou cache com outro token (pode estar stale entre instancias):
+  // o banco decide.
+  const record = await readSessionRecordFromDb(userId)
+  return resolveSession(session, record, options)
 }
 
 export function setSessionCookie(response: NextResponse, token: string) {

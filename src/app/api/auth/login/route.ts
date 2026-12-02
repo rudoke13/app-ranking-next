@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server"
-import { randomBytes } from "crypto"
 import { z } from "zod"
-import { signSession } from "@/lib/auth/jwt"
+import { buildDisplayName, issueSession } from "@/lib/auth/issue-session"
 import { verifyPassword } from "@/lib/auth/password"
-import { primeSessionTokenCache, setSessionCookie } from "@/lib/auth/session"
-import type { Role, SessionPayload } from "@/lib/auth/types"
+import type { Role } from "@/lib/auth/types"
 import { db } from "@/lib/db"
 
 const loginSchema = z.object({
@@ -45,6 +43,7 @@ export async function POST(request: Request) {
       first_name: true,
       last_name: true,
       avatarUrl: true,
+      must_reset_password: true,
     },
   })
   const findUserMs = performance.now() - findUserStartedAt
@@ -90,35 +89,19 @@ export async function POST(request: Request) {
       : user.role === "member"
       ? "member"
       : "player"
-  const displayName = user.nickname?.trim()
-    ? user.nickname
-    : `${user.first_name} ${user.last_name}`.trim()
 
-  const sessionToken = randomBytes(32).toString("hex")
-  const updateTokenStartedAt = performance.now()
-  await db.users.update({
-    where: { id: user.id },
-    data: { sessionToken },
-  })
-  const updateTokenMs = performance.now() - updateTokenStartedAt
-  primeSessionTokenCache(user.id, sessionToken)
-
-  const session: SessionPayload = {
-    userId: String(user.id),
-    name: displayName,
-    email: user.email,
-    role,
-    sessionToken,
-    avatarUrl: user.avatarUrl ?? null,
-  }
-
-  const token = await signSession(session)
   const response = NextResponse.json({
     ok: true,
-    user: { name: session.name, role: session.role },
+    user: { name: buildDisplayName(user), role },
   })
+  const updateTokenStartedAt = performance.now()
+  await issueSession(
+    response,
+    { ...user, role, avatarUrl: user.avatarUrl ?? null },
+    { mustResetPassword: user.must_reset_password }
+  )
+  const updateTokenMs = performance.now() - updateTokenStartedAt
 
-  setSessionCookie(response, token)
   response.headers.set(
     "Server-Timing",
     buildTimingHeader([

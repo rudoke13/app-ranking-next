@@ -26,14 +26,15 @@
    - Lê cookie → `verifySession` (valida assinatura/expiração).
    - Confere `session.sessionToken` **contra `users.session_token` no banco**.
    - Se o token do banco mudou (logout, troca de senha, login em outro lugar) → sessão inválida.
+   - O **papel** e o `must_reset_password` vêm do banco na mesma consulta (o papel do JWT é ignorado). Com `must_reset_password` a sessão só vale para `/criar-senha`, troca de senha, validate e logout.
 
 Essa dupla checagem (JWT + token no banco) permite **invalidar sessões** sem precisar de blacklist de JWT.
 
 ## Caches (ver [superpowers/caching-layers](../superpowers/caching-layers.md))
 
 - **Verificação de JWT** (`jwt.ts`): cache token→payload, TTL `JWT_VERIFY_CACHE_TTL_MS` (padrão 10s). Evita re-verificar a mesma assinatura em rajada.
-- **session_token do banco** (`session.ts`): cache userId→token, TTL `SESSION_TOKEN_CACHE_TTL_MS` (padrão 5 min), com de-dupe de requisições in-flight. Como o cache pode ficar stale entre instâncias/deploys, ao divergir ele **revalida no banco antes de negar**.
-- `primeSessionTokenCache` / `clearSessionTokenCache` mantêm o cache coerente em login/logout.
+- **Registro de sessão do banco** (`session.ts`): cache userId→{token, papel, troca pendente}, TTL `SESSION_TOKEN_CACHE_TTL_MS` (padrão 5 min), com de-dupe de requisições in-flight. Como o cache pode ficar stale entre instâncias/deploys, ao divergir ele **revalida no banco antes de negar**.
+- `primeSessionCache` / `clearSessionTokenCache` mantêm o cache coerente; toda escrita que muda token, papel, senha ou marcação chama `clearSessionTokenCache` depois de efetivada.
 
 ## Rotas de auth (`/api/auth`)
 

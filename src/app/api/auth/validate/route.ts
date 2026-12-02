@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 import { getSessionFromCookies } from "@/lib/auth/session"
 
 export async function GET() {
-  const session = await getSessionFromCookies()
+  const session = await getSessionFromCookies({ allowPendingPasswordReset: true })
   if (!session) {
     return NextResponse.json(
       { ok: false, message: "Sessao invalida." },
