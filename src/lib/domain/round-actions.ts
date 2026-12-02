@@ -761,17 +761,31 @@ export async function closeMonth(
     throw new MonthFlowError(problems.join("\n"))
   }
 
+  // R9 (02/12/2026): o desafio de acesso vale só na rodada em que o jogador
+  // entrou; com a rodada fechada, quem estava nela (foto do Salvar) perde o
+  // acesso. Quem entrou depois do Salvar leva o acesso para a rodada seguinte.
+  const inMonth = await db.ranking_snapshots.findMany({
+    where: { ranking_id: { in: targetIds }, round_month: monthKey, snapshot_type: "end" },
+    select: { ranking_id: true, user_id: true },
+  })
+
   await rolloverRound(rankingId, referenceMonth, actorId, {
     targetMonth: options.targetMonth,
     includeAll: options.includeAll,
   })
 
-  // R9 (02/12/2026): o desafio de acesso vale só na rodada em que o jogador
-  // entrou; com a rodada fechada, quem não usou perde o acesso.
-  await db.ranking_memberships.updateMany({
-    where: { ranking_id: { in: targetIds }, is_access_challenge: true },
-    data: { is_access_challenge: false },
-  })
+  const clear = targetIds
+    .map((targetId) => ({
+      ranking_id: targetId,
+      user_id: { in: inMonth.filter((row) => row.ranking_id === targetId).map((row) => row.user_id) },
+    }))
+    .filter((condition) => condition.user_id.in.length)
+  if (clear.length) {
+    await db.ranking_memberships.updateMany({
+      where: { is_access_challenge: true, OR: clear },
+      data: { is_access_challenge: false },
+    })
+  }
 }
 
 // Modo edição depois do Salvar: muda o resultado do mês (foto de fim) no lugar,

@@ -438,7 +438,8 @@ export async function PATCH(
     }
   }
 
-  if (membershipInput?.is_access_challenge === true) {
+  // Na troca de categoria o acesso vem da categoria nova (accessOnJoin, abaixo).
+  if (membershipInput?.is_access_challenge === true && moveToRankingId === undefined) {
     // R10: acesso de novo so depois de 6 meses sem jogar naquele ranking, e so
     // quando o acesso esta sendo ligado agora (o salvar manda as marcacoes sempre).
     const currentMembership = await db.ranking_memberships.findFirst({
@@ -637,7 +638,9 @@ export async function PATCH(
               ranking_id: moveToRankingId,
               position: null,
               is_blue_point: false,
-              is_access_challenge: false,
+              // R10 (02/12/2026): quem muda de categoria entra na nova como quem
+              // e cadastrado: com acesso, se nao jogou nela nos ultimos 6 meses.
+              is_access_challenge: await accessOnJoin(moveToRankingId, userId, tx),
               is_suspended: nextSuspended,
             }
           }

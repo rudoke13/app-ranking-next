@@ -49,8 +49,9 @@ Desafio do mês ainda sem resultado (agendado/aceito) vira **W.O. duplo** no Sal
 ## Desafio de acesso (R9, R10)
 
 - O desafio guarda no evento `created` (`payload.access`) se era de acesso; o cálculo do mês usa isso, não a marcação atual do jogador (que é apagada quando o resultado é lançado). Desafio antigo sem a marcação usa o cadastro.
-- O acesso vale só na rodada em que o jogador entrou: o Fechar mes apaga `is_access_challenge` dos rankings fechados.
-- Quem entra numa categoria com regra de acesso (Masculino Geral 30, Feminino A 10, Master 20) entra com o acesso, se não jogou nela nos últimos 6 meses (`accessOnJoin`). O admin não liga o acesso de quem jogou nela nos últimos 6 meses (`accessToggleBlockReason`). Regras puras em `access-rules.ts`.
+- O acesso vale só na rodada em que o jogador entrou: o Fechar mes apaga `is_access_challenge` de quem está na foto `end` do mês fechado. Quem entrou depois do Salvar leva o acesso para a rodada seguinte.
+- Quem entra numa categoria com regra de acesso (Masculino Geral 30, Feminino A 10, Master 20), inclusive por troca de categoria, entra com o acesso, se não jogou nela nos últimos 6 meses (`accessOnJoin`). O admin não liga o acesso de quem jogou nela nos últimos 6 meses (`accessToggleBlockReason`, só quando o acesso passa de desligado para ligado). Regras puras em `access-rules.ts`.
+- Mês salvo e ainda aberto: o admin não apaga nem tira do mês um desafio sem Restaurar. Mês já fechado: apaga e move como antes.
 
 ## `rolloverRound` (usado pelo Fechar mes)
 
