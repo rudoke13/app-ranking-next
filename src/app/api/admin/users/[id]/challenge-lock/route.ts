@@ -6,6 +6,12 @@ import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
 import { monthKeyFromDate, monthKeyFromValue } from "@/lib/date"
 import { hasAdminAccess } from "@/lib/domain/permissions"
+import {
+  challengeReferenceDate,
+  savedMonthAdminBlockReason,
+} from "@/lib/domain/challenge-month"
+import { monthStartFrom } from "@/lib/domain/ranking"
+import { isMonthSaved } from "@/lib/domain/round-actions"
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -316,13 +322,27 @@ export async function POST(
         ranking_id: rankingId,
         AND: [userChallengeScope(userId), buildRoundPeriodFilter(monthStart, monthEnd)],
       },
-      select: { id: true },
+      select: { id: true, scheduled_for: true },
     })
 
     if (!challenge) {
       return NextResponse.json(
         { ok: false, message: "Desafio nao encontrado neste periodo." },
         { status: 404 }
+      )
+    }
+
+    const deleteReason = savedMonthAdminBlockReason({
+      monthSaved: await isMonthSaved(
+        rankingId,
+        monthStartFrom(challengeReferenceDate(challenge))
+      ),
+      action: "delete",
+    })
+    if (deleteReason) {
+      return NextResponse.json(
+        { ok: false, message: deleteReason },
+        { status: 422 }
       )
     }
 

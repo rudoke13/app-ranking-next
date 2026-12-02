@@ -21,7 +21,12 @@ export function challengesInPeriod(
 export function rescheduleBlockReason(input: {
   newScheduledFor: Date
   matchesDeadline: Date | null
+  // Início do mês do desafio: remarcar para antes tiraria o desafio do mês.
+  monthStart?: Date
 }): string | null {
+  if (input.monthStart && input.newScheduledFor.getTime() < input.monthStart.getTime()) {
+    return "A nova data fica antes do mes do desafio. Se precisar, fale com o admin."
+  }
   if (
     input.matchesDeadline &&
     input.newScheduledFor.getTime() > input.matchesDeadline.getTime()
@@ -42,4 +47,16 @@ export function savedMonthBlockReason(input: {
     return "O ranking deste mes ja foi atualizado pelo admin. Fale com o admin."
   }
   return null
+}
+
+// Com o mês salvo, apagar ou tirar do mês um desafio deixaria o ranking salvo
+// contando um jogo que sumiu, sem o Fechar mês perceber.
+export function savedMonthAdminBlockReason(input: {
+  monthSaved: boolean
+  action: "delete" | "move"
+}): string | null {
+  if (!input.monthSaved) return null
+  return input.action === "delete"
+    ? "O ranking deste mes ja foi salvo. Para apagar este desafio, use Restaurar antes; depois Atualizar e Salvar de novo."
+    : "O ranking deste mes ja foi salvo. Para tirar este desafio do mes, use Restaurar antes; depois Atualizar e Salvar de novo."
 }

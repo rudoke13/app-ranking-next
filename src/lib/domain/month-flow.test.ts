@@ -5,6 +5,7 @@ import {
   accessFromCreatedEvent,
   buildMonthEvents,
   closeBlockReason,
+  describeMonthGames,
   saveBlockReason,
   splitPreviewRows,
   type MonthChallengeRow,
@@ -137,4 +138,26 @@ test("acesso: lê a marcação do evento de criação", () => {
   assert.equal(accessFromCreatedEvent({ access: false }), false)
   assert.equal(accessFromCreatedEvent({ status: "scheduled" }), null)
   assert.equal(accessFromCreatedEvent(null), null)
+})
+
+// Revisão final (02/12/2026): o log da prévia usa nomes e a posição final de
+// verdade (depois de penalidade, garantia e numeração).
+test("log do mês: cada jogo com nomes e posição final", () => {
+  const finals = new Map([[1, 3], [2, 4], [3, 9], [4, 2], [5, 7], [6, 8]])
+  const names = new Map([[1, "Ana"], [2, "Bia"], [3, "Cris"], [4, "Duda"], [5, "Eva"], [6, "Fê"]])
+  const lines = describeMonthGames(
+    [
+      { challengerId: 1, challengedId: 2, result: "challenger_win", isAccess: false },
+      { challengerId: 3, challengedId: 4, result: "challenger_loss", isAccess: false },
+      { challengerId: 5, challengedId: 6, result: "double_wo", isAccess: false },
+      { challengerId: 7, challengedId: 4, result: "challenger_loss", isAccess: true },
+    ],
+    { finalPosition: (userId) => finals.get(userId) ?? null, nameOf: (userId) => names.get(userId) ?? `#${userId}` }
+  )
+  assert.deepEqual(lines, [
+    "Ana venceu Bia: Ana termina em 3º e Bia em 4º.",
+    "Cris perdeu para Duda: Cris termina em 9º.",
+    "Eva x Fê: W.O. duplo; terminam em 7º e 8º.",
+    "#7 (acesso) perdeu para Duda: #7 termina fora da numeracao.",
+  ])
 })

@@ -5,6 +5,7 @@ import {
   challengeReferenceDate,
   challengesInPeriod,
   rescheduleBlockReason,
+  savedMonthAdminBlockReason,
   savedMonthBlockReason,
 } from "./challenge-month"
 import { resolveChallengeMonthValue } from "./walkover-penalty"
@@ -86,4 +87,33 @@ test("admin mexe em desafio de mês já salvo", () => {
 
 test("jogador mexe normalmente em mês ainda não salvo", () => {
   assert.equal(savedMonthBlockReason({ isAdmin: false, monthSaved: false }), null)
+})
+
+// Revisão final (02/12/2026): o jogador não remarca para antes do mês do
+// desafio (o desafio sairia do mês sem virar W.O.).
+test("remarcar: recusa data antes do mês do desafio", () => {
+  assert.match(
+    rescheduleBlockReason({
+      newScheduledFor: new Date("2027-01-28T15:00:00Z"),
+      matchesDeadline: new Date("2027-02-28T23:59:00Z"),
+      monthStart: new Date("2027-02-01T00:00:00Z"),
+    }) ?? "",
+    /antes do mes do desafio/
+  )
+  assert.equal(
+    rescheduleBlockReason({
+      newScheduledFor: new Date("2027-02-03T15:00:00Z"),
+      matchesDeadline: new Date("2027-02-28T23:59:00Z"),
+      monthStart: new Date("2027-02-01T00:00:00Z"),
+    }),
+    null
+  )
+})
+
+// Com o mês salvo, o admin não apaga nem tira do mês um desafio: o Fechar mês
+// não teria como perceber. Precisa Restaurar antes.
+test("mês salvo: admin não apaga nem tira do mês um desafio sem Restaurar", () => {
+  assert.match(savedMonthAdminBlockReason({ monthSaved: true, action: "delete" }) ?? "", /Restaurar/)
+  assert.match(savedMonthAdminBlockReason({ monthSaved: true, action: "move" }) ?? "", /Restaurar/)
+  assert.equal(savedMonthAdminBlockReason({ monthSaved: false, action: "delete" }), null)
 })

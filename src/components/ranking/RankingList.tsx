@@ -2371,6 +2371,19 @@ export default function RankingList() {
                       </details>
                     ) : null}
 
+                    {visiblePreview.log.length ? (
+                      <details className="text-xs">
+                        <summary className="cursor-pointer text-muted-foreground">
+                          Como foi calculado ({visiblePreview.log.length})
+                        </summary>
+                        <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                          {visiblePreview.log.map((line, index) => (
+                            <li key={`${index}-${line}`}>{line}</li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : null}
+
                     {visiblePreview.suspended.length ? (
                       <p className="text-xs text-muted-foreground">
                         Suspensos (vao para o fim da lista):{" "}

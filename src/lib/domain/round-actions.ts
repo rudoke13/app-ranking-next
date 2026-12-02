@@ -16,6 +16,7 @@ import {
   accessFromCreatedEvent,
   buildMonthEvents,
   closeBlockReason,
+  describeMonthGames,
   saveBlockReason,
 } from "@/lib/domain/month-flow"
 import {
@@ -405,16 +406,17 @@ const loadMonthCalculation = async (rankingId: number, referenceMonth: string) =
     )
   )
 
+  const userById = new Map(memberships.map((member) => [member.user_id, member.users]))
+  const nameOf = (userId: number) => displayName(userById.get(userId), userId)
+
   const result = calcularRankingDoMes({
     start: startSnapshot,
     members,
     events,
     penalizedUserIds: penalties.map((penalty) => penalty.userId),
     maxPositionsUp: rankingConfig.maxPositionsUp,
+    names: new Map(memberships.map((member) => [member.user_id, nameOf(member.user_id)])),
   })
-
-  const userById = new Map(memberships.map((member) => [member.user_id, member.users]))
-  const nameOf = (userId: number) => displayName(userById.get(userId), userId)
 
   return {
     ranking,
@@ -423,6 +425,7 @@ const loadMonthCalculation = async (rankingId: number, referenceMonth: string) =
     hasStartSnapshot: startRows.length > 0,
     saved: Boolean(firstEndRow),
     autoChallenges,
+    events,
     penalties,
     result,
     order: [...result.active, ...result.suspended],
@@ -447,7 +450,7 @@ const penaltyReasonText = (
 const monthLogLines = (calc: MonthCalculation, referenceMonth: string) => {
   const positionOf = (userId: number) => calc.result.active.indexOf(userId) + 1
   return [
-    ...calc.result.log,
+    ...describeMonthGames(calc.events, { finalPosition: (userId) => positionOf(userId) || null, nameOf: calc.nameOf }),
     ...calc.penalties.map(
       (penalty) =>
         `${calc.nameOf(penalty.userId)} perdeu ${WALKOVER_PENALTY_POSITIONS} posicoes por ${penaltyReasonText(penalty, referenceMonth)}; termina o mes na posicao ${positionOf(penalty.userId) || "-"}.`
@@ -509,6 +512,10 @@ export async function previewMonth(
 const positionsFromOrder = (order: number[]): BaselinePositions =>
   Object.fromEntries(order.map((userId, index) => [index + 1, userId]))
 
+// Chave do advisory lock do Salvar; os desafios usam (rankingId, userId) e
+// (-rankingId, userId), que nunca chegam neste número.
+const MONTH_SAVE_LOCK_NAMESPACE = -2_100_000_000
+
 export async function saveMonth(
   rankingId: number,
   referenceMonth: string,
@@ -518,6 +525,9 @@ export async function saveMonth(
   if (!(await isOpenMonth(rankingId, referenceMonth))) {
     throw new MonthFlowError("Salvar so esta disponivel para o mes aberto.")
   }
+  // Hora do Salvar ANTES de ler os desafios: o que mudar durante a leitura
+  // fica com updated_at depois desta hora e o Fechar mês percebe.
+  const savedAt = new Date()
   const calc = await loadMonthCalculation(rankingId, referenceMonth)
   const block = saveBlockReason({
     saved: calc.saved,
@@ -529,11 +539,13 @@ export async function saveMonth(
 
   // Mesma hora no fim do mês e nos W.O. automáticos: o Fechar mês compara as
   // alterações dos desafios com esta hora.
-  const savedAt = new Date()
   const logLines = monthLogLines(calc, referenceMonth)
 
   await db.$transaction(
     async (tx) => {
+      // Um Salvar por ranking de cada vez: no clique duplo, o segundo espera o
+      // primeiro terminar e recusa com "ja foi salvo".
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(CAST(${MONTH_SAVE_LOCK_NAMESPACE} AS integer), CAST(${rankingId} AS integer))`
       const alreadySaved = await tx.ranking_snapshots.count({
         where: { ranking_id: rankingId, round_month: calc.monthKey, snapshot_type: "end" },
       })
@@ -712,10 +724,16 @@ export async function closeMonth(
     const changedAfterSave = firstEndRow?.created_at
       ? (
           await db.challenges.findMany({
+            // Alterado ou criado depois do Salvar, ou ainda sem resultado
+            // (o Salvar converte os pendentes; pendente agora e novo no mes).
             where: {
               ranking_id: targetId,
               ...challengesInPeriod(start, end),
-              updated_at: { gt: firstEndRow.created_at },
+              OR: [
+                { updated_at: { gt: firstEndRow.created_at } },
+                { created_at: { gt: firstEndRow.created_at } },
+                { status: { in: ["scheduled", "accepted"] } },
+              ],
             },
             select: { id: true },
             orderBy: { id: "asc" },

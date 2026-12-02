@@ -8,6 +8,7 @@ import { hasAdminAccess } from "@/lib/domain/permissions"
 import {
   challengeReferenceDate,
   rescheduleBlockReason,
+  savedMonthAdminBlockReason,
   savedMonthBlockReason,
 } from "@/lib/domain/challenge-month"
 import { isMonthSaved } from "@/lib/domain/round-actions"
@@ -180,12 +181,28 @@ export async function PATCH(
       const blockReason = rescheduleBlockReason({
         newScheduledFor: scheduledFor,
         matchesDeadline: round?.matches_deadline ?? null,
+        monthStart: monthStartFrom(challengeReferenceDate(challenge)),
       })
       if (blockReason) {
         return NextResponse.json(
           { ok: false, message: blockReason },
           { status: 422 }
         )
+      }
+    }
+    if (isAdmin) {
+      const currentMonth = monthStartFrom(challengeReferenceDate(challenge))
+      if (monthStartFrom(scheduledFor).getTime() !== currentMonth.getTime()) {
+        const moveReason = savedMonthAdminBlockReason({
+          monthSaved: await isMonthSaved(challenge.ranking_id, currentMonth),
+          action: "move",
+        })
+        if (moveReason) {
+          return NextResponse.json(
+            { ok: false, message: moveReason },
+            { status: 422 }
+          )
+        }
       }
     }
     updates.scheduled_for = scheduledFor
@@ -312,13 +329,27 @@ export async function DELETE(
 
   const challenge = await db.challenges.findUnique({
     where: { id: challengeId },
-    select: { id: true },
+    select: { id: true, ranking_id: true, scheduled_for: true },
   })
 
   if (!challenge) {
     return NextResponse.json(
       { ok: false, message: "Desafio nao encontrado." },
       { status: 404 }
+    )
+  }
+
+  const deleteReason = savedMonthAdminBlockReason({
+    monthSaved: await isMonthSaved(
+      challenge.ranking_id,
+      monthStartFrom(challengeReferenceDate(challenge))
+    ),
+    action: "delete",
+  })
+  if (deleteReason) {
+    return NextResponse.json(
+      { ok: false, message: deleteReason },
+      { status: 422 }
     )
   }
 

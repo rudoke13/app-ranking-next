@@ -24,6 +24,8 @@ export type MonthRankingInput = {
   events: RankingRoundEvent[]
   penalizedUserIds: number[]
   maxPositionsUp: number
+  // Nomes para as mensagens de violação (sem nome, aparece o número).
+  names?: Map<number, string>
 }
 
 export type MonthRankingResult = {
@@ -110,7 +112,11 @@ export function calcularRankingDoMes(input: MonthRankingInput): MonthRankingResu
   const startPosition = new Map(startOrder.map((userId, index) => [userId, index + 1]))
 
   const calculated = atualizarRanking(
-    startOrder.map((userId, index) => ({ id: userId, pos: index + 1 })),
+    startOrder.map((userId, index) => ({
+      id: userId,
+      pos: index + 1,
+      name: input.names?.get(userId) ?? null,
+    })),
     input.events,
     input.maxPositionsUp
   )

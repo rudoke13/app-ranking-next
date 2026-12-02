@@ -128,6 +128,34 @@ export function splitPreviewRows<T extends PreviewRow>(rows: T[]) {
   return { changed, unchanged }
 }
 
+// Log do mês na prévia e no round_logs: um texto por jogo, com a posição final
+// de verdade (depois da penalidade de W.O., da garantia e da numeração).
+export function describeMonthGames(
+  events: RankingRoundEvent[],
+  input: { finalPosition: (userId: number) => number | null; nameOf: (userId: number) => string }
+): string[] {
+  const at = (userId: number) => {
+    const position = input.finalPosition(userId)
+    return position ? `${position}º` : "fora da numeracao"
+  }
+  const atWith = (userId: number) => {
+    const position = input.finalPosition(userId)
+    return position ? `em ${position}º` : "fora da numeracao"
+  }
+  return events.map((event) => {
+    const a = input.nameOf(event.challengerId)
+    const b = input.nameOf(event.challengedId)
+    if (event.result === "challenger_win") {
+      return `${a} venceu ${b}: ${a} termina ${atWith(event.challengerId)} e ${b} ${atWith(event.challengedId)}.`
+    }
+    if (event.result === "double_wo") {
+      return `${a} x ${b}: W.O. duplo; terminam em ${at(event.challengerId)} e ${at(event.challengedId)}.`
+    }
+    const access = event.isAccess ? " (acesso)" : ""
+    return `${a}${access} perdeu para ${b}: ${a} termina ${atWith(event.challengerId)}.`
+  })
+}
+
 export function closeBlockReason(input: {
   rankingName: string
   saved: boolean
@@ -138,7 +166,7 @@ export function closeBlockReason(input: {
   }
   if (input.changedAfterSave.length) {
     const ids = input.changedAfterSave.map((id) => `#${id}`).join(", ")
-    return `${input.rankingName}: resultado alterado depois do Salvar (desafios ${ids}). Use Restaurar, Atualizar e Salvar de novo antes de fechar.`
+    return `${input.rankingName}: desafio criado ou alterado depois do Salvar, ou ainda sem resultado (desafios ${ids}). Use Restaurar, Atualizar e Salvar de novo antes de fechar.`
   }
   return null
 }

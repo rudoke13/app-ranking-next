@@ -124,3 +124,17 @@ test("mesma entrada, mesma saída, e a entrada não é alterada", () => {
   assert.deepEqual(second, first)
   assert.deepEqual(input, copy)
 })
+
+// Revisão final (02/12/2026): violação aparece com nome, não com número.
+test("violação mostra o nome dos jogadores", () => {
+  const ids = Array.from({ length: 15 }, (_, index) => index + 1)
+  const result = calcularRankingDoMes({
+    start: startOf(ids),
+    members: membersOf(ids),
+    events: [game(15, 1, "challenger_loss", 15, 1)],
+    penalizedUserIds: [],
+    maxPositionsUp: 10,
+    names: new Map([[15, "Fulano"], [1, "Ciclano"]]),
+  })
+  assert.match(result.violations.join(" "), /Fulano x Ciclano/)
+})
