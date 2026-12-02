@@ -39,6 +39,8 @@ import {
 import { apiGet, apiPatch, apiPost, type ApiResult } from "@/lib/http"
 import { prefetchApiGet } from "@/lib/http-prefetch"
 import { formatMonthYearPt, shiftMonthValue } from "@/lib/date"
+import { splitPreviewRows } from "@/lib/domain/month-flow"
+import type { MonthPreview } from "@/lib/domain/round-actions"
 import { cn } from "@/lib/utils"
 import { useDialog } from "@/components/app/DialogProvider"
 import {
@@ -114,7 +116,7 @@ type PlayersResponse = {
   canManage?: boolean
   canManageAll?: boolean
   ranking: RankingItem
-  month: { value: string; label: string }
+  month: { value: string; label: string; saved?: boolean }
   currentMonth?: string
   months?: string[]
   accessThreshold: number | null
@@ -717,8 +719,12 @@ export default function RankingList() {
   const [adminActionError, setAdminActionError] = useState<string | null>(null)
   const [adminActionSuccess, setAdminActionSuccess] = useState<string | null>(null)
   const [adminActionLoading, setAdminActionLoading] = useState<
-    "recalculate" | "rollover" | "restore" | null
+    "recalculate" | "save" | "rollover" | "restore" | null
   >(null)
+  const [monthPreview, setMonthPreview] = useState<{
+    rankingId: number
+    data: MonthPreview
+  } | null>(null)
   const [rolloverAll, setRolloverAll] = useState(false)
   const [phaseNow, setPhaseNow] = useState(() => Date.now())
   const [serverOffsetMs, setServerOffsetMs] = useState(0)
@@ -1086,6 +1092,19 @@ export default function RankingList() {
   const isOpenMonthSelected = !openMonthValue || selectedAdminMonth === openMonthValue
   const canRestore = Boolean(selectedAdminMonth) && isOpenMonthSelected
   const canCloseMonth = Boolean(selectedAdminMonth) && isOpenMonthSelected
+  // Fluxo do mês: Atualizar (prévia) → Salvar → ajustes manuais → Fechar mes.
+  const monthSaved = Boolean(playersData?.month?.saved)
+  const visiblePreview =
+    monthPreview &&
+    playersData &&
+    monthPreview.rankingId === playersData.ranking.id &&
+    monthPreview.data.month === selectedAdminMonth
+      ? monthPreview.data
+      : null
+  const previewSplit = useMemo(
+    () => (visiblePreview ? splitPreviewRows(visiblePreview.rows) : null),
+    [visiblePreview]
+  )
   const allowedMaxBase = openMonthValue || requestedMonthValue
   const allowedMax =
     adminMonth && adminMonth > allowedMaxBase ? adminMonth : allowedMaxBase
@@ -1331,7 +1350,7 @@ export default function RankingList() {
     rankingId?: number,
     monthOverride?: string,
     options?: { bypassCache?: boolean }
-  ) => {
+  ): Promise<PlayersResponse | undefined> => {
     const targetId = rankingId ? String(rankingId) : selectedId
     if (!targetId) return
     const params = new URLSearchParams()
@@ -1348,7 +1367,7 @@ export default function RankingList() {
       const now = nowInAppTimeZone().getTime()
       if (cached && now - cached.cachedAt <= PLAYERS_CACHE_TTL_MS) {
         setPlayersData(cached.data)
-        return
+        return cached.data
       }
       const pendingCached = playersInFlightStore.get(cacheKey)
       if (pendingCached) {
@@ -1364,7 +1383,7 @@ export default function RankingList() {
         }
         writePlayersClientCache(cacheKey, pendingResult.data)
         setPlayersData(pendingResult.data)
-        return
+        return pendingResult.data
       }
     } else {
       invalidatePlayersCacheForRanking(targetId)
@@ -1400,6 +1419,7 @@ export default function RankingList() {
     writePlayersClientCache(cacheKey, response.data)
     setPlayersData(response.data)
     setLoadingPlayers(false)
+    return response.data
   }, [adminMonth, redirectToLogin, selectedId])
 
   // Reconcilia com o servidor uma unica vez quando a fase da janela vira (ex.:
@@ -1660,6 +1680,17 @@ export default function RankingList() {
       if (!confirmed) return
     }
 
+    if (action === "restore") {
+      const confirmed = await dialog.confirm({
+        title: "Restaurar o ranking do mes?",
+        description:
+          "Volta o ranking do inicio do mes e apaga o resultado salvo. Os W.O. automaticos continuam gravados nos desafios.",
+        confirmLabel: "Restaurar",
+        destructive: true,
+      })
+      if (!confirmed) return
+    }
+
     setAdminActionLoading(action)
     setAdminActionError(null)
     setAdminActionSuccess(null)
@@ -1672,7 +1703,7 @@ export default function RankingList() {
       payload.includeAll = includeAll
     }
 
-    const response = await apiPost<{ message: string }>(
+    const response = await apiPost<{ message: string; preview?: MonthPreview }>(
       `/api/admin/rankings/${playersData.ranking.id}/${action}`,
       payload
     )
@@ -1687,6 +1718,17 @@ export default function RankingList() {
     }
 
     setAdminActionSuccess(response.data.message)
+    if (action === "recalculate") {
+      // Atualizar so calcula a previa; nada e gravado ate o Salvar.
+      setMonthPreview(
+        response.data.preview
+          ? { rankingId: playersData.ranking.id, data: response.data.preview }
+          : null
+      )
+      setAdminActionLoading(null)
+      return
+    }
+    setMonthPreview(null)
     if (action === "rollover") {
       const nextMonth = nextRoundMonth || nextMonthValue(month)
       setAdminMonth(nextMonth)
@@ -1696,6 +1738,40 @@ export default function RankingList() {
     }
     setAdminActionLoading(null)
   }, [canManageAll, canRestore, dialog, nextRoundMonth, playersData, refreshPlayers, rolloverAll, selectedAdminMonth])
+
+  const handleSaveMonth = useCallback(async () => {
+    if (!playersData || !visiblePreview) return
+    setAdminActionLoading("save")
+    setAdminActionError(null)
+    setAdminActionSuccess(null)
+
+    const response = await apiPost<{ message: string }>(
+      `/api/admin/rankings/${playersData.ranking.id}/save`,
+      {
+        referenceMonth: visiblePreview.month,
+        expectedOrder: visiblePreview.order,
+      }
+    )
+
+    if (!response.ok) {
+      setAdminActionError(response.message)
+      setAdminActionLoading(null)
+      return
+    }
+
+    setMonthPreview(null)
+    setAdminActionSuccess(response.data.message)
+    const fresh = await refreshPlayers(playersData.ranking.id, visiblePreview.month, {
+      bypassCache: true,
+    })
+    // Depois de salvar, abre o modo edicao para os ajustes manuais.
+    if (fresh) {
+      setDraftPlayers(fresh.players)
+      setEditing(true)
+      setReorderError(null)
+    }
+    setAdminActionLoading(null)
+  }, [playersData, refreshPlayers, visiblePreview])
 
   const categoryCards = useMemo(
     () =>
@@ -2092,17 +2168,25 @@ export default function RankingList() {
                     <Button
                       size="sm"
                       onClick={() => runAdminAction("recalculate")}
-                      disabled={adminActionLoading !== null}
+                      disabled={
+                        adminActionLoading !== null ||
+                        monthSaved ||
+                        visiblePreview !== null
+                      }
                     >
                       {adminActionLoading === "recalculate"
                         ? "Atualizando..."
+                        : monthSaved
+                        ? "Ranking ja salvo"
                         : "Atualizar ranking"}
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => runAdminAction("rollover")}
-                      disabled={adminActionLoading !== null || !canCloseMonth}
+                      disabled={
+                        adminActionLoading !== null || !canCloseMonth || !monthSaved
+                      }
                     >
                       {adminActionLoading === "rollover"
                         ? "Fechando..."
@@ -2133,6 +2217,167 @@ export default function RankingList() {
                   <p className="mt-2 text-xs text-success" role="status">
                     {adminActionSuccess}
                   </p>
+                ) : null}
+                {isOpenMonthSelected && !visiblePreview ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {monthSaved
+                      ? "Ranking do mes salvo. Ajuste a ordem no Modo edicao se precisar e depois feche o mes."
+                      : "Use Atualizar ranking para ver a previa e depois Salvar. Fechar mes libera depois do Salvar."}
+                  </p>
+                ) : null}
+                {visiblePreview && previewSplit ? (
+                  <div className="mt-4 space-y-3 rounded-md border bg-background p-3">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">
+                          Previa de {formatMonthYearPt(visiblePreview.month)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Nada foi gravado ainda. Confira e clique em Salvar.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          onClick={handleSaveMonth}
+                          disabled={
+                            adminActionLoading !== null ||
+                            visiblePreview.violations.length > 0
+                          }
+                        >
+                          {adminActionLoading === "save" ? "Salvando..." : "Salvar"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setMonthPreview(null)}
+                          disabled={adminActionLoading !== null}
+                        >
+                          Cancelar
+                        </Button>
+                      </div>
+                    </div>
+
+                    {visiblePreview.violations.length ? (
+                      <div
+                        className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive"
+                        role="alert"
+                      >
+                        <p className="font-semibold">
+                          Desafios fora da regra. Corrija ou cancele antes de salvar:
+                        </p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                          {visiblePreview.violations.map((violation) => (
+                            <li key={violation}>{violation}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+
+                    {visiblePreview.autoWalkovers.length ? (
+                      <div className="text-xs">
+                        <p className="font-semibold text-foreground">
+                          Viram W.O. duplo ao salvar (sem resultado lancado):
+                        </p>
+                        <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                          {visiblePreview.autoWalkovers.map((item) => (
+                            <li key={item.challengeId}>
+                              #{item.challengeId} {item.challengerName} x{" "}
+                              {item.challengedName}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+
+                    {visiblePreview.penalties.length ? (
+                      <div className="text-xs">
+                        <p className="font-semibold text-foreground">
+                          Penalidade de W.O. (perde 10 posicoes):
+                        </p>
+                        <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                          {visiblePreview.penalties.map((penalty) => (
+                            <li key={penalty.userId}>
+                              {penalty.name}: {penalty.reason}
+                              {penalty.newPosition
+                                ? ` (fica em ${penalty.newPosition}º)`
+                                : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+
+                    <div className="text-xs">
+                      <p className="font-semibold text-foreground">
+                        Mudancas de posicao ({previewSplit.changed.length})
+                      </p>
+                      {previewSplit.changed.length ? (
+                        <table className="mt-1 w-full">
+                          <thead>
+                            <tr className="text-left text-muted-foreground">
+                              <th className="py-1 pr-2 font-medium">Antes</th>
+                              <th className="py-1 pr-2 font-medium">Agora</th>
+                              <th className="py-1 pr-2 font-medium">Jogador</th>
+                              <th className="py-1 text-right font-medium">Mudanca</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {previewSplit.changed.map((row) => (
+                              <tr key={row.userId} className="border-t">
+                                <td className="py-1 pr-2 tabular-nums">
+                                  {row.startPosition ?? "-"}
+                                </td>
+                                <td className="py-1 pr-2 font-semibold tabular-nums">
+                                  {row.newPosition}
+                                </td>
+                                <td className="py-1 pr-2">{row.name}</td>
+                                <td
+                                  className={cn(
+                                    "py-1 text-right",
+                                    row.delta !== null && row.delta > 0 && "text-success",
+                                    row.delta !== null && row.delta < 0 && "text-destructive"
+                                  )}
+                                >
+                                  {row.delta === null
+                                    ? "entrou"
+                                    : row.delta > 0
+                                    ? `subiu ${row.delta}`
+                                    : `caiu ${-row.delta}`}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      ) : (
+                        <p className="mt-1 text-muted-foreground">
+                          Ninguem muda de posicao.
+                        </p>
+                      )}
+                    </div>
+
+                    {previewSplit.unchanged.length ? (
+                      <details className="text-xs">
+                        <summary className="cursor-pointer text-muted-foreground">
+                          Sem mudanca ({previewSplit.unchanged.length})
+                        </summary>
+                        <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                          {previewSplit.unchanged.map((row) => (
+                            <li key={row.userId}>
+                              {row.newPosition}. {row.name}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : null}
+
+                    {visiblePreview.suspended.length ? (
+                      <p className="text-xs text-muted-foreground">
+                        Suspensos (vao para o fim da lista):{" "}
+                        {visiblePreview.suspended.map((item) => item.name).join(", ")}
+                      </p>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
             ) : null}

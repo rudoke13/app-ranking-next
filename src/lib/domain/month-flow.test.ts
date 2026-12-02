@@ -5,6 +5,7 @@ import {
   buildMonthEvents,
   closeBlockReason,
   saveBlockReason,
+  splitPreviewRows,
   type MonthChallengeRow,
 } from "./month-flow"
 
@@ -98,4 +99,18 @@ test("fechar: recusa e lista desafios alterados depois do Salvar", () => {
 
 test("fechar: libera mês salvo sem alteração depois", () => {
   assert.equal(closeBlockReason({ rankingName: "Geral", saved: true, changedAfterSave: [] }), null)
+})
+
+test("prévia: separa quem mudou de posição (com quanto subiu ou caiu) de quem ficou igual", () => {
+  const { changed, unchanged } = splitPreviewRows([
+    { userId: 1, name: "A", startPosition: 1, newPosition: 1 },
+    { userId: 2, name: "B", startPosition: 3, newPosition: 2 },
+    { userId: 3, name: "C", startPosition: 2, newPosition: 3 },
+    { userId: 4, name: "D", startPosition: null, newPosition: 4 },
+  ])
+  assert.deepEqual(
+    changed.map((row) => [row.userId, row.delta]),
+    [[2, 1], [3, -1], [4, null]]
+  )
+  assert.deepEqual(unchanged.map((row) => row.userId), [1])
 })

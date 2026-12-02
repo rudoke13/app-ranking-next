@@ -92,6 +92,31 @@ export function saveBlockReason(input: {
   return null
 }
 
+export type PreviewRow = {
+  userId: number
+  name: string
+  startPosition: number | null
+  newPosition: number
+}
+
+// Prévia na tela do admin: primeiro quem mudou de posição, o resto recolhido.
+// delta > 0 = subiu; null = entrou no ranking neste mês.
+export function splitPreviewRows<T extends PreviewRow>(rows: T[]) {
+  const changed: Array<T & { delta: number | null }> = []
+  const unchanged: T[] = []
+  for (const row of rows) {
+    if (row.startPosition === row.newPosition) {
+      unchanged.push(row)
+      continue
+    }
+    changed.push({
+      ...row,
+      delta: row.startPosition === null ? null : row.startPosition - row.newPosition,
+    })
+  }
+  return { changed, unchanged }
+}
+
 export function closeBlockReason(input: {
   rankingName: string
   saved: boolean

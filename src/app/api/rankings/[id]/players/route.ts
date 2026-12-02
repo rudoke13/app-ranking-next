@@ -13,6 +13,7 @@ import {
 import { getAccessThreshold, maxPositionsUp } from "@/lib/domain/ranking"
 import { db } from "@/lib/db"
 import { canManageRanking } from "@/lib/domain/collaborator-access"
+import { isMonthSaved } from "@/lib/domain/round-actions"
 import {
   resolveChallengeWinner,
 } from "@/lib/challenges/result"
@@ -395,6 +396,7 @@ export async function GET(
     playedMonths,
     snapshotRows,
     challengeWindow,
+    monthSaved,
   ] = await Promise.all([
     db.ranking_memberships.findMany({
       where: { ranking_id: rankingId },
@@ -442,6 +444,8 @@ export async function GET(
         })
       : Promise.resolve([]),
     challengeWindowPromise,
+    // Mês salvo = já tem a foto de fim (fluxo Atualizar → Salvar → Fechar mês).
+    isMonthSaved(rankingId, monthStart),
   ])
 
   const bluePhaseEnd = challengeWindow.blueEnd ?? challengeWindow.openStart
@@ -767,6 +771,7 @@ export async function GET(
       month: {
         value: requestedMonthValue,
         label: monthLabel(monthStart),
+        saved: monthSaved,
       },
       currentMonth: openMonthValue ?? requestedMonthValue,
       months,
