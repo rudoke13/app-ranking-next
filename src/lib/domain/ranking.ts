@@ -1,5 +1,6 @@
 import { monthKeyFromDate } from "@/lib/date"
 import { db } from "@/lib/db"
+import { buildStartOrder } from "@/lib/domain/month-ranking"
 
 export const rankingConfig = {
   maxPositionsUp: 10,
@@ -72,18 +73,30 @@ export async function ensureBaselineSnapshot(
 
   const members = await db.ranking_memberships.findMany({
     where: { ranking_id: rankingId },
-    orderBy: { position: "asc" },
+    select: { id: true, user_id: true, position: true, is_suspended: true },
   })
 
   if (members.length === 0) {
     return
   }
 
-  const data = members.map((member, index) => ({
+  // Ativos pela posição e depois os suspensos (R6): o suspenso guarda a posição
+  // de volta e não pode ocupar um número no meio dos ativos.
+  const order = buildStartOrder(
+    [],
+    members.map((member) => ({
+      userId: member.user_id,
+      membershipId: member.id,
+      isSuspended: Boolean(member.is_suspended),
+      position: member.position ?? null,
+    }))
+  )
+
+  const data = order.map((userId, index) => ({
     ranking_id: rankingId,
     round_month: monthStart,
     snapshot_type: "start" as const,
-    user_id: member.user_id,
+    user_id: userId,
     position: index + 1,
   }))
 

@@ -23,6 +23,17 @@ import {
 } from "@/lib/domain/ranking-round-processor"
 import { RankingSimulator } from "@/lib/domain/ranking-simulator"
 import {
+  buildMonthEvents,
+  closeBlockReason,
+  saveBlockReason,
+} from "@/lib/domain/month-flow"
+import {
+  buildStartOrder,
+  calcularRankingDoMes,
+  type MonthMember,
+} from "@/lib/domain/month-ranking"
+import { walkoversFromChallenges } from "@/lib/domain/walkover-rules"
+import {
   getAutomaticWalkoverPenaltiesForRound,
   WALKOVER_PENALTY_POSITIONS,
 } from "@/lib/domain/walkover-penalty"
@@ -886,24 +897,7 @@ export async function rolloverRound(
   const monthOffset = Math.max(1, monthDiff(monthStart, nextMonth))
   const nextMonthKey = monthKeyFromDate(nextMonth)
 
-  const rankings = await db.rankings.findMany({
-    select: { id: true, slug: true },
-  })
-
-  const slugMap = new Map(rankings.map((row) => [row.slug, row.id]))
-  const baseIds = [rankingId]
-  const targetIds = Array.from(
-    new Set(
-      options?.includeAll
-        ? [
-            ...baseIds,
-            slugMap.get("ranking-masculino"),
-            slugMap.get("ranking-feminino"),
-            slugMap.get("ranking-master-45"),
-          ].filter((value) => typeof value === "number")
-        : baseIds
-    )
-  ) as number[]
+  const targetIds = await rolloverTargetIds(rankingId, options?.includeAll)
 
   if (!options?.skipRecalculate) {
     const violations: Array<{ rankingId: number; issues: string[] }> = []
@@ -1024,4 +1018,508 @@ export async function rolloverRound(
       await db.rounds.create({ data })
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Fluxo do mês (confirmado em 02/12/2026):
+// Atualizar (prévia, sem gravar) → Salvar → ajustes manuais → Fechar mês.
+// Ver docs/superpowers/specs/2026-12-02-ranking-calculo-e-fluxo-design.md
+// ---------------------------------------------------------------------------
+
+export class MonthFlowError extends Error {}
+
+const utcMonthValue = (value: Date) =>
+  `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, "0")}`
+
+type NamedUser = {
+  first_name: string | null
+  last_name: string | null
+  nickname: string | null
+}
+
+const displayName = (user: NamedUser | null | undefined, userId: number) => {
+  const nickname = user?.nickname?.trim() ?? ""
+  const fullName = `${user?.first_name ?? ""} ${user?.last_name ?? ""}`.trim()
+  return nickname || fullName || `Jogador ${userId}`
+}
+
+export async function resolveOpenMonthValue(rankingId: number) {
+  const openRankingRound = await db.rounds.findFirst({
+    where: { status: "open", ranking_id: rankingId },
+    select: { reference_month: true },
+    orderBy: { reference_month: "desc" },
+  })
+  const openGlobalRound = openRankingRound
+    ? null
+    : await db.rounds.findFirst({
+        where: { status: "open", ranking_id: null },
+        select: { reference_month: true },
+        orderBy: { reference_month: "desc" },
+      })
+  const reference =
+    openRankingRound?.reference_month ?? openGlobalRound?.reference_month
+  return reference ? utcMonthValue(reference) : null
+}
+
+export async function isOpenMonth(rankingId: number, referenceMonth: string) {
+  const openMonth = await resolveOpenMonthValue(rankingId)
+  return !openMonth || openMonth === referenceMonth
+}
+
+export async function isMonthSaved(rankingId: number, monthStart: Date) {
+  const count = await db.ranking_snapshots.count({
+    where: {
+      ranking_id: rankingId,
+      round_month: monthKeyFromDate(monthStart),
+      snapshot_type: "end",
+    },
+  })
+  return count > 0
+}
+
+const parseMonth = (referenceMonth: string) => {
+  const monthStart = toMonthStart(referenceMonth)
+  if (Number.isNaN(monthStart.getTime())) {
+    throw new MonthFlowError("Mes invalido.")
+  }
+  return { monthStart, monthKey: monthKeyFromDate(monthStart) }
+}
+
+const loadMonthCalculation = async (rankingId: number, referenceMonth: string) => {
+  const { monthStart, monthKey } = parseMonth(referenceMonth)
+
+  const ranking = await db.rankings.findUnique({
+    where: { id: rankingId },
+    select: { id: true, slug: true, name: true },
+  })
+  if (!ranking) {
+    throw new MonthFlowError("Ranking nao encontrado.")
+  }
+
+  const memberships = await db.ranking_memberships.findMany({
+    where: { ranking_id: rankingId },
+    select: {
+      id: true,
+      user_id: true,
+      position: true,
+      is_suspended: true,
+      is_access_challenge: true,
+      users: { select: { first_name: true, last_name: true, nickname: true } },
+    },
+  })
+
+  const startRows = await db.ranking_snapshots.findMany({
+    where: { ranking_id: rankingId, round_month: monthKey, snapshot_type: "start" },
+    select: { user_id: true, position: true },
+  })
+  const firstEndRow = await db.ranking_snapshots.findFirst({
+    where: { ranking_id: rankingId, round_month: monthKey, snapshot_type: "end" },
+    select: { created_at: true },
+    orderBy: { created_at: "asc" },
+  })
+
+  const { start, end } = monthRange(monthStart)
+  const challenges = await db.challenges.findMany({
+    where: {
+      ranking_id: rankingId,
+      status: { in: ["completed", "scheduled", "accepted"] },
+      ...challengesInPeriod(start, end),
+    },
+    orderBy: [{ played_at: "asc" }, { scheduled_for: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      status: true,
+      winner: true,
+      challenger_id: true,
+      challenged_id: true,
+      challenger_games: true,
+      challenged_games: true,
+      challenger_walkover: true,
+      challenged_walkover: true,
+      challenger_position_at_challenge: true,
+      challenged_position_at_challenge: true,
+      played_at: true,
+      scheduled_for: true,
+    },
+  })
+
+  const adminCreatedIds = new Set<number>()
+  if (challenges.length) {
+    const createdEvents = await db.challenge_events.findMany({
+      where: {
+        challenge_id: { in: challenges.map((challenge) => challenge.id) },
+        event_type: "created",
+      },
+      select: { challenge_id: true, users: { select: { role: true } } },
+    })
+    createdEvents.forEach((event) => {
+      if (event.users?.role === "admin") adminCreatedIds.add(event.challenge_id)
+    })
+  }
+
+  const { events, autoWalkoverIds } = buildMonthEvents(challenges, {
+    accessByUser: new Map(
+      memberships.map((member) => [member.user_id, member.is_access_challenge])
+    ),
+    accessLimit: getAccessThreshold(ranking.slug) ?? null,
+    adminCreatedIds,
+  })
+  const autoWalkoverSet = new Set(autoWalkoverIds)
+  const autoChallenges = challenges.filter((challenge) => autoWalkoverSet.has(challenge.id))
+
+  const members: MonthMember[] = memberships.map((member) => ({
+    userId: member.user_id,
+    membershipId: member.id,
+    isSuspended: Boolean(member.is_suspended),
+    position: member.position ?? null,
+  }))
+  const startSnapshot = startRows.map((row) => ({ userId: row.user_id, position: row.position }))
+
+  const penalties = await getAutomaticWalkoverPenaltiesForRound(
+    rankingId,
+    referenceMonth,
+    buildStartOrder(startSnapshot, members),
+    walkoversFromChallenges(
+      autoChallenges.map((challenge) => ({
+        ...challenge,
+        challenger_walkover: true,
+        challenged_walkover: true,
+      }))
+    )
+  )
+
+  const result = calcularRankingDoMes({
+    start: startSnapshot,
+    members,
+    events,
+    penalizedUserIds: penalties.map((penalty) => penalty.userId),
+    maxPositionsUp: rankingConfig.maxPositionsUp,
+  })
+
+  const userById = new Map(memberships.map((member) => [member.user_id, member.users]))
+  const nameOf = (userId: number) => displayName(userById.get(userId), userId)
+
+  return {
+    ranking,
+    monthStart,
+    monthKey,
+    hasStartSnapshot: startRows.length > 0,
+    saved: Boolean(firstEndRow),
+    autoChallenges,
+    penalties,
+    result,
+    order: [...result.active, ...result.suspended],
+    nameOf,
+  }
+}
+
+type MonthCalculation = Awaited<ReturnType<typeof loadMonthCalculation>>
+
+const penaltyReasonText = (
+  penalty: MonthCalculation["penalties"][number],
+  referenceMonth: string
+) =>
+  penalty.reasons
+    .map((reason) =>
+      reason === "consecutive"
+        ? `2 W.O. em rodadas seguidas (${formatMonthYearPt(penalty.triggerMonths[0])} e ${formatMonthYearPt(penalty.triggerMonths[1])})`
+        : `3 W.O. em ${referenceMonth.slice(0, 4)}`
+    )
+    .join(" e ")
+
+const monthLogLines = (calc: MonthCalculation, referenceMonth: string) => {
+  const positionOf = (userId: number) => calc.result.active.indexOf(userId) + 1
+  return [
+    ...calc.result.log,
+    ...calc.penalties.map(
+      (penalty) =>
+        `${calc.nameOf(penalty.userId)} perdeu ${WALKOVER_PENALTY_POSITIONS} posicoes por ${penaltyReasonText(penalty, referenceMonth)}; termina o mes na posicao ${positionOf(penalty.userId) || "-"}.`
+    ),
+    ...calc.autoChallenges.map(
+      (challenge) =>
+        `Desafio ${challenge.id}: ${calc.nameOf(challenge.challenger_id)} x ${calc.nameOf(challenge.challenged_id)} sem resultado, registrado como W.O. duplo ao salvar o ranking do mes.`
+    ),
+  ]
+}
+
+export type MonthPreview = {
+  month: string
+  saved: boolean
+  rows: Array<{ userId: number; name: string; startPosition: number | null; newPosition: number }>
+  suspended: Array<{ userId: number; name: string }>
+  autoWalkovers: Array<{ challengeId: number; challengerName: string; challengedName: string }>
+  penalties: Array<{ userId: number; name: string; reason: string; newPosition: number | null }>
+  log: string[]
+  violations: string[]
+  order: number[]
+}
+
+export async function previewMonth(
+  rankingId: number,
+  referenceMonth: string
+): Promise<MonthPreview> {
+  const calc = await loadMonthCalculation(rankingId, referenceMonth)
+  const startPosition = new Map(
+    calc.result.startOrder.map((userId, index) => [userId, index + 1])
+  )
+  return {
+    month: referenceMonth,
+    saved: calc.saved,
+    rows: calc.result.active.map((userId, index) => ({
+      userId,
+      name: calc.nameOf(userId),
+      startPosition: startPosition.get(userId) ?? null,
+      newPosition: index + 1,
+    })),
+    suspended: calc.result.suspended.map((userId) => ({ userId, name: calc.nameOf(userId) })),
+    autoWalkovers: calc.autoChallenges.map((challenge) => ({
+      challengeId: challenge.id,
+      challengerName: calc.nameOf(challenge.challenger_id),
+      challengedName: calc.nameOf(challenge.challenged_id),
+    })),
+    penalties: calc.penalties.map((penalty) => ({
+      userId: penalty.userId,
+      name: calc.nameOf(penalty.userId),
+      reason: penaltyReasonText(penalty, referenceMonth),
+      newPosition: calc.result.active.indexOf(penalty.userId) + 1 || null,
+    })),
+    log: monthLogLines(calc, referenceMonth),
+    violations: calc.result.violations,
+    order: calc.order,
+  }
+}
+
+const positionsFromOrder = (order: number[]): BaselinePositions =>
+  Object.fromEntries(order.map((userId, index) => [index + 1, userId]))
+
+export async function saveMonth(
+  rankingId: number,
+  referenceMonth: string,
+  actorId: number | null,
+  expectedOrder: number[]
+) {
+  if (!(await isOpenMonth(rankingId, referenceMonth))) {
+    throw new MonthFlowError("Salvar so esta disponivel para o mes aberto.")
+  }
+  const calc = await loadMonthCalculation(rankingId, referenceMonth)
+  const block = saveBlockReason({
+    saved: calc.saved,
+    violations: calc.result.violations,
+    expectedOrder,
+    computedOrder: calc.order,
+  })
+  if (block) throw new MonthFlowError(block)
+
+  // Mesma hora no fim do mês e nos W.O. automáticos: o Fechar mês compara as
+  // alterações dos desafios com esta hora.
+  const savedAt = new Date()
+  const logLines = monthLogLines(calc, referenceMonth)
+
+  await db.$transaction(
+    async (tx) => {
+      const alreadySaved = await tx.ranking_snapshots.count({
+        where: { ranking_id: rankingId, round_month: calc.monthKey, snapshot_type: "end" },
+      })
+      if (alreadySaved) {
+        throw new MonthFlowError(
+          saveBlockReason({ saved: true, violations: [], expectedOrder: [], computedOrder: [] })!
+        )
+      }
+
+      if (!calc.hasStartSnapshot) {
+        await tx.ranking_snapshots.createMany({
+          data: calc.result.startOrder.map((userId, index) => ({
+            ranking_id: rankingId,
+            round_month: calc.monthKey,
+            snapshot_type: "start" as const,
+            user_id: userId,
+            position: index + 1,
+          })),
+          skipDuplicates: true,
+        })
+      }
+
+      for (const challenge of calc.autoChallenges) {
+        const updated = await tx.challenges.updateMany({
+          where: { id: challenge.id, status: { in: ["scheduled", "accepted"] } },
+          data: {
+            status: "completed",
+            winner: null,
+            challenger_walkover: true,
+            challenged_walkover: true,
+            played_at: challenge.scheduled_for,
+            result_reported_at: savedAt,
+            updated_at: savedAt,
+          },
+        })
+        if (updated.count !== 1) {
+          throw new MonthFlowError(
+            saveBlockReason({ saved: false, violations: [], expectedOrder: [0], computedOrder: [] })!
+          )
+        }
+        await tx.challenge_events.create({
+          data: {
+            challenge_id: challenge.id,
+            event_type: "updated",
+            payload: {
+              automatic_double_walkover: true,
+              reason: "Sem resultado quando o ranking do mes foi salvo.",
+            },
+            created_by: actorId,
+          },
+        })
+      }
+
+      await applyMembershipPositions(tx, rankingId, positionsFromOrder(calc.order))
+
+      await tx.ranking_snapshots.createMany({
+        data: calc.order.map((userId, index) => ({
+          ranking_id: rankingId,
+          round_month: calc.monthKey,
+          snapshot_type: "end" as const,
+          user_id: userId,
+          position: index + 1,
+          created_at: savedAt,
+        })),
+      })
+
+      await tx.round_logs.deleteMany({
+        where: { ranking_id: rankingId, reference_month: calc.monthKey },
+      })
+      if (logLines.length) {
+        await tx.round_logs.createMany({
+          data: logLines.map((message, index) => ({
+            ranking_id: rankingId,
+            reference_month: calc.monthKey,
+            line_no: index + 1,
+            message,
+          })),
+        })
+      }
+    },
+    { timeout: 60_000 }
+  )
+
+  await evaluateBluePoints(
+    rankingId,
+    calc.monthStart,
+    Object.fromEntries(calc.order.map((userId, index) => [userId, index + 1]))
+  )
+
+  return {
+    autoWalkovers: calc.autoChallenges.length,
+    penalties: calc.penalties.length,
+  }
+}
+
+export async function restoreMonth(rankingId: number, referenceMonth: string) {
+  if (!(await isOpenMonth(rankingId, referenceMonth))) {
+    throw new MonthFlowError("Restaurar so esta disponivel para o mes aberto.")
+  }
+  const { monthKey } = parseMonth(referenceMonth)
+
+  const memberships = await db.ranking_memberships.findMany({
+    where: { ranking_id: rankingId },
+    select: { id: true, user_id: true, position: true, is_suspended: true },
+  })
+  const startRows = await db.ranking_snapshots.findMany({
+    where: { ranking_id: rankingId, round_month: monthKey, snapshot_type: "start" },
+    select: { user_id: true, position: true },
+  })
+  const result = calcularRankingDoMes({
+    start: startRows.map((row) => ({ userId: row.user_id, position: row.position })),
+    members: memberships.map((member) => ({
+      userId: member.user_id,
+      membershipId: member.id,
+      isSuspended: Boolean(member.is_suspended),
+      position: member.position ?? null,
+    })),
+    events: [],
+    penalizedUserIds: [],
+    maxPositionsUp: rankingConfig.maxPositionsUp,
+  })
+
+  await db.$transaction(async (tx) => {
+    await applyMembershipPositions(
+      tx,
+      rankingId,
+      positionsFromOrder([...result.active, ...result.suspended])
+    )
+    await tx.ranking_snapshots.deleteMany({
+      where: { ranking_id: rankingId, round_month: monthKey, snapshot_type: "end" },
+    })
+    await tx.round_logs.deleteMany({
+      where: { ranking_id: rankingId, reference_month: monthKey },
+    })
+  })
+}
+
+const rolloverTargetIds = async (rankingId: number, includeAll?: boolean) => {
+  const rankings = await db.rankings.findMany({ select: { id: true, slug: true } })
+  const slugMap = new Map(rankings.map((row) => [row.slug, row.id]))
+  return Array.from(
+    new Set(
+      includeAll
+        ? [
+            rankingId,
+            slugMap.get("ranking-masculino"),
+            slugMap.get("ranking-feminino"),
+            slugMap.get("ranking-master-45"),
+          ].filter((value): value is number => typeof value === "number")
+        : [rankingId]
+    )
+  )
+}
+
+export async function closeMonth(
+  rankingId: number,
+  referenceMonth: string,
+  actorId: number | null,
+  options: { targetMonth?: Date; includeAll?: boolean }
+) {
+  const { monthStart, monthKey } = parseMonth(referenceMonth)
+  const { start, end } = monthRange(monthStart)
+  const targetIds = await rolloverTargetIds(rankingId, options.includeAll)
+
+  const problems: string[] = []
+  for (const targetId of targetIds) {
+    const ranking = await db.rankings.findUnique({
+      where: { id: targetId },
+      select: { name: true },
+    })
+    const firstEndRow = await db.ranking_snapshots.findFirst({
+      where: { ranking_id: targetId, round_month: monthKey, snapshot_type: "end" },
+      select: { created_at: true },
+      orderBy: { created_at: "asc" },
+    })
+    const changedAfterSave = firstEndRow?.created_at
+      ? (
+          await db.challenges.findMany({
+            where: {
+              ranking_id: targetId,
+              ...challengesInPeriod(start, end),
+              updated_at: { gt: firstEndRow.created_at },
+            },
+            select: { id: true },
+            orderBy: { id: "asc" },
+          })
+        ).map((row) => row.id)
+      : []
+    const reason = closeBlockReason({
+      rankingName: ranking?.name ?? `Ranking ${targetId}`,
+      saved: Boolean(firstEndRow),
+      changedAfterSave,
+    })
+    if (reason) problems.push(reason)
+  }
+
+  if (problems.length) {
+    throw new MonthFlowError(problems.join("\n"))
+  }
+
+  await rolloverRound(rankingId, referenceMonth, actorId, {
+    skipRecalculate: true,
+    targetMonth: options.targetMonth,
+    includeAll: options.includeAll,
+  })
 }

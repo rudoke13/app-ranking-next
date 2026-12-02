@@ -1,0 +1,101 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import {
+  buildMonthEvents,
+  closeBlockReason,
+  saveBlockReason,
+  type MonthChallengeRow,
+} from "./month-flow"
+
+const row = (overrides: Partial<MonthChallengeRow>): MonthChallengeRow => ({
+  id: 1,
+  status: "completed",
+  winner: null,
+  challenger_id: 10,
+  challenged_id: 20,
+  challenger_games: null,
+  challenged_games: null,
+  challenger_walkover: false,
+  challenged_walkover: false,
+  challenger_position_at_challenge: 5,
+  challenged_position_at_challenge: 3,
+  played_at: null,
+  ...overrides,
+})
+const options = { accessByUser: new Map<number, boolean>(), accessLimit: 30, adminCreatedIds: new Set<number>() }
+
+test("desafio sem resultado (agendado ou aceito) vira W.O. duplo no fechamento", () => {
+  const { events, autoWalkoverIds } = buildMonthEvents(
+    [row({ id: 1, status: "scheduled" }), row({ id: 2, status: "accepted" })],
+    options
+  )
+  assert.deepEqual(events.map((event) => event.result), ["double_wo", "double_wo"])
+  assert.deepEqual(autoWalkoverIds, [1, 2])
+})
+
+test("desafio cancelado ou recusado fica de fora do mês", () => {
+  const { events, autoWalkoverIds } = buildMonthEvents(
+    [row({ id: 1, status: "cancelled" }), row({ id: 2, status: "declined" })],
+    options
+  )
+  assert.equal(events.length, 0)
+  assert.deepEqual(autoWalkoverIds, [])
+})
+
+test("concluído usa o vencedor; criado pelo admin ignora regras; acesso vem do cadastro do desafiante", () => {
+  const { events } = buildMonthEvents(
+    [
+      row({ id: 1, winner: "challenger" }),
+      row({ id: 2, challenger_games: 3, challenged_games: 8 }),
+      row({ id: 3, challenger_walkover: true, challenged_walkover: true }),
+    ],
+    { accessByUser: new Map([[10, true]]), accessLimit: 30, adminCreatedIds: new Set([2]) }
+  )
+  assert.deepEqual(events.map((event) => event.result), ["challenger_win", "challenger_loss", "double_wo"])
+  assert.deepEqual(events.map((event) => event.ignoreRules), [false, true, false])
+  assert.equal(events[0].isAccess, true)
+  assert.equal(events[0].accessLimit, 30)
+  assert.equal(events[0].challengerSnapshot, 5)
+  assert.deepEqual(events.map((event) => event.sourceIndex), [0, 1, 2])
+})
+
+test("salvar: recusa mês já salvo", () => {
+  assert.match(
+    saveBlockReason({ saved: true, violations: [], expectedOrder: [1], computedOrder: [1] }) ?? "",
+    /ja foi salvo/
+  )
+})
+
+test("salvar: recusa com desafio fora da regra", () => {
+  assert.match(
+    saveBlockReason({ saved: false, violations: ["MAX_10_ACIMA: Desafio 9"], expectedOrder: [1], computedOrder: [1] }) ?? "",
+    /MAX_10_ACIMA: Desafio 9/
+  )
+})
+
+test("salvar: recusa se o resultado mudou desde a prévia", () => {
+  assert.match(
+    saveBlockReason({ saved: false, violations: [], expectedOrder: [1, 2], computedOrder: [2, 1] }) ?? "",
+    /mudou desde a previa/
+  )
+})
+
+test("salvar: libera quando está tudo certo", () => {
+  assert.equal(saveBlockReason({ saved: false, violations: [], expectedOrder: [1, 2], computedOrder: [1, 2] }), null)
+})
+
+test("fechar: recusa mês não salvo", () => {
+  assert.match(closeBlockReason({ rankingName: "Master 45+", saved: false, changedAfterSave: [] }) ?? "", /Master 45\+.*nao foi salvo/)
+})
+
+test("fechar: recusa e lista desafios alterados depois do Salvar", () => {
+  assert.match(
+    closeBlockReason({ rankingName: "Geral", saved: true, changedAfterSave: [776, 781] }) ?? "",
+    /#776, #781/
+  )
+})
+
+test("fechar: libera mês salvo sem alteração depois", () => {
+  assert.equal(closeBlockReason({ rankingName: "Geral", saved: true, changedAfterSave: [] }), null)
+})
