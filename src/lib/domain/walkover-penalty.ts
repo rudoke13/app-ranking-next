@@ -4,6 +4,12 @@ import {
   challengeReferenceDate,
   challengesInPeriod,
 } from "@/lib/domain/challenge-month"
+import {
+  walkoverPenaltiesForMonth,
+  walkoversFromChallenges,
+  type WalkoverEntry,
+  type WalkoverPenaltyReason,
+} from "@/lib/domain/walkover-rules"
 
 export const WALKOVER_PENALTY_TRIGGER_STREAK = 2
 export const WALKOVER_PENALTY_POSITIONS = 10
@@ -38,6 +44,7 @@ export type AutomaticWalkoverPenalty = {
   userId: number
   positionsDown: number
   triggerMonths: [string, string]
+  reasons: WalkoverPenaltyReason[]
 }
 
 const monthValueFromDate = (value: Date) => {
@@ -210,18 +217,20 @@ export async function getPlayerWalkoverPenaltyHistory(
 export async function getAutomaticWalkoverPenaltiesForRound(
   rankingId: number,
   referenceMonth: string,
-  candidateUserIds: number[]
+  candidateUserIds: number[],
+  extraWalkovers: WalkoverEntry[] = []
 ): Promise<AutomaticWalkoverPenalty[]> {
   const months = await listRankingReferenceMonths(rankingId, referenceMonth, 3)
   const currentIndex = months.indexOf(referenceMonth)
   const previousMonth =
     currentIndex >= 0 ? months[currentIndex + 1] ?? null : months[1] ?? null
 
-  if (!previousMonth) {
-    return []
-  }
-
-  const start = monthKeyFromValue(previousMonth)
+  // Busca desde o começo do ano civil (regra dos 3 no ano) ou desde a rodada
+  // anterior (regra dos 2 seguidos), o que vier antes.
+  const yearStartMonth = `${referenceMonth.slice(0, 4)}-01`
+  const firstMonth =
+    previousMonth && previousMonth < yearStartMonth ? previousMonth : yearStartMonth
+  const start = monthKeyFromValue(firstMonth)
   const endExclusive = monthKeyFromValue(shiftMonthValue(referenceMonth, 1))
   if (Number.isNaN(start.getTime()) || Number.isNaN(endExclusive.getTime())) {
     return []
@@ -237,45 +246,27 @@ export async function getAutomaticWalkoverPenaltiesForRound(
       challenger_id: true,
       challenged_id: true,
       scheduled_for: true,
-      played_at: true,
       challenger_walkover: true,
       challenged_walkover: true,
     },
   })
 
-  const walkoverMonthsByUser = new Map<number, Set<string>>()
+  const decisions = walkoverPenaltiesForMonth({
+    month: referenceMonth,
+    roundMonths: previousMonth ? [previousMonth, referenceMonth] : [referenceMonth],
+    walkovers: [...walkoversFromChallenges(challenges), ...extraWalkovers],
+  })
 
-  for (const challenge of challenges) {
-    const monthValue = resolveChallengeMonthValue(challenge)
-    if (monthValue !== previousMonth && monthValue !== referenceMonth) {
-      continue
-    }
-
-    if (challenge.challenger_walkover) {
-      const bucket =
-        walkoverMonthsByUser.get(challenge.challenger_id) ?? new Set<string>()
-      bucket.add(monthValue)
-      walkoverMonthsByUser.set(challenge.challenger_id, bucket)
-    }
-
-    if (challenge.challenged_walkover) {
-      const bucket =
-        walkoverMonthsByUser.get(challenge.challenged_id) ?? new Set<string>()
-      bucket.add(monthValue)
-      walkoverMonthsByUser.set(challenge.challenged_id, bucket)
-    }
-  }
-
-  return Array.from(new Set(candidateUserIds))
-    .filter((userId) => {
-      const monthsForUser = walkoverMonthsByUser.get(userId)
-      return Boolean(
-        monthsForUser?.has(previousMonth) && monthsForUser.has(referenceMonth)
-      )
-    })
-    .map((userId) => ({
-      userId,
+  const candidates = new Set(candidateUserIds)
+  return decisions
+    .filter((decision) => candidates.has(decision.userId))
+    .map((decision) => ({
+      userId: decision.userId,
       positionsDown: WALKOVER_PENALTY_POSITIONS,
-      triggerMonths: [previousMonth, referenceMonth] as [string, string],
+      triggerMonths: [
+        decision.previousRoundMonth ?? referenceMonth,
+        referenceMonth,
+      ] as [string, string],
+      reasons: decision.reasons,
     }))
 }
