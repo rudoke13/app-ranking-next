@@ -3,12 +3,14 @@ import { Prisma } from "@prisma/client"
 import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
-import { hashPassword, normalizePassword } from "@/lib/auth/password"
+import { hashPassword } from "@/lib/auth/password"
+import {
+  generateTemporaryPassword,
+  validateNewPassword,
+} from "@/lib/auth/password-policy"
 import { db } from "@/lib/db"
 import { getAllowedRankingIds } from "@/lib/domain/collaborator-access"
 import { hasStaffAccess } from "@/lib/domain/permissions"
-
-const DEFAULT_PASSWORD = "player123"
 
 const formatName = (
   first?: string | null,
@@ -34,7 +36,7 @@ const createSchema = z.object({
   ranking_id: z.number().int().positive().optional(),
   ranking_ids: z.array(z.number().int().positive()).optional(),
   collaborator_ranking_ids: z.array(z.number().int().positive()).optional(),
-  password: z.string().min(4).max(100).optional(),
+  password: z.string().max(100).optional(),
 })
 
 export async function POST(request: Request) {
@@ -72,11 +74,21 @@ export async function POST(request: Request) {
   const rankingId = parsed.data.ranking_id
   const rankingIds = parsed.data.ranking_ids ?? []
   const collaboratorRankingIds = parsed.data.collaborator_ranking_ids ?? []
-  const passwordInput = parsed.data.password
-    ? normalizePassword(parsed.data.password)
-    : undefined
-  const passwordValue = passwordInput ? passwordInput : DEFAULT_PASSWORD
-  const mustResetPassword = !passwordInput
+  // Toda senha definida pela equipe é provisória: digitada ou gerada aqui, a
+  // pessoa cria a própria no primeiro acesso.
+  let passwordValue: string
+  if (parsed.data.password?.trim()) {
+    const validation = validateNewPassword(parsed.data.password)
+    if (!validation.ok) {
+      return NextResponse.json(
+        { ok: false, message: validation.message },
+        { status: 400 }
+      )
+    }
+    passwordValue = validation.value
+  } else {
+    passwordValue = generateTemporaryPassword()
+  }
   const uniquePlayerRankings = Array.from(
     new Set(
       (rankingIds.length ? rankingIds : rankingId ? [rankingId] : []).filter(
@@ -223,7 +235,7 @@ export async function POST(request: Request) {
           birth_date: birthDate,
           role,
           password_hash: passwordHash,
-          must_reset_password: mustResetPassword,
+          must_reset_password: true,
         },
       })
 
@@ -327,6 +339,7 @@ export async function POST(request: Request) {
             isAccessChallenge: Boolean(membership.is_access_challenge),
             isSuspended: Boolean(membership.is_suspended),
           })),
+          temporaryPassword: passwordValue,
         },
       },
       { status: 201 }
@@ -369,7 +382,11 @@ export async function GET() {
       ok: true,
       data: {
         users: [],
-        viewer: { role: session.role, allowedRankingIds },
+        viewer: {
+          id: Number(session.userId),
+          role: session.role,
+          allowedRankingIds,
+        },
       },
     })
   }
@@ -448,6 +465,7 @@ export async function GET() {
         })),
       })),
       viewer: {
+        id: Number(session.userId),
         role: session.role,
         allowedRankingIds,
       },

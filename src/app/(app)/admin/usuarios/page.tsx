@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { Eye, EyeOff } from "lucide-react"
 
+import TemporaryPasswordDialog from "@/components/admin/TemporaryPasswordDialog"
 import SectionTitle from "@/components/app/SectionTitle"
 import { useDialog } from "@/components/app/DialogProvider"
 import UserAvatar from "@/components/app/UserAvatar"
@@ -80,9 +81,15 @@ type AdminUser = {
 type UsersPayload = {
   users: AdminUser[]
   viewer: {
+    id: number
     role: string
     allowedRankingIds: number[] | null
   }
+}
+
+type TemporaryPasswordInfo = {
+  user: { firstName: string; email: string; phone: string | null }
+  password: string
 }
 
 type ChallengeLockSummary = {
@@ -123,6 +130,10 @@ export default function AdminUsuariosPage() {
   const [users, setUsers] = useState<AdminUser[]>([])
   const [rankings, setRankings] = useState<RankingItem[]>([])
   const [viewerRole, setViewerRole] = useState<string>("player")
+  const [viewerId, setViewerId] = useState<number | null>(null)
+  const [temporaryPasswordInfo, setTemporaryPasswordInfo] =
+    useState<TemporaryPasswordInfo | null>(null)
+  const [generatingPassword, setGeneratingPassword] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -194,6 +205,7 @@ export default function AdminUsuariosPage() {
 
     setUsers(usersResponse.data.users)
     setViewerRole(usersResponse.data.viewer.role)
+    setViewerId(usersResponse.data.viewer.id ?? null)
     setMembershipRankingMap({})
     if (rankingsResponse.ok) {
       const nextRankings = rankingsResponse.data
@@ -334,7 +346,7 @@ export default function AdminUsuariosPage() {
     setCreating(true)
     setCreateError(null)
 
-    const response = await apiPost("/api/admin/users", {
+    const response = await apiPost<{ temporaryPassword?: string }>("/api/admin/users", {
       first_name: firstName,
       last_name: lastName,
       nickname: createDraft.nickname.trim() || null,
@@ -363,6 +375,16 @@ export default function AdminUsuariosPage() {
 
     setCreating(false)
     setShowCreate(false)
+    if (response.data?.temporaryPassword) {
+      setTemporaryPasswordInfo({
+        user: {
+          firstName,
+          email: email.toLowerCase(),
+          phone: createDraft.phone.trim() || null,
+        },
+        password: response.data.temporaryPassword,
+      })
+    }
     setCreateDraft({
       firstName: "",
       lastName: "",
@@ -456,7 +478,10 @@ export default function AdminUsuariosPage() {
     if ((currentUser.nickname ?? null) !== nextNickname) {
       payload.nickname = nextNickname
     }
-    if (currentUser.email.toLowerCase() !== nextEmail) payload.email = nextEmail
+    const editingSelf = currentUser.id === viewerId
+    if (!editingSelf && currentUser.email.toLowerCase() !== nextEmail) {
+      payload.email = nextEmail
+    }
     const currentBirthDate = currentUser.birthDate
       ? toDateInputValue(currentUser.birthDate)
       : null
@@ -502,7 +527,7 @@ export default function AdminUsuariosPage() {
       }
     }
 
-    if (password) {
+    if (password && !editingSelf) {
       payload.password = password
     }
 
@@ -523,12 +548,22 @@ export default function AdminUsuariosPage() {
       return
     }
 
-    const response = await apiPatch(`/api/admin/users/${editingId}`, payload)
+    const response = await apiPatch<{ temporaryPassword?: string | null }>(
+      `/api/admin/users/${editingId}`,
+      payload
+    )
 
     if (!response.ok) {
       setActionError(response.message)
       setSaving(false)
       return
+    }
+
+    if (response.data?.temporaryPassword) {
+      setTemporaryPasswordInfo({
+        user: { firstName: nextFirstName, email: nextEmail, phone: nextPhone },
+        password: response.data.temporaryPassword,
+      })
     }
 
     setEditingId(null)
@@ -537,6 +572,36 @@ export default function AdminUsuariosPage() {
     setDraftStatusInitial(null)
     setSaving(false)
     loadUsers()
+  }
+
+  const handleGenerateTemporaryPassword = async () => {
+    if (!editingId) return
+    const target = users.find((entry) => entry.id === editingId)
+    if (!target) return
+    const confirmed = await dialog.confirm({
+      title: "Gerar senha provisória?",
+      description: `A senha atual de ${target.firstName} deixa de valer e a pessoa sai do app. No próximo acesso ela entra com a provisória e cria a própria senha.`,
+      confirmLabel: "Gerar",
+    })
+    if (!confirmed) return
+
+    setGeneratingPassword(true)
+    setActionError(null)
+    const response = await apiPatch<{ temporaryPassword?: string | null }>(
+      `/api/admin/users/${target.id}`,
+      { generate_temporary_password: true }
+    )
+    setGeneratingPassword(false)
+    if (!response.ok) {
+      setActionError(response.message)
+      return
+    }
+    if (response.data?.temporaryPassword) {
+      setTemporaryPasswordInfo({
+        user: { firstName: target.firstName, email: target.email, phone: target.phone },
+        password: response.data.temporaryPassword,
+      })
+    }
   }
 
   const handleToggleMembership = async (
@@ -1092,7 +1157,7 @@ export default function AdminUsuariosPage() {
                         password: event.target.value,
                       }))
                     }
-                    placeholder="player123"
+                    placeholder="Deixe em branco para gerar"
                     className="pr-12"
                   />
                   <Button
@@ -1113,7 +1178,7 @@ export default function AdminUsuariosPage() {
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Se deixar em branco, usamos player123.
+                  Se deixar em branco, o sistema gera uma senha provisória.
                 </p>
               </div>
               <div className="space-y-2">
@@ -1295,6 +1360,7 @@ export default function AdminUsuariosPage() {
                         <Input
                           type="email"
                           value={draft.email}
+                          disabled={editingId === viewerId}
                           onChange={(event) =>
                             setDraft((current) =>
                               current
@@ -1506,6 +1572,12 @@ export default function AdminUsuariosPage() {
                           </div>
                         </div>
                       ) : null}
+                      {editingId === viewerId ? (
+                        <p className="text-xs text-muted-foreground md:col-span-2">
+                          Para alterar sua própria senha ou e-mail, use a tela Perfil.
+                        </p>
+                      ) : (
+                        <>
                       <div className="space-y-2">
                         <Label>Nova senha</Label>
                         <div className="relative">
@@ -1583,6 +1655,25 @@ export default function AdminUsuariosPage() {
                           </Button>
                         </div>
                       </div>
+                          <div className="space-y-2 md:col-span-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={handleGenerateTemporaryPassword}
+                              disabled={saving || generatingPassword}
+                            >
+                              {generatingPassword
+                                ? "Gerando..."
+                                : "Gerar senha provisória"}
+                            </Button>
+                            <p className="text-xs text-muted-foreground">
+                              Senha definida aqui é provisória: a pessoa cria a
+                              própria no próximo acesso.
+                            </p>
+                          </div>
+                        </>
+                      )}
                       <div className="flex items-end gap-2">
                         <Button
                           size="sm"
@@ -1853,6 +1944,14 @@ export default function AdminUsuariosPage() {
           </CardContent>
         </Card>
       )}
+      <TemporaryPasswordDialog
+        open={temporaryPasswordInfo !== null}
+        onClose={() => setTemporaryPasswordInfo(null)}
+        user={
+          temporaryPasswordInfo?.user ?? { firstName: "", email: "", phone: null }
+        }
+        password={temporaryPasswordInfo?.password ?? ""}
+      />
     </div>
   )
 }
