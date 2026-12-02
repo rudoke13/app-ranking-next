@@ -5,6 +5,7 @@ import {
   challengesInPeriod,
 } from "@/lib/domain/challenge-month"
 import {
+  WALKOVER_PENALTY_POSITIONS,
   walkoverPenaltiesForMonth,
   walkoversFromChallenges,
   type WalkoverEntry,
@@ -12,7 +13,7 @@ import {
 } from "@/lib/domain/walkover-rules"
 
 export const WALKOVER_PENALTY_TRIGGER_STREAK = 2
-export const WALKOVER_PENALTY_POSITIONS = 10
+export { WALKOVER_PENALTY_POSITIONS }
 
 type PlayedMonthRow = { month_start: Date }
 

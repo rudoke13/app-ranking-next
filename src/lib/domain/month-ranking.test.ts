@@ -1,0 +1,126 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import {
+  buildStartOrder,
+  calcularRankingDoMes,
+  type MonthMember,
+  type MonthRankingInput,
+} from "./month-ranking"
+import type { RankingRoundEvent } from "./ranking-round-processor"
+
+const startOf = (ids: number[]) => ids.map((userId, index) => ({ userId, position: index + 1 }))
+const membersOf = (ids: number[], suspended: number[] = []): MonthMember[] =>
+  ids.map((userId, index) => ({
+    userId,
+    membershipId: userId,
+    isSuspended: suspended.includes(userId),
+    position: index + 1,
+  }))
+const game = (
+  challengerId: number,
+  challengedId: number,
+  result: RankingRoundEvent["result"],
+  challengerSnapshot: number,
+  challengedSnapshot: number
+): RankingRoundEvent => ({
+  challengerId,
+  challengedId,
+  result,
+  isAccess: false,
+  challengerSnapshot,
+  challengedSnapshot,
+})
+const run = (input: Partial<MonthRankingInput> & Pick<MonthRankingInput, "start" | "members">) =>
+  calcularRankingDoMes({ events: [], penalizedUserIds: [], maxPositionsUp: 10, ...input })
+
+test("quem perde termina abaixo da posição de início", () => {
+  // Caso Paulo Ferraz (nov/2026): o 3 perde para o 1 e cai para baixo do 4;
+  // depois o 4 perde para o 5. Sem a garantia, o 4 terminaria na 4ª, onde começou.
+  const result = run({
+    start: startOf([1, 2, 3, 4, 5, 6, 7, 8]),
+    members: membersOf([1, 2, 3, 4, 5, 6, 7, 8]),
+    events: [game(3, 1, "challenger_loss", 3, 1), game(5, 4, "challenger_win", 5, 4)],
+  })
+  assert.deepEqual(result.active, [1, 2, 5, 3, 4, 6, 7, 8])
+})
+
+test("penalidade de W.O. aplicada uma vez só, mesmo repetida na lista", () => {
+  const ids = Array.from({ length: 15 }, (_, index) => index + 1)
+  const result = run({ start: startOf(ids), members: membersOf(ids), penalizedUserIds: [2, 2] })
+  assert.equal(result.active.indexOf(2) + 1, 12)
+  assert.deepEqual(result.penalties, [{ userId: 2, before: 2, after: 12 }])
+})
+
+test("penalidade vem antes da garantia de queda", () => {
+  // 3 perde para o 2 (cai para a 4ª); 1 é penalizado e vai para a 11ª, passando por cima.
+  // Depois da penalidade o 3 subiria para a 3ª, onde começou; a garantia o mantém abaixo.
+  const ids = Array.from({ length: 12 }, (_, index) => index + 1)
+  const result = run({
+    start: startOf(ids),
+    members: membersOf(ids),
+    events: [game(3, 2, "challenger_loss", 3, 2)],
+    penalizedUserIds: [1],
+  })
+  assert.equal(result.active.indexOf(3) + 1, 4)
+  assert.equal(result.active.indexOf(1) + 1, 11)
+})
+
+test("suspenso no meio da foto: ativos sem buraco e o jogo dele vale para o adversário", () => {
+  const result = run({
+    start: startOf([1, 2, 3, 4, 5, 6]),
+    members: membersOf([1, 2, 3, 4, 5, 6], [2]),
+    events: [game(3, 2, "challenger_win", 3, 2)],
+  })
+  assert.deepEqual(result.active, [1, 3, 4, 5, 6])
+  assert.deepEqual(result.suspended, [2])
+})
+
+test("quem saiu do ranking some da numeração", () => {
+  const result = run({ start: startOf([1, 2, 3, 4]), members: membersOf([1, 2, 4]) })
+  assert.deepEqual(result.active, [1, 2, 4])
+})
+
+test("quem entrou no mês vai para o fim da partida, em ordem de inscrição, e o jogo dele conta", () => {
+  const members: MonthMember[] = [
+    ...membersOf([1, 2, 3, 4]),
+    { userId: 9, membershipId: 20, isSuspended: false, position: 6 },
+    { userId: 8, membershipId: 10, isSuspended: false, position: 5 },
+  ]
+  const result = run({
+    start: startOf([1, 2, 3, 4]),
+    members,
+    events: [game(9, 4, "challenger_win", 6, 4)],
+  })
+  assert.deepEqual(result.startOrder, [1, 2, 3, 4, 8, 9])
+  assert.deepEqual(result.active, [1, 2, 3, 9, 4, 8])
+})
+
+test("sem foto de início: partida = ativos por posição, depois suspensos", () => {
+  const members: MonthMember[] = [
+    { userId: 1, membershipId: 1, isSuspended: false, position: 1 },
+    { userId: 2, membershipId: 2, isSuspended: true, position: 2 },
+    { userId: 3, membershipId: 3, isSuspended: false, position: 2 },
+    { userId: 4, membershipId: 4, isSuspended: false, position: 3 },
+  ]
+  assert.deepEqual(buildStartOrder([], members), [1, 3, 4, 2])
+  const result = run({ start: [], members })
+  assert.deepEqual(result.active, [1, 3, 4])
+  assert.deepEqual(result.suspended, [2])
+})
+
+test("mesma entrada, mesma saída, e a entrada não é alterada", () => {
+  const ids = Array.from({ length: 12 }, (_, index) => index + 1)
+  const input: MonthRankingInput = {
+    start: startOf(ids).reverse(),
+    members: membersOf(ids, [5]),
+    events: [game(3, 2, "challenger_loss", 3, 2), game(9, 6, "challenger_win", 9, 6)],
+    penalizedUserIds: [7],
+    maxPositionsUp: 10,
+  }
+  const copy = structuredClone(input)
+  const first = calcularRankingDoMes(input)
+  const second = calcularRankingDoMes(input)
+  assert.deepEqual(second, first)
+  assert.deepEqual(input, copy)
+})

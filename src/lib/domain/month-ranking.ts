@@ -1,0 +1,167 @@
+import {
+  atualizarRanking,
+  type RankingRoundEvent,
+} from "@/lib/domain/ranking-round-processor"
+import { RankingSimulator } from "@/lib/domain/ranking-simulator"
+import { WALKOVER_PENALTY_POSITIONS } from "@/lib/domain/walkover-rules"
+
+// Cálculo do ranking de um mês, sem acesso a banco (regras confirmadas em
+// 02/12/2026, ver docs/superpowers/specs/2026-12-02-ranking-calculo-e-fluxo-design.md):
+// R2 jogo a jogo do 1º ao último (motor atual) · R3 desempate pela melhor
+// posição de início · R5 penalidade de W.O. uma vez, depois dos jogos ·
+// R4 quem perde termina abaixo do início · R6 só ativos recebem número.
+
+export type MonthMember = {
+  userId: number
+  membershipId: number
+  isSuspended: boolean
+  position: number | null
+}
+
+export type MonthRankingInput = {
+  start: Array<{ userId: number; position: number }>
+  members: MonthMember[]
+  events: RankingRoundEvent[]
+  penalizedUserIds: number[]
+  maxPositionsUp: number
+}
+
+export type MonthRankingResult = {
+  startOrder: number[]
+  active: number[]
+  suspended: number[]
+  penalties: Array<{ userId: number; before: number; after: number }>
+  log: string[]
+  violations: string[]
+}
+
+const byPositionThenUser = (a: MonthMember, b: MonthMember) =>
+  (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER) ||
+  a.userId - b.userId
+
+// Lista de partida: a foto de início como está (ou, sem foto, os ativos pela
+// posição e depois os suspensos) + quem entrou no mês, no fim, em ordem de inscrição.
+export function buildStartOrder(
+  start: MonthRankingInput["start"],
+  members: MonthMember[]
+): number[] {
+  const order: number[] = []
+  const seen = new Set<number>()
+  const push = (userId: number) => {
+    if (seen.has(userId)) return
+    seen.add(userId)
+    order.push(userId)
+  }
+
+  if (start.length) {
+    ;[...start]
+      .sort((a, b) => a.position - b.position || a.userId - b.userId)
+      .forEach((row) => push(row.userId))
+  } else {
+    const sorted = [...members].sort(byPositionThenUser)
+    sorted.filter((member) => !member.isSuspended).forEach((member) => push(member.userId))
+    sorted.filter((member) => member.isSuspended).forEach((member) => push(member.userId))
+  }
+
+  ;[...members]
+    .filter((member) => !member.isSuspended && !seen.has(member.userId))
+    .sort((a, b) => a.membershipId - b.membershipId)
+    .forEach((member) => push(member.userId))
+
+  return order
+}
+
+const losersOf = (events: RankingRoundEvent[], inRanking: Set<number>) => {
+  const losers = new Set<number>()
+  for (const event of events) {
+    if (!inRanking.has(event.challengerId) || !inRanking.has(event.challengedId)) continue
+    if (event.result === "challenger_loss") losers.add(event.challengerId)
+    else if (event.result === "challenger_win") losers.add(event.challengedId)
+    else {
+      losers.add(event.challengerId)
+      losers.add(event.challengedId)
+    }
+  }
+  return losers
+}
+
+// R4: percorre as posições de 1 a N; cada uma fica com o primeiro da ordem que
+// pode ocupá-la (quem não perdeu, ou perdedor com início + 1 <= posição).
+const applyLoserGuarantee = (
+  order: number[],
+  losers: Set<number>,
+  startPosition: Map<number, number>
+) => {
+  const remaining = [...order]
+  const result: number[] = []
+  for (let position = 1; remaining.length; position += 1) {
+    const index = remaining.findIndex(
+      (userId) =>
+        !losers.has(userId) || (startPosition.get(userId) ?? 0) + 1 <= position
+    )
+    const [picked] = remaining.splice(index === -1 ? 0 : index, 1)
+    result.push(picked)
+  }
+  return result
+}
+
+export function calcularRankingDoMes(input: MonthRankingInput): MonthRankingResult {
+  const startOrder = buildStartOrder(input.start, input.members)
+  const startPosition = new Map(startOrder.map((userId, index) => [userId, index + 1]))
+
+  const calculated = atualizarRanking(
+    startOrder.map((userId, index) => ({ id: userId, pos: index + 1 })),
+    input.events,
+    input.maxPositionsUp
+  )
+  const afterGames = [...calculated.rankingAtualizado]
+    .sort((a, b) => Number(a.pos) - Number(b.pos))
+    .map((row) => Number(row.id))
+
+  const total = afterGames.length
+  const simulator = new RankingSimulator(
+    Object.fromEntries(afterGames.map((userId, index) => [index + 1, userId]))
+  )
+  const positionAfterGames = new Map(afterGames.map((userId, index) => [userId, index + 1]))
+  const penalized = Array.from(new Set(input.penalizedUserIds))
+    .filter((userId) => positionAfterGames.has(userId))
+    .sort((a, b) => positionAfterGames.get(a)! - positionAfterGames.get(b)!)
+  penalized.forEach((userId) =>
+    simulator.applyPenalty(userId, WALKOVER_PENALTY_POSITIONS, total)
+  )
+  const afterPenalties = Object.entries(simulator.result())
+    .sort((a, b) => Number(a[0]) - Number(b[0]))
+    .map(([, userId]) => Number(userId))
+  const positionAfterPenalties = new Map(
+    afterPenalties.map((userId, index) => [userId, index + 1])
+  )
+
+  const final = applyLoserGuarantee(
+    afterPenalties,
+    losersOf(input.events, new Set(startOrder)),
+    startPosition
+  )
+
+  const memberById = new Map(input.members.map((member) => [member.userId, member]))
+  const active = final.filter((userId) => {
+    const member = memberById.get(userId)
+    return Boolean(member && !member.isSuspended)
+  })
+  const suspended = input.members
+    .filter((member) => member.isSuspended)
+    .sort(byPositionThenUser)
+    .map((member) => member.userId)
+
+  return {
+    startOrder,
+    active,
+    suspended,
+    penalties: penalized.map((userId) => ({
+      userId,
+      before: positionAfterGames.get(userId)!,
+      after: positionAfterPenalties.get(userId)!,
+    })),
+    log: calculated.logExplicativo,
+    violations: calculated.violacoes,
+  }
+}

@@ -9,6 +9,7 @@ import { challengeReferenceDate } from "@/lib/domain/challenge-month"
 // - W.O. duplo conta para os dois; W.O. justificado (atestado aprovado) não conta.
 
 export const WALKOVERS_PER_YEAR_TRIGGER = 3
+export const WALKOVER_PENALTY_POSITIONS = 10
 
 export type WalkoverEntry = {
   userId: number
