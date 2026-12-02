@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { buildDisplayName, issueSession } from "@/lib/auth/issue-session"
-import { verifyPassword } from "@/lib/auth/password"
+import {
+  formatRetryMessage,
+  getClientIp,
+  loginRateLimiter,
+} from "@/lib/auth/login-rate-limit"
+import { hashPassword, isBcryptHash, verifyPassword } from "@/lib/auth/password"
+import { isBlockedPassword } from "@/lib/auth/password-policy"
 import type { Role } from "@/lib/auth/types"
 import { db } from "@/lib/db"
 
@@ -10,28 +16,55 @@ const loginSchema = z.object({
   password: z.string().min(1),
 })
 
+/**
+ * Hash bcrypt de um valor aleatório descartado. Usado quando o e-mail não
+ * existe, para a resposta levar o mesmo tempo de uma senha errada (não revela
+ * quais e-mails têm conta).
+ */
+const DUMMY_BCRYPT_HASH =
+  "$2b$10$kktMB7x2zOwrz3TH2m2kYukYJ6NXBG97MSyeKPh3cISsq2ED2Hkbm"
+
+const invalidCredentials = () =>
+  NextResponse.json({ ok: false, message: "Credenciais inválidas" }, { status: 401 })
+
 export async function POST(request: Request) {
-  const startedAt = performance.now()
   const body = await request.json().catch(() => null)
   const parsed = loginSchema.safeParse(body)
 
-  const buildTimingHeader = (timings: Array<[string, number]>) =>
-    timings.map(([name, duration]) => `${name};dur=${duration.toFixed(1)}`).join(", ")
-
   if (!parsed.success) {
-    const response = NextResponse.json(
+    return NextResponse.json(
       { ok: false, message: "Dados inválidos" },
       { status: 400 }
     )
-    response.headers.set(
-      "Server-Timing",
-      buildTimingHeader([["total", performance.now() - startedAt]])
-    )
-    return response
   }
 
   const email = parsed.data.email.trim().toLowerCase()
-  const findUserStartedAt = performance.now()
+  const password = parsed.data.password
+  const attempt = { email, ip: getClientIp(request.headers) }
+
+  const limit = loginRateLimiter.check(attempt)
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { ok: false, message: formatRetryMessage(limit.retryAfterMs) },
+      { status: 429 }
+    )
+  }
+
+  // A antiga senha padrão era pública: recusada antes de procurar a conta, com
+  // a mesma resposta exista ou não o e-mail.
+  if (isBlockedPassword(password)) {
+    loginRateLimiter.recordFailure(attempt)
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "default_password_disabled",
+        message:
+          "A senha padrão foi desativada. Use “Esqueci minha senha” ou peça uma senha provisória ao administrador.",
+      },
+      { status: 401 }
+    )
+  }
+
   const user = await db.users.findUnique({
     where: { email },
     select: {
@@ -46,42 +79,20 @@ export async function POST(request: Request) {
       must_reset_password: true,
     },
   })
-  const findUserMs = performance.now() - findUserStartedAt
 
   if (!user) {
-    const response = NextResponse.json(
-      { ok: false, message: "Credenciais inválidas" },
-      { status: 401 }
-    )
-    response.headers.set(
-      "Server-Timing",
-      buildTimingHeader([
-        ["db_user", findUserMs],
-        ["total", performance.now() - startedAt],
-      ])
-    )
-    return response
+    await verifyPassword(password, DUMMY_BCRYPT_HASH)
+    loginRateLimiter.recordFailure(attempt)
+    return invalidCredentials()
   }
 
-  const passwordMatches = await verifyPassword(
-    parsed.data.password,
-    user.password_hash
-  )
-
+  const passwordMatches = await verifyPassword(password, user.password_hash)
   if (!passwordMatches) {
-    const response = NextResponse.json(
-      { ok: false, message: "Credenciais inválidas" },
-      { status: 401 }
-    )
-    response.headers.set(
-      "Server-Timing",
-      buildTimingHeader([
-        ["db_user", findUserMs],
-        ["total", performance.now() - startedAt],
-      ])
-    )
-    return response
+    loginRateLimiter.recordFailure(attempt)
+    return invalidCredentials()
   }
+
+  loginRateLimiter.recordSuccess(attempt)
 
   const role: Role =
     user.role === "admin" || user.role === "collaborator"
@@ -93,22 +104,18 @@ export async function POST(request: Request) {
   const response = NextResponse.json({
     ok: true,
     user: { name: buildDisplayName(user), role },
+    mustResetPassword: user.must_reset_password,
   })
-  const updateTokenStartedAt = performance.now()
+
+  // Senha legada em texto puro: regrava como bcrypt na mesma escrita do token.
+  const extraUserData = isBcryptHash(user.password_hash)
+    ? undefined
+    : { password_hash: await hashPassword(password) }
+
   await issueSession(
     response,
     { ...user, role, avatarUrl: user.avatarUrl ?? null },
-    { mustResetPassword: user.must_reset_password }
-  )
-  const updateTokenMs = performance.now() - updateTokenStartedAt
-
-  response.headers.set(
-    "Server-Timing",
-    buildTimingHeader([
-      ["db_user", findUserMs],
-      ["db_update", updateTokenMs],
-      ["total", performance.now() - startedAt],
-    ])
+    { mustResetPassword: user.must_reset_password, extraUserData }
   )
 
   return response

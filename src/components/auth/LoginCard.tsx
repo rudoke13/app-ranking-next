@@ -31,12 +31,14 @@ export default function LoginCard({
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showForgotLink, setShowForgotLink] = useState(false)
   const router = useRouter()
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setIsLoading(true)
     setError(null)
+    setShowForgotLink(false)
 
     const formData = new FormData(event.currentTarget)
     const email = String(formData.get("email") ?? "")
@@ -49,13 +51,15 @@ export default function LoginCard({
         body: JSON.stringify({ email, password }),
       })
 
+      const data = await response.json().catch(() => ({}))
+
       if (!response.ok) {
-        const data = await response.json().catch(() => ({}))
         setError(data.message ?? "Não foi possível autenticar.")
+        setShowForgotLink(data.code === "default_password_disabled")
         return
       }
 
-      router.push("/dashboard")
+      router.push(data.mustResetPassword ? "/criar-senha" : "/dashboard")
       router.refresh()
     } catch {
       setError("Não foi possível autenticar.")
@@ -145,6 +149,14 @@ export default function LoginCard({
               <p className="text-sm text-destructive" role="alert">
                 {error}
               </p>
+            ) : null}
+            {error && showForgotLink ? (
+              <Link
+                href="/forgot-password"
+                className="block text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Esqueci minha senha
+              </Link>
             ) : null}
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? (
