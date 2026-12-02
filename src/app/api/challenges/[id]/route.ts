@@ -8,7 +8,9 @@ import { hasAdminAccess } from "@/lib/domain/permissions"
 import {
   challengeReferenceDate,
   rescheduleBlockReason,
+  savedMonthBlockReason,
 } from "@/lib/domain/challenge-month"
+import { isMonthSaved } from "@/lib/domain/round-actions"
 import { ensureBaselineSnapshot, monthStartFrom } from "@/lib/domain/ranking"
 import { normalizeAppDateTimeInput, parseAppDateTime } from "@/lib/timezone"
 
@@ -133,6 +135,20 @@ export async function PATCH(
         )
       }
     }
+  }
+
+  const savedMonthReason = savedMonthBlockReason({
+    isAdmin,
+    monthSaved: await isMonthSaved(
+      challenge.ranking_id,
+      monthStartFrom(challengeReferenceDate(challenge))
+    ),
+  })
+  if (savedMonthReason) {
+    return NextResponse.json(
+      { ok: false, message: savedMonthReason },
+      { status: 422 }
+    )
   }
 
   const updates: Record<string, unknown> = {}

@@ -5,6 +5,7 @@ import {
   challengeReferenceDate,
   challengesInPeriod,
   rescheduleBlockReason,
+  savedMonthBlockReason,
 } from "./challenge-month"
 import { resolveChallengeMonthValue } from "./walkover-penalty"
 
@@ -71,4 +72,18 @@ test("sem rodada cadastrada para o mês, a remarcação não é bloqueada", () =
     }),
     null
   )
+})
+
+// Trava (confirmada em 02/12/2026): depois que o admin salva o ranking do mês,
+// o jogador não mexe mais nos desafios daquele mês; o admin pode.
+test("jogador não mexe em desafio de mês já salvo pelo admin", () => {
+  assert.match(savedMonthBlockReason({ isAdmin: false, monthSaved: true }) ?? "", /admin/)
+})
+
+test("admin mexe em desafio de mês já salvo", () => {
+  assert.equal(savedMonthBlockReason({ isAdmin: true, monthSaved: true }), null)
+})
+
+test("jogador mexe normalmente em mês ainda não salvo", () => {
+  assert.equal(savedMonthBlockReason({ isAdmin: false, monthSaved: false }), null)
 })

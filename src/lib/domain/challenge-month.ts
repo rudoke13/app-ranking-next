@@ -30,3 +30,16 @@ export function rescheduleBlockReason(input: {
   }
   return null
 }
+
+// Trava (confirmada em 02/12/2026): depois que o admin salva o ranking do mês,
+// o jogador não lança resultado, não edita placar e não cria desafio naquele
+// mês. O admin pode (e o Fechar mês avisa se algo mudou depois do Salvar).
+export function savedMonthBlockReason(input: {
+  isAdmin: boolean
+  monthSaved: boolean
+}): string | null {
+  if (input.monthSaved && !input.isAdmin) {
+    return "O ranking deste mes ja foi atualizado pelo admin. Fale com o admin."
+  }
+  return null
+}

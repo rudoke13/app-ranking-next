@@ -13,6 +13,8 @@ import { notifyChallengeReceived } from "@/lib/domain/notifications"
 import { maxPositionsUp, ensureBaselineSnapshot, getAccessThreshold, monthStartFrom } from "@/lib/domain/ranking"
 import { shiftMonthValue } from "@/lib/date"
 import { hasAdminAccess } from "@/lib/domain/permissions"
+import { savedMonthBlockReason } from "@/lib/domain/challenge-month"
+import { isMonthSaved } from "@/lib/domain/round-actions"
 import {
   readShowOtherRankingsFromCookieHeader,
   readVisibleRankingIdsFromCookieHeader,
@@ -861,6 +863,17 @@ const handleCreateChallenge = async (request: Request) => {
       gte: monthStart,
       lt: monthEnd,
     },
+  }
+
+  const savedMonthReason = savedMonthBlockReason({
+    isAdmin,
+    monthSaved: await isMonthSaved(rankingId, monthStart),
+  })
+  if (savedMonthReason) {
+    return NextResponse.json(
+      { ok: false, message: savedMonthReason },
+      { status: 422 }
+    )
   }
 
   const [

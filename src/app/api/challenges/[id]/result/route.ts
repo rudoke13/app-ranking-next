@@ -4,7 +4,11 @@ import { z } from "zod"
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
 import { hasAdminAccess } from "@/lib/domain/permissions"
-import { challengeReferenceDate } from "@/lib/domain/challenge-month"
+import {
+  challengeReferenceDate,
+  savedMonthBlockReason,
+} from "@/lib/domain/challenge-month"
+import { isMonthSaved } from "@/lib/domain/round-actions"
 import { ensureBaselineSnapshot, monthStartFrom } from "@/lib/domain/ranking"
 import { normalizeAppDateTimeInput, parseAppDateTime } from "@/lib/timezone"
 
@@ -93,6 +97,19 @@ export async function POST(
     )
   }
 
+  // O resultado pertence ao mês do desafio, mesmo lançado depois (challenge-month.ts).
+  const monthStart = monthStartFrom(challengeReferenceDate(challenge))
+  const savedMonthReason = savedMonthBlockReason({
+    isAdmin,
+    monthSaved: await isMonthSaved(challenge.ranking_id, monthStart),
+  })
+  if (savedMonthReason) {
+    return NextResponse.json(
+      { ok: false, message: savedMonthReason },
+      { status: 422 }
+    )
+  }
+
   if (!isAdmin) {
     const isValid =
       challenge.status === "accepted" ||
@@ -131,9 +148,6 @@ export async function POST(
 
   const playedAt =
     parseAppDateTime(normalizeAppDateTimeInput(data.played_at)) ?? new Date()
-  // O resultado pertence ao mês do desafio, mesmo lançado depois (challenge-month.ts).
-  const monthStart = monthStartFrom(challengeReferenceDate(challenge))
-
   await ensureBaselineSnapshot(challenge.ranking_id, monthStart)
 
   const updatePayload = {
