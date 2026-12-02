@@ -1,0 +1,19 @@
+import { redirect } from "next/navigation"
+
+import CreatePasswordForm from "@/components/auth/CreatePasswordForm"
+import { getSessionFromCookies } from "@/lib/auth/session"
+
+export const dynamic = "force-dynamic"
+
+/** Primeiro acesso com senha provisória: a pessoa cria a própria senha. */
+export default async function CreatePasswordPage() {
+  const session = await getSessionFromCookies({ allowPendingPasswordReset: true })
+  if (!session) {
+    redirect("/login")
+  }
+  if (!session.mustResetPassword) {
+    redirect("/dashboard")
+  }
+
+  return <CreatePasswordForm />
+}
