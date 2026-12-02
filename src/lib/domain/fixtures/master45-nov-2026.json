@@ -1,0 +1,691 @@
+{
+ "ranking": "ranking-master-45",
+ "month": "2026-11",
+ "accessLimit": null,
+ "start": [
+  [
+   111,
+   1
+  ],
+  [
+   92,
+   2
+  ],
+  [
+   179,
+   3
+  ],
+  [
+   55,
+   4
+  ],
+  [
+   75,
+   5
+  ],
+  [
+   86,
+   6
+  ],
+  [
+   233,
+   7
+  ],
+  [
+   186,
+   8
+  ],
+  [
+   212,
+   9
+  ],
+  [
+   25,
+   10
+  ],
+  [
+   138,
+   11
+  ],
+  [
+   195,
+   12
+  ],
+  [
+   24,
+   13
+  ],
+  [
+   243,
+   14
+  ],
+  [
+   119,
+   15
+  ],
+  [
+   98,
+   16
+  ],
+  [
+   307,
+   17
+  ],
+  [
+   115,
+   18
+  ],
+  [
+   132,
+   19
+  ],
+  [
+   172,
+   20
+  ],
+  [
+   65,
+   21
+  ],
+  [
+   185,
+   22
+  ],
+  [
+   82,
+   23
+  ],
+  [
+   67,
+   24
+  ],
+  [
+   190,
+   25
+  ],
+  [
+   226,
+   26
+  ],
+  [
+   217,
+   27
+  ],
+  [
+   113,
+   28
+  ],
+  [
+   108,
+   29
+  ],
+  [
+   174,
+   30
+  ],
+  [
+   230,
+   31
+  ],
+  [
+   80,
+   32
+  ],
+  [
+   200,
+   33
+  ],
+  [
+   224,
+   34
+  ],
+  [
+   227,
+   35
+  ],
+  [
+   144,
+   36
+  ],
+  [
+   48,
+   37
+  ],
+  [
+   283,
+   38
+  ],
+  [
+   95,
+   39
+  ],
+  [
+   291,
+   40
+  ],
+  [
+   145,
+   41
+  ],
+  [
+   131,
+   42
+  ],
+  [
+   51,
+   43
+  ],
+  [
+   81,
+   44
+  ],
+  [
+   166,
+   45
+  ],
+  [
+   62,
+   46
+  ],
+  [
+   282,
+   47
+  ],
+  [
+   79,
+   48
+  ],
+  [
+   285,
+   49
+  ],
+  [
+   210,
+   50
+  ],
+  [
+   124,
+   51
+  ],
+  [
+   183,
+   52
+  ],
+  [
+   204,
+   53
+  ],
+  [
+   153,
+   54
+  ],
+  [
+   114,
+   55
+  ],
+  [
+   219,
+   56
+  ],
+  [
+   50,
+   57
+  ]
+ ],
+ "events": [
+  {
+   "challengeId": 732,
+   "challengerId": 195,
+   "challengedId": 55,
+   "result": "challenger_loss",
+   "challengerSnapshot": 12,
+   "challengedSnapshot": 4,
+   "playedAt": "2026-11-03T10:00:37.000Z"
+  },
+  {
+   "challengeId": 735,
+   "challengerId": 186,
+   "challengedId": 111,
+   "result": "challenger_loss",
+   "challengerSnapshot": 8,
+   "challengedSnapshot": 1,
+   "playedAt": "2026-11-03T14:15:59.000Z"
+  },
+  {
+   "challengeId": 739,
+   "challengerId": 82,
+   "challengedId": 243,
+   "result": "challenger_loss",
+   "challengerSnapshot": 23,
+   "challengedSnapshot": 14,
+   "playedAt": "2026-11-03T22:23:55.000Z"
+  },
+  {
+   "challengeId": 745,
+   "challengerId": 113,
+   "challengedId": 172,
+   "result": "challenger_loss",
+   "challengerSnapshot": 28,
+   "challengedSnapshot": 20,
+   "playedAt": "2026-11-04T10:00:45.000Z"
+  },
+  {
+   "challengeId": 746,
+   "challengerId": 217,
+   "challengedId": 307,
+   "result": "challenger_win",
+   "challengerSnapshot": 27,
+   "challengedSnapshot": 17,
+   "playedAt": "2026-11-04T10:00:37.000Z"
+  },
+  {
+   "challengeId": 750,
+   "challengerId": 233,
+   "challengedId": 179,
+   "result": "challenger_loss",
+   "challengerSnapshot": 7,
+   "challengedSnapshot": 3,
+   "playedAt": "2026-11-04T10:00:05.000Z"
+  },
+  {
+   "challengeId": 751,
+   "challengerId": 226,
+   "challengedId": 115,
+   "result": "challenger_win",
+   "challengerSnapshot": 26,
+   "challengedSnapshot": 18,
+   "playedAt": "2026-11-04T10:00:24.000Z"
+  },
+  {
+   "challengeId": 752,
+   "challengerId": 230,
+   "challengedId": 185,
+   "result": "challenger_loss",
+   "challengerSnapshot": 31,
+   "challengedSnapshot": 22,
+   "playedAt": "2026-11-28T18:00:49.000Z"
+  },
+  {
+   "challengeId": 754,
+   "challengerId": 98,
+   "challengedId": 119,
+   "result": "challenger_loss",
+   "challengerSnapshot": 16,
+   "challengedSnapshot": 15,
+   "playedAt": "2026-11-26T10:05:44.000Z"
+  },
+  {
+   "challengeId": 756,
+   "challengerId": 75,
+   "challengedId": 92,
+   "result": "challenger_loss",
+   "challengerSnapshot": 5,
+   "challengedSnapshot": 2,
+   "playedAt": "2026-11-27T14:00:40.000Z"
+  },
+  {
+   "challengeId": 759,
+   "challengerId": 48,
+   "challengedId": 80,
+   "result": "challenger_loss",
+   "challengerSnapshot": 37,
+   "challengedSnapshot": 32,
+   "playedAt": "2026-11-10T09:00:53.000Z"
+  },
+  {
+   "challengeId": 760,
+   "challengerId": 166,
+   "challengedId": 144,
+   "result": "challenger_win",
+   "challengerSnapshot": 45,
+   "challengedSnapshot": 36,
+   "playedAt": "2026-11-04T11:04:09.000Z"
+  },
+  {
+   "challengeId": 766,
+   "challengerId": 224,
+   "challengedId": 108,
+   "result": "double_wo",
+   "challengerSnapshot": 34,
+   "challengedSnapshot": 29,
+   "playedAt": "2026-11-26T20:30:52.000Z"
+  },
+  {
+   "challengeId": 771,
+   "challengerId": 200,
+   "challengedId": 67,
+   "result": "challenger_win",
+   "challengerSnapshot": 33,
+   "challengedSnapshot": 24,
+   "playedAt": "2026-11-17T09:00:41.000Z"
+  },
+  {
+   "challengeId": 773,
+   "challengerId": 65,
+   "challengedId": 132,
+   "result": "challenger_win",
+   "challengerSnapshot": 21,
+   "challengedSnapshot": 19,
+   "playedAt": "2026-11-04T18:57:23.000Z"
+  },
+  {
+   "challengeId": 776,
+   "challengerId": 24,
+   "challengedId": 86,
+   "result": "challenger_loss",
+   "challengerSnapshot": 13,
+   "challengedSnapshot": 6,
+   "playedAt": "2026-12-01T21:37:39.000Z"
+  },
+  {
+   "challengeId": 777,
+   "challengerId": 291,
+   "challengedId": 227,
+   "result": "challenger_loss",
+   "challengerSnapshot": 40,
+   "challengedSnapshot": 35,
+   "playedAt": "2026-11-27T18:30:14.000Z"
+  },
+  {
+   "challengeId": 781,
+   "challengerId": 138,
+   "challengedId": 25,
+   "result": "challenger_win",
+   "challengerSnapshot": 11,
+   "challengedSnapshot": 10,
+   "playedAt": "2026-11-05T17:33:51.000Z"
+  }
+ ],
+ "suspendedAtClose": [
+  210,
+  124,
+  183,
+  204,
+  153,
+  114,
+  219,
+  50
+ ],
+ "walkovers": [
+  {
+   "userId": 92,
+   "month": "2026-08"
+  },
+  {
+   "userId": 124,
+   "month": "2026-08"
+  },
+  {
+   "userId": 210,
+   "month": "2026-08"
+  },
+  {
+   "userId": 48,
+   "month": "2026-09"
+  },
+  {
+   "userId": 210,
+   "month": "2026-10"
+  },
+  {
+   "userId": 227,
+   "month": "2026-10"
+  },
+  {
+   "userId": 115,
+   "month": "2026-11"
+  },
+  {
+   "userId": 75,
+   "month": "2026-11"
+  },
+  {
+   "userId": 224,
+   "month": "2026-11"
+  },
+  {
+   "userId": 108,
+   "month": "2026-11"
+  },
+  {
+   "userId": 25,
+   "month": "2026-11"
+  }
+ ],
+ "roundMonths": [
+  "2026-08",
+  "2026-09",
+  "2026-10",
+  "2026-11"
+ ],
+ "expected": [
+  [
+   111,
+   1
+  ],
+  [
+   92,
+   2
+  ],
+  [
+   179,
+   3
+  ],
+  [
+   55,
+   4
+  ],
+  [
+   86,
+   5
+  ],
+  [
+   212,
+   6
+  ],
+  [
+   75,
+   7
+  ],
+  [
+   138,
+   8
+  ],
+  [
+   233,
+   9
+  ],
+  [
+   243,
+   10
+  ],
+  [
+   25,
+   11
+  ],
+  [
+   119,
+   12
+  ],
+  [
+   186,
+   13
+  ],
+  [
+   217,
+   14
+  ],
+  [
+   226,
+   15
+  ],
+  [
+   65,
+   16
+  ],
+  [
+   98,
+   17
+  ],
+  [
+   307,
+   18
+  ],
+  [
+   115,
+   19
+  ],
+  [
+   195,
+   20
+  ],
+  [
+   24,
+   21
+  ],
+  [
+   132,
+   22
+  ],
+  [
+   172,
+   23
+  ],
+  [
+   185,
+   24
+  ],
+  [
+   200,
+   25
+  ],
+  [
+   67,
+   26
+  ],
+  [
+   190,
+   27
+  ],
+  [
+   174,
+   28
+  ],
+  [
+   80,
+   29
+  ],
+  [
+   108,
+   30
+  ],
+  [
+   82,
+   31
+  ],
+  [
+   227,
+   32
+  ],
+  [
+   113,
+   33
+  ],
+  [
+   166,
+   34
+  ],
+  [
+   224,
+   35
+  ],
+  [
+   283,
+   36
+  ],
+  [
+   144,
+   37
+  ],
+  [
+   230,
+   38
+  ],
+  [
+   95,
+   39
+  ],
+  [
+   145,
+   40
+  ],
+  [
+   48,
+   41
+  ],
+  [
+   131,
+   42
+  ],
+  [
+   51,
+   43
+  ],
+  [
+   81,
+   44
+  ],
+  [
+   291,
+   45
+  ],
+  [
+   62,
+   46
+  ],
+  [
+   282,
+   47
+  ],
+  [
+   79,
+   48
+  ],
+  [
+   285,
+   49
+  ],
+  [
+   210,
+   50
+  ],
+  [
+   124,
+   51
+  ],
+  [
+   183,
+   52
+  ],
+  [
+   204,
+   53
+  ],
+  [
+   153,
+   54
+  ],
+  [
+   114,
+   55
+  ],
+  [
+   219,
+   56
+  ],
+  [
+   50,
+   57
+  ]
+ ]
+}
