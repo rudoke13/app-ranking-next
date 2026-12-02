@@ -1,5 +1,9 @@
 import { monthKeyFromDate } from "@/lib/date"
 import { db } from "@/lib/db"
+import {
+  challengeReferenceDate,
+  challengesInPeriod,
+} from "@/lib/domain/challenge-month"
 import { getAccessThreshold, rankingConfig } from "@/lib/domain/ranking"
 
 const toMonthStart = (value: string) => new Date(`${value}-01T00:00:00`)
@@ -321,21 +325,10 @@ export async function getBluePointEvaluation({
     where: {
       ranking_id: rankingId,
       OR: [
-        {
-          status: "completed",
-          OR: [
-            {
-              played_at: { gte: start, lt: end },
-            },
-            {
-              played_at: null,
-              scheduled_for: { gte: start, lt: end },
-            },
-          ],
-        },
+        { status: "completed", ...challengesInPeriod(start, end) },
         {
           status: { in: ["scheduled", "accepted"] },
-          scheduled_for: { gte: start, lt: end },
+          ...challengesInPeriod(start, end),
         },
       ],
     },
@@ -387,15 +380,7 @@ export async function getBluePointEvaluation({
       where: {
         ranking_id: rankingId,
         status: { in: ["completed", "scheduled", "accepted"] },
-        OR: [
-          {
-            played_at: { gte: oldestMonthStart, lt: start },
-          },
-          {
-            played_at: null,
-            scheduled_for: { gte: oldestMonthStart, lt: start },
-          },
-        ],
+        ...challengesInPeriod(oldestMonthStart, start),
       },
       select: {
         challenger_id: true,
@@ -407,9 +392,7 @@ export async function getBluePointEvaluation({
     })
 
     for (const challenge of relevantChallenges) {
-      const refDate = challenge.played_at ?? challenge.scheduled_for
-      if (!refDate) continue
-      const monthKey = toMonthValueFromDate(refDate)
+      const monthKey = toMonthValueFromDate(challengeReferenceDate(challenge))
       if (!monthKey || !selectedMonthKeys.has(monthKey)) continue
       const challengedMonths =
         challengedCountInRecentMonthsByUser.get(challenge.challenged_id) ??

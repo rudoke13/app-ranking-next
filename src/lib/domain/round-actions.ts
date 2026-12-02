@@ -16,6 +16,7 @@ import {
   MANUAL_ORDER_LOG_MESSAGE,
 } from "@/lib/domain/round-overrides"
 import { resolveChallengeWinner } from "@/lib/challenges/result"
+import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import {
   atualizarRanking,
   type RankingRoundEvent,
@@ -645,15 +646,7 @@ export async function closeRound(
     where: {
       ranking_id: rankingId,
       status: "completed",
-      OR: [
-        {
-          played_at: { gte: start, lt: end },
-        },
-        {
-          played_at: null,
-          scheduled_for: { gte: start, lt: end },
-        },
-      ],
+      ...challengesInPeriod(start, end),
     },
     orderBy: [{ played_at: "asc" }, { scheduled_for: "asc" }, { id: "asc" }],
     select: {

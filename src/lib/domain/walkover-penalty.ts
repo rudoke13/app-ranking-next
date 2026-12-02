@@ -1,5 +1,9 @@
 import { formatMonthYearPt, monthKeyFromValue, shiftMonthValue } from "@/lib/date"
 import { db } from "@/lib/db"
+import {
+  challengeReferenceDate,
+  challengesInPeriod,
+} from "@/lib/domain/challenge-month"
 
 export const WALKOVER_PENALTY_TRIGGER_STREAK = 2
 export const WALKOVER_PENALTY_POSITIONS = 10
@@ -42,8 +46,8 @@ const monthValueFromDate = (value: Date) => {
   return `${year}-${month}`
 }
 
-const resolveChallengeMonthValue = (challenge: WalkoverChallengeRow) =>
-  monthValueFromDate(challenge.played_at ?? challenge.scheduled_for)
+export const resolveChallengeMonthValue = (challenge: WalkoverChallengeRow) =>
+  monthValueFromDate(challengeReferenceDate(challenge))
 
 const didUserTakeWalkover = (challenge: WalkoverChallengeRow, userId: number) => {
   if (challenge.challenger_id === userId && challenge.challenger_walkover) {
@@ -90,13 +94,6 @@ export async function listRankingReferenceMonths(
           AND scheduled_for IS NOT NULL
           AND status <> 'cancelled'
           AND scheduled_for <= ${baseMonthStart}
-        UNION
-        SELECT date_trunc('month', played_at)::date AS month_start
-        FROM challenges
-        WHERE ranking_id = ${rankingId}
-          AND played_at IS NOT NULL
-          AND status <> 'cancelled'
-          AND played_at <= ${baseMonthStart}
       ) AS months
       ORDER BY month_start DESC
       LIMIT ${Math.max(24, take * 4)}
@@ -150,17 +147,7 @@ export async function getPlayerWalkoverPenaltyHistory(
       ranking_id: rankingId,
       status: "completed",
       AND: [
-        {
-          OR: [
-            {
-              played_at: { gte: oldestStart, lt: endExclusive },
-            },
-            {
-              played_at: null,
-              scheduled_for: { gte: oldestStart, lt: endExclusive },
-            },
-          ],
-        },
+        challengesInPeriod(oldestStart, endExclusive),
         {
           OR: [{ challenger_id: userId }, { challenged_id: userId }],
         },
@@ -244,15 +231,7 @@ export async function getAutomaticWalkoverPenaltiesForRound(
     where: {
       ranking_id: rankingId,
       status: "completed",
-      OR: [
-        {
-          played_at: { gte: start, lt: endExclusive },
-        },
-        {
-          played_at: null,
-          scheduled_for: { gte: start, lt: endExclusive },
-        },
-      ],
+      ...challengesInPeriod(start, endExclusive),
     },
     select: {
       challenger_id: true,

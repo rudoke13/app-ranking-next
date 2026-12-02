@@ -5,6 +5,7 @@ import { getSessionFromCookies } from "@/lib/auth/session"
 import { resolveChallengeStatus } from "@/lib/challenges/result"
 import { db } from "@/lib/db"
 import { hasAdminAccess } from "@/lib/domain/permissions"
+import { challengeReferenceDate } from "@/lib/domain/challenge-month"
 import { ensureBaselineSnapshot, monthStartFrom } from "@/lib/domain/ranking"
 import { normalizeAppDateTimeInput, parseAppDateTime } from "@/lib/timezone"
 
@@ -176,9 +177,16 @@ export async function PATCH(
       )
     }
 
+    // O resultado pertence ao mês do desafio, mesmo lançado depois (challenge-month.ts).
     await ensureBaselineSnapshot(
       challenge.ranking_id,
-      monthStartFrom(playedAt)
+      monthStartFrom(
+        challengeReferenceDate({
+          scheduled_for:
+            (updates.scheduled_for as Date | undefined) ??
+            challenge.scheduled_for,
+        })
+      )
     )
 
     updates.winner = doubleWalkover ? null : payloadResult.winner ?? null

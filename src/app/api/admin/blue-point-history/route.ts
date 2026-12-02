@@ -4,6 +4,10 @@ import { getSessionFromCookies } from "@/lib/auth/session"
 import { formatMonthYearPt, monthKeyFromValue, shiftMonthValue } from "@/lib/date"
 import { db } from "@/lib/db"
 import { getBluePointEvaluation } from "@/lib/domain/blue-point"
+import {
+  challengeReferenceDate,
+  challengesInPeriod,
+} from "@/lib/domain/challenge-month"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 import { rankingConfig } from "@/lib/domain/ranking"
 
@@ -141,21 +145,7 @@ export async function GET(request: Request) {
           where: {
             ranking_id: ranking.id,
             status: { not: "cancelled" },
-            OR: [
-              {
-                played_at: {
-                  gte: oldestHistoryStart,
-                  lt: historyEndExclusive,
-                },
-              },
-              {
-                played_at: null,
-                scheduled_for: {
-                  gte: oldestHistoryStart,
-                  lt: historyEndExclusive,
-                },
-              },
-            ],
+            ...challengesInPeriod(oldestHistoryStart, historyEndExclusive),
           },
           select: {
             challenger_id: true,
@@ -183,9 +173,9 @@ export async function GET(request: Request) {
       const totalMatchesByUserMonth = new Map<string, number>()
 
       for (const challenge of historyChallenges) {
-        const refDate = challenge.played_at ?? challenge.scheduled_for
-        if (!refDate) continue
-        const historyMonthValue = monthValueFromDate(refDate)
+        const historyMonthValue = monthValueFromDate(
+          challengeReferenceDate(challenge)
+        )
         if (!historyMonthSet.has(historyMonthValue)) continue
 
         const challengerKey = `${challenge.challenger_id}:${historyMonthValue}`

@@ -4,6 +4,7 @@ import { z } from "zod"
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
 import { hasAdminAccess } from "@/lib/domain/permissions"
+import { challengeReferenceDate } from "@/lib/domain/challenge-month"
 import { ensureBaselineSnapshot, monthStartFrom } from "@/lib/domain/ranking"
 import { normalizeAppDateTimeInput, parseAppDateTime } from "@/lib/timezone"
 
@@ -130,7 +131,8 @@ export async function POST(
 
   const playedAt =
     parseAppDateTime(normalizeAppDateTimeInput(data.played_at)) ?? new Date()
-  const monthStart = monthStartFrom(playedAt)
+  // O resultado pertence ao mês do desafio, mesmo lançado depois (challenge-month.ts).
+  const monthStart = monthStartFrom(challengeReferenceDate(challenge))
 
   await ensureBaselineSnapshot(challenge.ranking_id, monthStart)
 
