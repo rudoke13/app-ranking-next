@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
+import { verifyCurrentPassword } from "@/lib/auth/current-password"
+import { getClientIp } from "@/lib/auth/login-rate-limit"
 import { getSessionFromCookies } from "@/lib/auth/session"
-import { verifyPassword } from "@/lib/auth/password"
 import { db } from "@/lib/db"
 import {
   SHOW_OTHER_RANKINGS_COOKIE,
@@ -94,10 +95,16 @@ export async function POST(request: Request) {
           { status: 400 }
         )
       }
-      if (!(await verifyPassword(currentPassword, user.password_hash))) {
+      const current = await verifyCurrentPassword({
+        email: user.email,
+        ip: getClientIp(request.headers),
+        password: currentPassword,
+        passwordHash: user.password_hash,
+      })
+      if (!current.ok) {
         return NextResponse.json(
-          { ok: false, message: "Senha atual incorreta." },
-          { status: 400 }
+          { ok: false, message: current.message },
+          { status: current.status }
         )
       }
       const existing = await db.users.findUnique({ where: { email: value } })

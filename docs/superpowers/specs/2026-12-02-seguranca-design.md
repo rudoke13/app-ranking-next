@@ -115,6 +115,7 @@ A revisão geral encontrou falhas que permitem **tomar a conta de um jogador** (
   - por IP: 30 falhas em 15 min → bloqueia por 15 min;
   - login bem-sucedido zera o contador do e-mail;
   - mapa com tamanho máximo e limpeza das entradas vencidas.
+  - *(revisão final)* a tentativa é contada na entrada, antes de conferir a senha, e um acerto a devolve: senão pedidos simultâneos passam todos enquanto o bcrypt roda. A senha atual pedida no Perfil (trocar e-mail ou senha) usa o mesmo limite, pela conta. Chaves cortadas em 254 (e-mail) e 64 (IP) caracteres.
 - Resposta `429` com "Muitas tentativas. Tente novamente em N minutos." (o `LoginCard` mostra a mensagem do servidor).
 - IP: primeiro valor de `x-forwarded-for`, senão `x-real-ip`, senão `"unknown"`. Premissa: o app fica atrás só do Traefik (Coolify hoje, EasyPanel depois), sem CDN na frente — nada no repositório indica Cloudflare. Se houver CDN, o limite por IP somaria as falhas de muita gente e precisa ser revisto.
 - E-mail inexistente: rodar bcrypt contra um hash fictício fixo, para o tempo de resposta ser igual ao de senha errada.

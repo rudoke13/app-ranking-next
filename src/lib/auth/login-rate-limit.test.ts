@@ -14,63 +14,95 @@ const clock = () => {
   return { state, now: () => state.t }
 }
 
-test("5 falhas no e-mail bloqueiam por 15 min", () => {
+test("5 tentativas no e-mail passam; a 6ª é bloqueada por 15 min", () => {
   const { state, now } = clock()
   const limiter = createLoginRateLimiter({ now })
   const input = { email: "a@x.com", ip: "1.1.1.1" }
-  for (let i = 0; i < 4; i += 1) limiter.recordFailure(input)
-  assert.deepEqual(limiter.check(input), { allowed: true })
-  limiter.recordFailure(input)
-  assert.deepEqual(limiter.check(input), { allowed: false, retryAfterMs: 15 * MIN })
+  for (let i = 0; i < 5; i += 1) {
+    assert.deepEqual(limiter.registerAttempt(input), { allowed: true })
+  }
+  assert.deepEqual(limiter.registerAttempt(input), { allowed: false, retryAfterMs: 15 * MIN })
   state.t += 15 * MIN
-  assert.deepEqual(limiter.check(input), { allowed: true })
+  assert.deepEqual(limiter.registerAttempt(input), { allowed: true })
 })
 
-test("falhas espaçadas além da janela não somam", () => {
+test("tentativas simultâneas: só 5 passam antes de qualquer resultado", () => {
+  const limiter = createLoginRateLimiter({ now: () => 0 })
+  // Todas chegam antes de o bcrypt da primeira terminar: nenhuma registrou
+  // resultado ainda. Contar na entrada é o que segura o limite.
+  const allowed = Array.from({ length: 40 }, (_, i) =>
+    limiter.registerAttempt({ email: "alvo@x.com", ip: `10.0.0.${i}` })
+  ).filter((result) => result.allowed).length
+  assert.equal(allowed, 5)
+})
+
+test("tentativas espaçadas além da janela não somam", () => {
   const { state, now } = clock()
   const limiter = createLoginRateLimiter({ now })
   const input = { email: "a@x.com", ip: "1.1.1.1" }
-  for (let i = 0; i < 4; i += 1) limiter.recordFailure(input)
+  for (let i = 0; i < 4; i += 1) limiter.registerAttempt(input)
   state.t += 15 * MIN + 1
-  limiter.recordFailure(input)
-  assert.deepEqual(limiter.check(input), { allowed: true })
+  limiter.registerAttempt(input)
+  assert.deepEqual(limiter.registerAttempt(input), { allowed: true })
 })
 
-test("sucesso zera o e-mail mas não o IP", () => {
+test("sucesso na 5ª tentativa libera o e-mail", () => {
+  const limiter = createLoginRateLimiter({ now: () => 0 })
+  const input = { email: "x@x.com", ip: "1.1.1.1" }
+  for (let i = 0; i < 5; i += 1) limiter.registerAttempt(input)
+  limiter.recordSuccess(input)
+  assert.deepEqual(limiter.registerAttempt({ ...input, ip: "2.2.2.2" }), { allowed: true })
+})
+
+test("sucesso devolve a tentativa ao IP, sem zerar as falhas dele", () => {
   const limiter = createLoginRateLimiter({ now: () => 0 })
   const ip = "1.1.1.1"
-  for (let i = 0; i < 25; i += 1) limiter.recordFailure({ email: `e${i}@x.com`, ip })
-  for (let i = 0; i < 4; i += 1) limiter.recordFailure({ email: "x@x.com", ip })
-  limiter.recordSuccess({ email: "x@x.com" })
-  limiter.recordFailure({ email: "x@x.com", ip })
-  assert.deepEqual(limiter.check({ email: "x@x.com", ip: "2.2.2.2" }), { allowed: true })
-  assert.equal(limiter.check({ email: "outro@x.com", ip }).allowed, false)
+  for (let i = 0; i < 29; i += 1) limiter.registerAttempt({ email: `e${i}@x.com`, ip })
+  // 30ª tentativa bloquearia o IP, mas deu certo: não conta.
+  limiter.registerAttempt({ email: "certo@x.com", ip })
+  limiter.recordSuccess({ email: "certo@x.com", ip })
+  assert.deepEqual(limiter.registerAttempt({ email: "novo@x.com", ip }), { allowed: true })
+  assert.equal(limiter.registerAttempt({ email: "outro@x.com", ip }).allowed, false)
 })
 
 test("e-mail normalizado soma no mesmo contador", () => {
   const limiter = createLoginRateLimiter({ now: () => 0 })
-  for (let i = 0; i < 3; i += 1) limiter.recordFailure({ email: " Fulano@X.com", ip: `10.0.0.${i}` })
-  for (let i = 0; i < 2; i += 1) limiter.recordFailure({ email: "fulano@x.com", ip: `10.0.1.${i}` })
-  assert.equal(limiter.check({ email: "FULANO@x.com ", ip: "9.9.9.9" }).allowed, false)
+  for (let i = 0; i < 3; i += 1) limiter.registerAttempt({ email: " Fulano@X.com", ip: `10.0.0.${i}` })
+  for (let i = 0; i < 2; i += 1) limiter.registerAttempt({ email: "fulano@x.com", ip: `10.0.1.${i}` })
+  assert.equal(limiter.registerAttempt({ email: "FULANO@x.com ", ip: "9.9.9.9" }).allowed, false)
 })
 
-test("30 falhas do mesmo IP com e-mails diferentes bloqueiam o IP", () => {
+test("30 tentativas do mesmo IP com e-mails diferentes bloqueiam o IP", () => {
   const limiter = createLoginRateLimiter({ now: () => 0 })
   const ip = "1.1.1.1"
-  for (let i = 0; i < 29; i += 1) limiter.recordFailure({ email: `e${i}@x.com`, ip })
-  assert.deepEqual(limiter.check({ email: "novo@x.com", ip }), { allowed: true })
-  limiter.recordFailure({ email: "e29@x.com", ip })
-  assert.equal(limiter.check({ email: "novo@x.com", ip }).allowed, false)
+  for (let i = 0; i < 30; i += 1) {
+    assert.equal(limiter.registerAttempt({ email: `e${i}@x.com`, ip }).allowed, true)
+  }
+  assert.equal(limiter.registerAttempt({ email: "novo@x.com", ip }).allowed, false)
 })
 
 test("maxEntries descarta entradas antigas", () => {
   const limiter = createLoginRateLimiter({ now: () => 0, maxEntries: 3, maxPerEmail: 2 })
   const ip = "1.1.1.1"
-  limiter.recordFailure({ email: "a@x.com", ip })
-  for (const email of ["b@x.com", "c@x.com", "d@x.com"]) limiter.recordFailure({ email, ip })
-  // "a" foi descartado: a segunda falha volta a contar 1, abaixo do máximo (2).
-  limiter.recordFailure({ email: "a@x.com", ip })
-  assert.deepEqual(limiter.check({ email: "a@x.com", ip: "2.2.2.2" }), { allowed: true })
+  limiter.registerAttempt({ email: "a@x.com", ip })
+  for (const email of ["b@x.com", "c@x.com", "d@x.com"]) limiter.registerAttempt({ email, ip })
+  // "a" foi descartado: a segunda tentativa volta a contar 1, abaixo do máximo (2).
+  limiter.registerAttempt({ email: "a@x.com", ip })
+  assert.deepEqual(limiter.registerAttempt({ email: "a@x.com", ip: "2.2.2.2" }), { allowed: true })
+})
+
+test("chaves gigantes são cortadas: e-mail em 254 e IP em 64 caracteres", () => {
+  const limiter = createLoginRateLimiter({ now: () => 0, maxPerEmail: 2, maxPerIp: 2 })
+  const longEmail = `${"a".repeat(300)}@x.com`
+  limiter.registerAttempt({ email: `${longEmail}1`, ip: "1.1.1.1" })
+  limiter.registerAttempt({ email: `${longEmail}2`, ip: "2.2.2.2" })
+  // Mesmos 254 primeiros caracteres: mesmo contador.
+  assert.equal(limiter.registerAttempt({ email: `${longEmail}3`, ip: "3.3.3.3" }).allowed, false)
+
+  const longIp = "9".repeat(200)
+  limiter.registerAttempt({ email: "p@x.com", ip: `${longIp}1` })
+  limiter.registerAttempt({ email: "q@x.com", ip: `${longIp}2` })
+  assert.equal(limiter.registerAttempt({ email: "r@x.com", ip: `${longIp}3` }).allowed, false)
 })
 
 test("getClientIp usa o primeiro x-forwarded-for, depois x-real-ip", () => {

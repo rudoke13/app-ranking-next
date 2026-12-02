@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
+import { verifyCurrentPassword } from "@/lib/auth/current-password"
 import { issueSession } from "@/lib/auth/issue-session"
+import { getClientIp } from "@/lib/auth/login-rate-limit"
 import { hashPassword, verifyPassword } from "@/lib/auth/password"
 import { validateNewPassword } from "@/lib/auth/password-policy"
 import { getSessionFromCookies } from "@/lib/auth/session"
@@ -62,11 +64,20 @@ export async function POST(request: Request) {
 
   if (!session.mustResetPassword) {
     const currentPassword = parsed.data.currentPassword ?? ""
-    const currentMatches =
-      currentPassword.length > 0 &&
-      (await verifyPassword(currentPassword, user.password_hash))
-    if (!currentMatches) {
+    if (!currentPassword) {
       return badRequest("Senha atual incorreta.")
+    }
+    const current = await verifyCurrentPassword({
+      email: user.email,
+      ip: getClientIp(request.headers),
+      password: currentPassword,
+      passwordHash: user.password_hash,
+    })
+    if (!current.ok) {
+      return NextResponse.json(
+        { ok: false, message: current.message },
+        { status: current.status }
+      )
     }
   }
 

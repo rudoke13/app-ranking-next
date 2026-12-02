@@ -1,7 +1,12 @@
 /**
  * Limite de tentativas de login, em memória do processo (o app roda com uma
- * réplica). Conta só falhas: por e-mail (protege uma conta) e por IP (protege
- * contra testar uma senha em muitos e-mails).
+ * réplica). Por e-mail (protege uma conta) e por IP (protege contra testar uma
+ * senha em muitos e-mails).
+ *
+ * A tentativa é contada na entrada (`registerAttempt`, síncrono), antes de
+ * conferir a senha: assim pedidos simultâneos não passam todos enquanto o
+ * bcrypt do primeiro ainda roda. Um acerto devolve a tentativa
+ * (`recordSuccess`).
  */
 
 type Counter = { count: number; windowStart: number; blockedUntil: number }
@@ -10,7 +15,13 @@ type CheckResult = { allowed: true } | { allowed: false; retryAfterMs: number }
 
 const MINUTE_MS = 60_000
 
-const normalizeEmail = (email: string) => email.trim().toLowerCase()
+// Chaves cortadas: um e-mail ou cabeçalho gigante não ocupa memória à toa.
+const MAX_EMAIL_KEY_LENGTH = 254
+const MAX_IP_KEY_LENGTH = 64
+
+const normalizeEmail = (email: string) =>
+  email.trim().toLowerCase().slice(0, MAX_EMAIL_KEY_LENGTH)
+const normalizeIp = (ip: string) => ip.slice(0, MAX_IP_KEY_LENGTH)
 
 export function createLoginRateLimiter(config?: {
   maxPerEmail?: number
@@ -59,24 +70,35 @@ export function createLoginRateLimiter(config?: {
   const retryAfter = (counter: Counter | undefined, at: number) =>
     counter && counter.blockedUntil > at ? counter.blockedUntil - at : 0
 
+  const refund = (map: Map<string, Counter>, key: string, max: number) => {
+    const counter = map.get(key)
+    if (!counter) return
+    counter.count = Math.max(0, counter.count - 1)
+    if (counter.count < max) counter.blockedUntil = 0
+  }
+
   return {
-    check(input: { email: string; ip: string }): CheckResult {
+    /** Confere o bloqueio e, se liberado, já conta esta tentativa. */
+    registerAttempt(input: { email: string; ip: string }): CheckResult {
       const at = now()
+      const email = normalizeEmail(input.email)
+      const ip = normalizeIp(input.ip)
       const waitMs = Math.max(
-        retryAfter(byEmail.get(normalizeEmail(input.email)), at),
-        retryAfter(byIp.get(input.ip), at)
+        retryAfter(byEmail.get(email), at),
+        retryAfter(byIp.get(ip), at)
       )
-      return waitMs > 0 ? { allowed: false, retryAfterMs: waitMs } : { allowed: true }
-    },
-    recordFailure(input: { email: string; ip: string }) {
-      const at = now()
-      fail(byEmail, normalizeEmail(input.email), maxPerEmail, at)
-      fail(byIp, input.ip, maxPerIp, at)
+      if (waitMs > 0) return { allowed: false, retryAfterMs: waitMs }
+
+      fail(byEmail, email, maxPerEmail, at)
+      fail(byIp, ip, maxPerIp, at)
       prune(byEmail, at)
       prune(byIp, at)
+      return { allowed: true }
     },
-    recordSuccess(input: { email: string }) {
+    /** Senha certa: zera o e-mail e devolve a tentativa ao IP. */
+    recordSuccess(input: { email: string; ip: string }) {
       byEmail.delete(normalizeEmail(input.email))
+      refund(byIp, normalizeIp(input.ip), maxPerIp)
     },
   }
 }

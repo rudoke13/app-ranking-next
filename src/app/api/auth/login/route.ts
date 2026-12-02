@@ -42,7 +42,9 @@ export async function POST(request: Request) {
   const password = parsed.data.password
   const attempt = { email, ip: getClientIp(request.headers) }
 
-  const limit = loginRateLimiter.check(attempt)
+  // Conta a tentativa já na entrada, antes de qualquer await: pedidos
+  // simultâneos não passam todos do limite enquanto o bcrypt roda.
+  const limit = loginRateLimiter.registerAttempt(attempt)
   if (!limit.allowed) {
     return NextResponse.json(
       { ok: false, message: formatRetryMessage(limit.retryAfterMs) },
@@ -53,7 +55,6 @@ export async function POST(request: Request) {
   // A antiga senha padrão era pública: recusada antes de procurar a conta, com
   // a mesma resposta exista ou não o e-mail.
   if (isBlockedPassword(password)) {
-    loginRateLimiter.recordFailure(attempt)
     return NextResponse.json(
       {
         ok: false,
@@ -82,13 +83,11 @@ export async function POST(request: Request) {
 
   if (!user) {
     await verifyPassword(password, DUMMY_BCRYPT_HASH)
-    loginRateLimiter.recordFailure(attempt)
     return invalidCredentials()
   }
 
   const passwordMatches = await verifyPassword(password, user.password_hash)
   if (!passwordMatches) {
-    loginRateLimiter.recordFailure(attempt)
     return invalidCredentials()
   }
 
