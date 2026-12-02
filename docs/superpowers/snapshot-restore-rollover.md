@@ -32,7 +32,7 @@ Tabela `ranking_snapshots`, por mês:
 1. Lista de início = foto `start` + quem entrou no ranking depois (ativo e fora da foto), pela ordem de inscrição.
 2. Jogos do mês (`scheduled_for` no mês — R1), de cima para baixo (método de outubro — R2); empate vai para quem começou melhor (R3).
 3. Penalidade de W.O. (10 posições, uma vez só — R5): 2 W.O. em rodadas seguidas **ou** 3 W.O. no ano civil (a conta do ano zera ao penalizar). W.O. duplo conta para os dois.
-4. Garantia: quem perdeu termina pelo menos em início + 1 (R4).
+4. Garantia: quem perdeu termina pelo menos em início + 1 (R4). Teto (R4b): quem desafiou e perdeu termina no máximo em início + distância; W.O. duplo no máximo início + 1 (antes da penalidade). Quem foi desafiado e perdeu fica logo atrás de quem venceu (se outros vencedores passam os dois, descem juntos).
 5. Suspensos e quem saiu do ranking saem da numeração: ativos 1..K, suspensos depois (R6). **Sem buracos.**
 
 Desafio do mês ainda sem resultado (agendado/aceito) vira **W.O. duplo** no Salvar (R7). Cancelados e recusados ficam de fora.
@@ -42,7 +42,14 @@ Desafio do mês ainda sem resultado (agendado/aceito) vira **W.O. duplo** no Sal
 - **Salvar** recusa: mês já salvo; desafios fora da regra (violações); ordem diferente da prévia (`expectedOrder`) — "mudou desde a prévia".
 - **Fechar mes** recusa: mês não salvo; algum desafio do mês com `updated_at` depois do Salvar (lista os `#ids`) — use Restaurar, Atualizar e Salvar de novo.
 - **Jogador** (R8): com o mês salvo, não cria desafio, não lança resultado, não edita placar e não reagenda naquele mês (`savedMonthBlockReason`). O admin pode.
-- Salvar e Restaurar só no mês aberto (`isOpenMonth`).
+- Salvar e Restaurar só no mês aberto (`isOpenMonth`). Salvar usa um advisory lock por ranking: no clique duplo, o segundo recusa com "ja foi salvo".
+- Fechar mes também recusa desafio do mês criado depois do Salvar ou ainda sem resultado. Com o mês salvo, o admin não apaga nem tira um desafio do mês sem Restaurar; o jogador não remarca para antes do mês.
+
+## Desafio de acesso (R9, R10)
+
+- O desafio guarda no evento `created` (`payload.access`) se era de acesso; o cálculo do mês usa isso, não a marcação atual do jogador (que é apagada quando o resultado é lançado). Desafio antigo sem a marcação usa o cadastro.
+- O acesso vale só na rodada em que o jogador entrou: o Fechar mes apaga `is_access_challenge` dos rankings fechados.
+- Quem entra numa categoria com regra de acesso (Masculino Geral 30, Feminino A 10, Master 20) entra com o acesso, se não jogou nela nos últimos 6 meses (`accessOnJoin`). O admin não liga o acesso de quem jogou nela nos últimos 6 meses (`accessToggleBlockReason`). Regras puras em `access-rules.ts`.
 
 ## `rolloverRound` (usado pelo Fechar mes)
 
