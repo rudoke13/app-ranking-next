@@ -194,6 +194,15 @@ e fim e os jogos; spec `2026-12-03-explicacao-posicao-design.md`). Muda o texto:
     melhor." Regra 7.4;
   - perdeu e terminou acima do início: "Subiu junto com a fila: quem caiu
     para trás tinha ranking pior e quem venceu não podia passá-lo." Regra 7.6.
+- **Meses fechados com a regra antiga** (decisão do usuário, opção A, 03/12):
+  até **outubro/2026** a explicação mostra só os fatos (os jogos do mês, quem
+  passou à frente e quem caiu para trás, com nome, sobrenome e posição de
+  início), com o aviso "Mês calculado pela regra anterior". Nada de limite de
+  queda, penalidade de W.O. nem link de regra nesses meses: o gravado nem
+  sempre segue a regra atual (mar/2026: 3 penalidades nunca aplicadas;
+  out/2026: penalidade em dobro do Lucas Fernandes; quedas além do limite).
+  A partir de **novembro/2026** (recalculado com a regra atual) vale o texto
+  completo acima. Guardar o mês de corte numa constante com esse comentário.
 - Âncoras do regulamento: `item-7-1` … `item-7-9`.
 - O "Ver por quê" do Dashboard usa a mesma rota com `?month=`; tem que
   continuar funcionando.
