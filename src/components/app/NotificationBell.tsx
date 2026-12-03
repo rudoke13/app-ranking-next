@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { Bell, MessageCircle, Swords } from "lucide-react"
+import { usePathname } from "next/navigation"
+import { Bell, MessageCircle, Swords, X } from "lucide-react"
 
 import { apiGet, apiPost } from "@/lib/http"
 import { buildWhatsAppUrl } from "@/lib/whatsapp"
@@ -49,6 +50,8 @@ const formatRelative = (iso: string | null) => {
 
 export default function NotificationBell() {
   const [open, setOpen] = useState(false)
+  const pathname = usePathname()
+  const [openedAt, setOpenedAt] = useState(pathname)
   const [items, setItems] = useState<NotificationItem[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const mountedRef = useRef(true)
@@ -74,6 +77,24 @@ export default function NotificationBell() {
     }
   }, [load])
 
+  // Fecha ao trocar de tela (o menu de baixo fica por cima do fundo que fecha o
+  // painel) e com a tecla Esc.
+  if (open && pathname !== openedAt) {
+    setOpen(false)
+  }
+  if (!open && pathname !== openedAt) {
+    setOpenedAt(pathname)
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [open])
+
   const markRead = useCallback(async (id: number) => {
     setItems((current) =>
       current.map((item) =>
@@ -96,7 +117,7 @@ export default function NotificationBell() {
         type="button"
         onClick={() => setOpen((value) => !value)}
         className="relative flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-        aria-label="Notificacoes"
+        aria-label="Notificações"
         aria-expanded={open}
       >
         <Bell className="size-5" />
@@ -117,23 +138,33 @@ export default function NotificationBell() {
           <div className="fixed inset-x-2 top-17 z-50 overflow-hidden rounded-xl border bg-card shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96">
             <div className="flex items-center justify-between border-b px-4 py-2.5">
               <p className="text-sm font-semibold text-foreground">
-                Notificacoes
+                Notificações
               </p>
-              {unreadCount > 0 ? (
+              <div className="flex items-center gap-3">
+                {unreadCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={markAllRead}
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    Marcar todas como lidas
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={markAllRead}
-                  className="text-xs font-medium text-primary hover:underline"
+                  onClick={() => setOpen(false)}
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
-                  Marcar todas como lidas
+                  <X className="size-3.5" />
+                  Fechar
                 </button>
-              ) : null}
+              </div>
             </div>
 
             <div className="max-h-[60vh] overflow-y-auto sm:max-h-[70vh]">
               {items.length === 0 ? (
                 <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-                  Nenhuma notificacao por aqui.
+                  Nenhuma notificação por aqui.
                 </p>
               ) : (
                 <ul className="divide-y">

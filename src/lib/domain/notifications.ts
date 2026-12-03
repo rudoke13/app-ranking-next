@@ -98,8 +98,8 @@ export async function notifyChallengeReceived(params: {
   return createNotification({
     userId: params.challengedId,
     type: "challenge_received",
-    title: "Voce foi desafiado!",
-    body: `${challengerName} desafiou voce em ${params.rankingName}. Combinem o jogo o quanto antes e nao deixem para o final da rodada.`,
+    title: "Você foi desafiado!",
+    body: `${challengerName} desafiou você em ${params.rankingName}. Combinem o jogo o quanto antes e não deixem para o final da rodada.`,
     data: {
       challengeId: params.challengeId,
       rankingId: params.rankingId,
