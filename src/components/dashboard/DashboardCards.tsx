@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
+import { appMonthOf } from "@/lib/app-month"
 import { apiGet, apiPatch, apiPost } from "@/lib/http"
 import { prefetchApiGet } from "@/lib/http-prefetch"
 import {
@@ -911,7 +912,8 @@ export default function DashboardCards() {
                   `Olá ${opponent.name}, vamos combinar nosso desafio no ${challenge.ranking}?`
                 )
               : null
-            const challengeKey = monthKeyFromValue(challenge.scheduledFor)
+            // Mês do desafio no horário de Brasília (03/12/2026).
+            const challengeKey = appMonthOf(new Date(challenge.scheduledFor))
             const canUpdate =
               isPending &&
               (!currentRoundKey || challengeKey === currentRoundKey)

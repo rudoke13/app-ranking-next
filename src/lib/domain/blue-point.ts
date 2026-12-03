@@ -1,3 +1,4 @@
+import { appMonthOf, appWallTime } from "@/lib/app-month"
 import { monthKeyFromDate } from "@/lib/date"
 import { db } from "@/lib/db"
 import {
@@ -188,12 +189,11 @@ type BluePointConsecutiveState = {
   lastUnusedBluePointMonth: string | null
 }
 
+// Sem rodada gravada: janela do ponto azul no dia 1 às 07:00 de Brasília, por 24 h.
 const buildFallbackMonthWindow = (monthKey: string): MonthRoundWindow => {
-  const monthStart = toMonthStart(monthKey)
-  const blueStart = new Date(monthStart)
-  blueStart.setHours(7, 0, 0, 0)
-  const blueEnd = new Date(blueStart)
-  blueEnd.setHours(blueEnd.getHours() + 24)
+  const [year, month] = monthKey.split("-").map(Number)
+  const blueStart = appWallTime(year, month, 1, 7, 0)
+  const blueEnd = new Date(blueStart.getTime() + 24 * 60 * 60 * 1000)
 
   return {
     monthKey,
@@ -392,7 +392,8 @@ export async function getBluePointEvaluation({
     })
 
     for (const challenge of relevantChallenges) {
-      const monthKey = toMonthValueFromDate(challengeReferenceDate(challenge))
+      // Mês do desafio no horário de Brasília (03/12/2026).
+      const monthKey = appMonthOf(challengeReferenceDate(challenge))
       if (!monthKey || !selectedMonthKeys.has(monthKey)) continue
       const challengedMonths =
         challengedCountInRecentMonthsByUser.get(challenge.challenged_id) ??

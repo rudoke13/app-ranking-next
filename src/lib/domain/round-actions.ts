@@ -1,4 +1,5 @@
-import { formatMonthYearPt, monthKeyFromDate } from "@/lib/date"
+import { formatMonthYearPt, monthKeyFromDate, shiftMonthValue } from "@/lib/date"
+import { rolloverDefaultWindows } from "@/lib/domain/round-defaults"
 import { db } from "@/lib/db"
 import { Prisma } from "@prisma/client"
 import {
@@ -147,18 +148,13 @@ export async function rolloverRound(
 
   const baseNext = new Date(`${referenceMonth}-01T00:00:00`)
   baseNext.setMonth(baseNext.getMonth() + monthOffset)
-  const defaultBlueStart = new Date(baseNext)
-  defaultBlueStart.setHours(7, 0, 0, 0)
-  const defaultBlueEnd = new Date(baseNext)
-  defaultBlueEnd.setHours(23, 59, 0, 0)
-  const defaultOpenStart = new Date(baseNext)
-  defaultOpenStart.setDate(defaultOpenStart.getDate() + 1)
-  defaultOpenStart.setHours(7, 0, 0, 0)
-  const defaultOpenEnd = new Date(baseNext)
-  defaultOpenEnd.setDate(defaultOpenEnd.getDate() + 2)
-  defaultOpenEnd.setHours(23, 59, 0, 0)
-  const defaultDeadline = new Date(baseNext)
-  defaultDeadline.setHours(23, 59, 0, 0)
+  // Sem rodada anterior para copiar: janelas padrão no horário de Brasília.
+  const defaults = rolloverDefaultWindows(shiftMonthValue(referenceMonth, monthOffset))
+  const defaultBlueStart = defaults.blueStart
+  const defaultBlueEnd = defaults.blueEnd
+  const defaultOpenStart = defaults.openStart
+  const defaultOpenEnd = defaults.openEnd
+  const defaultDeadline = defaults.deadline
 
   for (const targetRankingId of targetIds) {
     const sourceRound =

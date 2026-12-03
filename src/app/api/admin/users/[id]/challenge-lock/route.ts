@@ -4,10 +4,11 @@ import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
-import { monthKeyFromDate, monthKeyFromValue } from "@/lib/date"
+import { monthKeyFromValue } from "@/lib/date"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 import {
   challengeReferenceDate,
+  challengesInPeriod,
   savedMonthAdminBlockReason,
 } from "@/lib/domain/challenge-month"
 import { monthStartFrom } from "@/lib/domain/ranking"
@@ -38,7 +39,8 @@ const scheduledAcceptedStatuses: Array<"scheduled" | "accepted"> = [
 ]
 
 function resolveMonthWindow(monthRaw?: string) {
-  const monthStart = monthRaw ? monthKeyFromValue(monthRaw) : monthKeyFromDate(new Date())
+  // Sem mês pedido: o mês de agora no horário de Brasília.
+  const monthStart = monthRaw ? monthKeyFromValue(monthRaw) : monthStartFrom(new Date())
   if (Number.isNaN(monthStart.getTime())) {
     throw new Error("Mes invalido.")
   }
@@ -59,12 +61,8 @@ function buildRoundPeriodFilter(
 ): Prisma.challengesWhereInput {
   // O desafio pertence ao periodo do agendamento (scheduled_for),
   // evitando bloqueio indevido por conclusao tardia (played_at em outro mes).
-  return {
-    scheduled_for: {
-      gte: monthStart,
-      lt: monthEnd,
-    },
-  }
+  // Limites a meia-noite de Brasilia (03/12/2026).
+  return challengesInPeriod(monthStart, monthEnd)
 }
 
 function userChallengeScope(userId: number): Prisma.challengesWhereInput {

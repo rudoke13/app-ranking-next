@@ -2,10 +2,11 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
-import { monthKeyFromValue, monthStartLocalFromValue } from "@/lib/date"
+import { monthKeyFromValue } from "@/lib/date"
 import { db } from "@/lib/db"
 import { getAllowedRankingIds } from "@/lib/domain/collaborator-access"
 import { hasStaffAccess } from "@/lib/domain/permissions"
+import { newRoundDefaultWindows } from "@/lib/domain/round-defaults"
 
 const createSchema = z.object({
   title: z.string().min(3).max(150),
@@ -115,41 +116,27 @@ export async function POST(request: Request) {
   }
 
   const monthKey = monthKeyFromValue(parsed.data.reference_month)
-  const monthStart = monthStartLocalFromValue(parsed.data.reference_month)
-  if (Number.isNaN(monthKey.getTime()) || Number.isNaN(monthStart.getTime())) {
+  if (Number.isNaN(monthKey.getTime())) {
     return NextResponse.json(
       { ok: false, message: "Mes de referencia invalido." },
       { status: 400 }
     )
   }
 
-  const monthEnd = new Date(monthStart)
-  monthEnd.setMonth(monthEnd.getMonth() + 1)
-  monthEnd.setDate(0)
-  monthEnd.setHours(23, 59, 0, 0)
-
-  const blueStart = new Date(monthStart)
-  blueStart.setHours(7, 0, 0, 0)
-
-  const blueEnd = new Date(blueStart)
-  blueEnd.setHours(23, 59, 0, 0)
-
-  const openStart = new Date(monthStart)
-  openStart.setHours(9, 0, 0, 0)
-
-  const openEnd = new Date(monthEnd)
+  // Janelas padrão no horário de Brasília (03/12/2026).
+  const windows = newRoundDefaultWindows(parsed.data.reference_month)
 
   const created = await db.rounds.create({
     data: {
       title: parsed.data.title.trim(),
       reference_month: monthKey,
       ranking_id: parsed.data.ranking_id ?? null,
-      round_opens_at: monthStart,
-      blue_point_opens_at: blueStart,
-      blue_point_closes_at: blueEnd,
-      open_challenges_at: openStart,
-      open_challenges_end_at: openEnd,
-      matches_deadline: monthEnd,
+      round_opens_at: windows.roundOpensAt,
+      blue_point_opens_at: windows.blueStart,
+      blue_point_closes_at: windows.blueEnd,
+      open_challenges_at: windows.openStart,
+      open_challenges_end_at: windows.openEnd,
+      matches_deadline: windows.deadline,
       status: "open",
       updated_by: Number(session.userId),
     },

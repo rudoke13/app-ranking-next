@@ -1,5 +1,7 @@
 import type { Prisma } from "@prisma/client"
 
+import { appMonthStart } from "@/lib/app-month"
+
 // Regra do clube (confirmada em 02/12/2026): o desafio pertence ao mês em que
 // está agendado em Desafios (scheduled_for). Lançar o resultado no mês seguinte
 // não muda o mês do desafio; a data do resultado (played_at) nunca decide o mês.
@@ -8,11 +10,21 @@ export function challengeReferenceDate(challenge: { scheduled_for: Date }) {
   return challenge.scheduled_for
 }
 
+// start e end chegam como o mês (dia 1, meia-noite UTC), igual a round_month.
+// O mês vira à meia-noite de Brasília (decisão do usuário em 03/12/2026).
+const monthValueOfKey = (key: Date) =>
+  `${key.getUTCFullYear()}-${String(key.getUTCMonth() + 1).padStart(2, "0")}`
+
 export function challengesInPeriod(
   start: Date,
   end: Date
 ): Prisma.challengesWhereInput {
-  return { scheduled_for: { gte: start, lt: end } }
+  return {
+    scheduled_for: {
+      gte: appMonthStart(monthValueOfKey(start)),
+      lt: appMonthStart(monthValueOfKey(end)),
+    },
+  }
 }
 
 // Trava (confirmada em 02/12/2026): o jogador não remarca o desafio para depois

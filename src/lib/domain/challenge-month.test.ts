@@ -8,6 +8,7 @@ import {
   savedMonthAdminBlockReason,
   savedMonthBlockReason,
 } from "./challenge-month"
+import { monthStartFrom } from "./ranking"
 import { resolveChallengeMonthValue } from "./walkover-penalty"
 
 // Caso real (Master 45+, desafio #776): criado em 04/11, resultado lançado em 01/12.
@@ -27,12 +28,24 @@ test("resultado lançado no mês seguinte continua no mês do desafio", () => {
   )
 })
 
-test("o período do mês filtra pela data do desafio, nunca pela data do resultado", () => {
+test("o período do mês filtra pela data do desafio, da meia-noite de Brasília à meia-noite de Brasília", () => {
+  // Recebe o mês como data (dia 1, meia-noite UTC), igual a round_month.
   const start = new Date("2026-11-01T00:00:00Z")
   const end = new Date("2026-12-01T00:00:00Z")
   assert.deepEqual(challengesInPeriod(start, end), {
-    scheduled_for: { gte: start, lt: end },
+    scheduled_for: {
+      gte: new Date("2026-11-01T03:00:00Z"),
+      lt: new Date("2026-12-01T03:00:00Z"),
+    },
   })
+})
+
+// Decisão do usuário (03/12/2026): o mês vira à meia-noite de Brasília.
+test("jogo marcado às 21h30 de Brasília do último dia conta no próprio mês", () => {
+  const lateNight = { ...lateResult, scheduled_for: new Date("2026-12-01T00:30:00Z") }
+  assert.equal(resolveChallengeMonthValue(lateNight), "2026-11")
+  assert.equal(monthStartFrom(lateNight.scheduled_for).toISOString(), "2026-11-01T00:00:00.000Z")
+  assert.equal(monthStartFrom(new Date("2026-12-01T03:00:00Z")).toISOString(), "2026-12-01T00:00:00.000Z")
 })
 
 test("W.O. conta no mês do desafio, mesmo com resultado lançado no mês seguinte", () => {

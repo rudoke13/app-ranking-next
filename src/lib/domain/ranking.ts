@@ -1,4 +1,5 @@
-import { monthKeyFromDate } from "@/lib/date"
+import { appMonthOf } from "@/lib/app-month"
+import { monthKeyFromValue } from "@/lib/date"
 import { db } from "@/lib/db"
 import { buildStartOrder } from "@/lib/domain/month-ranking"
 
@@ -29,8 +30,10 @@ export function maxPositionsUp() {
   return rankingConfig.maxPositionsUp
 }
 
+// Mês (dia 1, meia-noite UTC, como round_month) em que cai o instante, no
+// horário de Brasília: o mês vira à meia-noite de Brasília (03/12/2026).
 export function monthStartFrom(value: Date) {
-  return monthKeyFromDate(value)
+  return monthKeyFromValue(appMonthOf(value))
 }
 
 export function monthDiff(from: Date, to: Date) {

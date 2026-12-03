@@ -88,11 +88,11 @@ export async function GET(request: Request) {
       db.$queryRaw<Array<{ month_start: Date }>>`
         SELECT month_start
         FROM (
-          SELECT date_trunc('month', scheduled_for)::date AS month_start
+          SELECT date_trunc('month', scheduled_for AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
           FROM challenges
           WHERE scheduled_for IS NOT NULL
           UNION
-          SELECT date_trunc('month', played_at)::date AS month_start
+          SELECT date_trunc('month', played_at AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
           FROM challenges
           WHERE played_at IS NOT NULL
         ) AS months
@@ -105,7 +105,7 @@ export async function GET(request: Request) {
         orderBy: { reference_month: "desc" },
       }),
       db.$queryRaw<Array<{ month: string }>>`
-        SELECT DISTINCT to_char(scheduled_for, 'YYYY-MM') AS month
+        SELECT DISTINCT to_char(scheduled_for AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM') AS month
         FROM challenges
         WHERE scheduled_for IS NOT NULL AND status <> 'cancelled'
         ORDER BY month DESC

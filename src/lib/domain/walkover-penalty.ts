@@ -1,4 +1,5 @@
 import { formatMonthYearPt, monthKeyFromValue, shiftMonthValue } from "@/lib/date"
+import { appMonthOf, appMonthStart } from "@/lib/app-month"
 import { db } from "@/lib/db"
 import {
   challengeReferenceDate,
@@ -68,8 +69,9 @@ const monthValueFromDate = (value: Date) => {
   return `${year}-${month}`
 }
 
+// Mês do desafio: o da data agendada, no horário de Brasília (03/12/2026).
 export const resolveChallengeMonthValue = (challenge: WalkoverChallengeRow) =>
-  monthValueFromDate(challengeReferenceDate(challenge))
+  appMonthOf(challengeReferenceDate(challenge))
 
 export async function listRankingReferenceMonths(
   rankingId: number,
@@ -100,12 +102,12 @@ export async function listRankingReferenceMonths(
     const playedMonthRows = await db.$queryRaw<PlayedMonthRow[]>`
       SELECT month_start
       FROM (
-        SELECT date_trunc('month', scheduled_for)::date AS month_start
+        SELECT date_trunc('month', scheduled_for AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
         FROM challenges
         WHERE ranking_id = ${rankingId}
           AND scheduled_for IS NOT NULL
           AND status <> 'cancelled'
-          AND scheduled_for <= ${baseMonthStart}
+          AND scheduled_for <= ${appMonthStart(baseMonth)}
       ) AS months
       ORDER BY month_start DESC
       LIMIT ${Math.max(24, take * 4)}

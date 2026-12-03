@@ -10,6 +10,8 @@ import {
   resolveChallengeWindows,
   toWindowState,
 } from "@/lib/domain/challenges"
+import { appMonthOf } from "@/lib/app-month"
+import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import { getAccessThreshold, maxPositionsUp } from "@/lib/domain/ranking"
 import { db } from "@/lib/db"
 import { canManageRanking } from "@/lib/domain/collaborator-access"
@@ -102,7 +104,7 @@ const queryPlayedMonths = (rankingId: number) =>
   db.$queryRaw<PlayedMonthRow[]>`
       SELECT month_start
       FROM (
-        SELECT date_trunc('month', scheduled_for)::date AS month_start
+        SELECT date_trunc('month', scheduled_for AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
         FROM challenges
         WHERE ranking_id = ${rankingId}
           AND scheduled_for IS NOT NULL
@@ -116,7 +118,7 @@ const queryPlayedMonths = (rankingId: number) =>
             OR challenged_walkover = true
           )
         UNION
-        SELECT date_trunc('month', played_at)::date AS month_start
+        SELECT date_trunc('month', played_at AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
         FROM challenges
         WHERE ranking_id = ${rankingId}
           AND played_at IS NOT NULL
@@ -361,7 +363,7 @@ export async function GET(
     : null
 
   let requestedMonthValue =
-    monthParam.data ?? openMonthValue ?? monthValueUtc(now)
+    monthParam.data ?? openMonthValue ?? appMonthOf(now)
 
   if (openMonthValue && requestedMonthValue > openMonthValue) {
     requestedMonthValue = openMonthValue
@@ -498,10 +500,8 @@ export async function GET(
         where: {
           ranking_id: rankingId,
           status: { in: ["completed", "scheduled", "accepted"] },
-          scheduled_for: {
-            gte: monthStart,
-            lt: nextMonth,
-          },
+          // Limites do mês à meia-noite de Brasília (03/12/2026).
+          ...challengesInPeriod(monthStart, nextMonth),
           OR: [
             { challenger_id: { in: summaryTargetUserIdList } },
             { challenged_id: { in: summaryTargetUserIdList } },

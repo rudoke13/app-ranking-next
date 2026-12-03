@@ -1,5 +1,6 @@
 import { db } from "@/lib/db"
 import { monthKeyFromValue, shiftMonthValue } from "@/lib/date"
+import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import { buildMonthEvents } from "@/lib/domain/month-flow"
 import { explainPositionChange, type MonthGame, type PositionChange } from "@/lib/domain/position-change"
 import { resolveChallengeMonthValue } from "@/lib/domain/walkover-penalty"
@@ -55,10 +56,11 @@ export async function loadPositionChanges(input: {
       where: {
         ranking_id: input.rankingId,
         status: "completed",
-        scheduled_for: {
-          gte: monthKeyFromValue(months[0]),
-          lt: monthKeyFromValue(shiftMonthValue(months[months.length - 1], 1)),
-        },
+        // Limites à meia-noite de Brasília (03/12/2026).
+        ...challengesInPeriod(
+          monthKeyFromValue(months[0]),
+          monthKeyFromValue(shiftMonthValue(months[months.length - 1], 1))
+        ),
       },
       orderBy: [{ played_at: "asc" }, { scheduled_for: "asc" }, { id: "asc" }],
       select: {

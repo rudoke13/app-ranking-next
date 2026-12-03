@@ -15,7 +15,7 @@ import { shiftMonthValue } from "@/lib/date"
 import { accessApplies } from "@/lib/domain/access-rules"
 import { canSeeParticipantPhone } from "@/lib/domain/challenge-phone"
 import { hasAdminAccess, hasStaffAccess } from "@/lib/domain/permissions"
-import { savedMonthBlockReason } from "@/lib/domain/challenge-month"
+import { challengesInPeriod, savedMonthBlockReason } from "@/lib/domain/challenge-month"
 import { isMonthSaved } from "@/lib/domain/round-actions"
 import {
   readShowOtherRankingsFromCookieHeader,
@@ -339,10 +339,7 @@ export async function GET(request: Request) {
   }
 
   if (monthStart && nextMonth) {
-    where.scheduled_for = {
-      gte: monthStart,
-      lt: nextMonth,
-    }
+    Object.assign(where, challengesInPeriod(monthStart, nextMonth))
   }
 
   if (!isAdmin) {
@@ -883,12 +880,8 @@ const handleCreateChallenge = async (request: Request) => {
   // o desafio sempre pertence ao mes da rodada em que foi agendado (scheduled_for),
   // nao ao mes em que foi marcado como concluido (played_at).
   // Isso evita travar jogador no mes seguinte por resultado lancado atrasado.
-  const roundPeriodFilter: Prisma.challengesWhereInput = {
-    scheduled_for: {
-      gte: monthStart,
-      lt: monthEnd,
-    },
-  }
+  // Limites do mês à meia-noite de Brasília (03/12/2026).
+  const roundPeriodFilter: Prisma.challengesWhereInput = challengesInPeriod(monthStart, monthEnd)
 
   const savedMonthReason = savedMonthBlockReason({
     isAdmin,

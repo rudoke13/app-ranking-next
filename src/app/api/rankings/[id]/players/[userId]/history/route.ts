@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
+import { appMonthOf, appMonthStart } from "@/lib/app-month"
 import {
   formatMonthYearPt,
   monthKeyFromValue,
@@ -11,6 +12,7 @@ import {
   resolveChallengeStatus,
   resolveChallengeWinner,
 } from "@/lib/challenges/result"
+import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import { canManageRanking } from "@/lib/domain/collaborator-access"
 import { loadPositionChanges } from "@/lib/domain/position-change-loader"
 import {
@@ -98,9 +100,8 @@ export async function GET(
   const canManage = await canManageRanking(session, rankingId)
 
   const now = new Date()
-  const fallbackMonth = `${now.getUTCFullYear()}-${String(
-    now.getUTCMonth() + 1
-  ).padStart(2, "0")}`
+  // Mês de agora no horário de Brasília (03/12/2026).
+  const fallbackMonth = appMonthOf(now)
   const baseMonth = monthParam.data ?? fallbackMonth
   const baseMonthStart = toMonthStartUtc(baseMonth)
   if (!baseMonthStart) {
@@ -206,19 +207,19 @@ export async function GET(
     const playedMonthRows = await db.$queryRaw<PlayedMonthRow[]>`
       SELECT month_start
       FROM (
-        SELECT date_trunc('month', scheduled_for)::date AS month_start
+        SELECT date_trunc('month', scheduled_for AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
         FROM challenges
         WHERE ranking_id = ${rankingId}
           AND scheduled_for IS NOT NULL
           AND status <> 'cancelled'
-          AND scheduled_for <= ${baseMonthStart}
+          AND scheduled_for <= ${appMonthStart(baseMonth)}
         UNION
-        SELECT date_trunc('month', played_at)::date AS month_start
+        SELECT date_trunc('month', played_at AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
         FROM challenges
         WHERE ranking_id = ${rankingId}
           AND played_at IS NOT NULL
           AND status <> 'cancelled'
-          AND played_at <= ${baseMonthStart}
+          AND played_at <= ${appMonthStart(baseMonth)}
       ) AS months
       ORDER BY month_start DESC
       LIMIT 24
@@ -253,10 +254,7 @@ export async function GET(
       where: {
         ranking_id: rankingId,
         status: { not: "cancelled" },
-        scheduled_for: {
-          gte: oldestStart,
-          lt: endExclusive,
-        },
+        ...challengesInPeriod(oldestStart, endExclusive),
         OR: [{ challenger_id: targetUserId }, { challenged_id: targetUserId }],
       },
       select: {

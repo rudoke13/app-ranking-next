@@ -2,10 +2,12 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
+import { appMonthOf } from "@/lib/app-month"
 import { monthKeyFromValue, monthStartLocalFromValue } from "@/lib/date"
 import { db } from "@/lib/db"
 import { getAllowedRankingIds } from "@/lib/domain/collaborator-access"
 import { hasStaffAccess } from "@/lib/domain/permissions"
+import { scheduleFormDefaults } from "@/lib/domain/round-defaults"
 
 const querySchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
@@ -26,22 +28,6 @@ const updateSchema = z.object({
 const toMonthKey = (value: string) => monthKeyFromValue(value)
 const toMonthStartLocal = (value: string) => monthStartLocalFromValue(value)
 const APP_TIMEZONE = process.env.APP_TIMEZONE?.trim() || "America/Sao_Paulo"
-
-const getBusinessDay = (monthStart: Date, index: number) => {
-  const date = new Date(monthStart)
-  let count = 0
-
-  while (count < index) {
-    const day = date.getDay()
-    if (day !== 0 && day !== 6) {
-      count += 1
-      if (count === index) break
-    }
-    date.setDate(date.getDate() + 1)
-  }
-
-  return date
-}
 
 const parseDateTimeInTimeZone = (value: string) => {
   const [datePart, timePart] = value.split("T")
@@ -114,39 +100,6 @@ const toMonthValue = (value: Date) => {
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}`
 }
 
-const buildDefaults = (monthStart: Date) => {
-  const roundOpen = new Date(monthStart)
-  roundOpen.setHours(7, 0, 0, 0)
-
-  const roundClose = new Date(monthStart)
-  roundClose.setMonth(roundClose.getMonth() + 1)
-  roundClose.setDate(0)
-  roundClose.setHours(23, 59, 0, 0)
-
-  const blueDay = getBusinessDay(monthStart, 1)
-  const blueOpen = new Date(blueDay)
-  blueOpen.setHours(7, 0, 0, 0)
-
-  const blueClose = new Date(blueDay)
-  blueClose.setHours(23, 59, 0, 0)
-
-  const freeDay = getBusinessDay(monthStart, 2)
-  const openStart = new Date(freeDay)
-  openStart.setHours(7, 0, 0, 0)
-
-  const openEnd = new Date(freeDay)
-  openEnd.setHours(23, 59, 0, 0)
-
-  return {
-    roundOpen,
-    roundClose,
-    blueOpen,
-    blueClose,
-    openStart,
-    openEnd,
-  }
-}
-
 export async function GET(request: Request) {
   const session = await getSessionFromCookies()
   if (!session) {
@@ -202,7 +155,7 @@ export async function GET(request: Request) {
   }
 
   const fallbackMonthValue =
-    parsed.data.month ?? new Date().toISOString().slice(0, 7)
+    parsed.data.month ?? appMonthOf(new Date())
   const openRound = await db.rounds.findFirst({
     where: { ranking_id: rankingId, status: "open" },
     orderBy: { reference_month: "desc" },
@@ -233,7 +186,8 @@ export async function GET(request: Request) {
     openRound && openRound.reference_month.getTime() === monthKey.getTime()
       ? openRound
       : await db.rounds.findFirst({ where })
-  const defaults = buildDefaults(monthStart)
+  // Sugestão no horário de Brasília (03/12/2026).
+  const defaults = scheduleFormDefaults(monthValue)
 
   return NextResponse.json({
     ok: true,
@@ -335,7 +289,7 @@ export async function PATCH(request: Request) {
   }
 
   if (!referenceMonthValue) {
-    referenceMonthValue = toMonthValue(roundOpen)
+    referenceMonthValue = appMonthOf(roundOpen)
   }
 
   const monthKey = monthKeyFromValue(referenceMonthValue)

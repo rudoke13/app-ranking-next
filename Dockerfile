@@ -44,6 +44,8 @@ FROM node:20-alpine AS runner
 WORKDIR /app
 RUN apk add --no-cache curl libc6-compat
 ENV NODE_ENV=production
+# O app supõe o servidor em UTC; o mês vira à meia-noite de Brasília pelo código.
+ENV TZ=UTC
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
