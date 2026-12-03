@@ -12,6 +12,7 @@ import { resolveChallengeWindows } from "@/lib/domain/challenges"
 import { notifyChallengeReceived } from "@/lib/domain/notifications"
 import { maxPositionsUp, ensureBaselineSnapshot, getAccessThreshold, monthStartFrom } from "@/lib/domain/ranking"
 import { shiftMonthValue } from "@/lib/date"
+import { accessApplies } from "@/lib/domain/access-rules"
 import { canSeeParticipantPhone } from "@/lib/domain/challenge-phone"
 import { hasAdminAccess, hasStaffAccess } from "@/lib/domain/permissions"
 import { savedMonthBlockReason } from "@/lib/domain/challenge-month"
@@ -694,6 +695,12 @@ const handleCreateChallenge = async (request: Request) => {
     )
   }
 
+  // Acesso marcado em categoria sem regra de acesso (Feminino B) não vale.
+  const challengerHasAccess = accessApplies({
+    isAccessChallenge: Boolean(challengerMembership.is_access_challenge),
+    accessThreshold: getAccessThreshold(ranking.slug),
+  })
+
   const now = new Date()
   if (!isAdmin) {
     const window = await resolveChallengeWindows(rankingId, now)
@@ -803,7 +810,7 @@ const handleCreateChallenge = async (request: Request) => {
       }
     }
 
-    if (challengerMembership.is_access_challenge) {
+    if (challengerHasAccess) {
       if (now < window.openStart) {
         return NextResponse.json(
           {
@@ -849,7 +856,7 @@ const handleCreateChallenge = async (request: Request) => {
 
   if (!isAdmin) {
     if (
-      !challengerMembership.is_access_challenge &&
+      !challengerHasAccess &&
       challengerPosition > 0 &&
       challengedPosition > 0
     ) {
@@ -1091,7 +1098,7 @@ const handleCreateChallenge = async (request: Request) => {
           challenged_position_at_challenge: challengedPosition,
           status: "scheduled",
           // R9: o calculo do mes usa isto, nao a marcacao atual do jogador.
-          access: Boolean(challengerMembership.is_access_challenge),
+          access: challengerHasAccess,
         },
         created_by: challengerId,
       },

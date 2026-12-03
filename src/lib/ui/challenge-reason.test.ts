@@ -24,10 +24,10 @@ test("fora da categoria: sem linha", () => {
   assert.equal(challengeStatusLine({ ...base, inCategory: false }), null)
 })
 
-test("suspenso: não pode desafiar", () => {
+test("em licença: não pode desafiar (decisão de 03/12/2026: 'licença', como no Dashboard)", () => {
   assert.equal(
     challengeStatusLine({ ...base, inCategory: false, suspended: true }),
-    "Você está suspenso neste ranking e não pode desafiar."
+    "Você está em licença neste ranking e não pode desafiar."
   )
 })
 

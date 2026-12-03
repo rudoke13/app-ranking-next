@@ -19,7 +19,7 @@ export type ChallengeStatusInput = {
 }
 
 export function challengeStatusLine(input: ChallengeStatusInput): string | null {
-  if (input.suspended) return "Você está suspenso neste ranking e não pode desafiar."
+  if (input.suspended) return "Você está em licença neste ranking e não pode desafiar."
   if (!input.inCategory) return null
   if (input.hasChallenge) return "Você já tem um desafio neste mês."
   if (input.monthSaved) {

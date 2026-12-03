@@ -40,6 +40,7 @@ import {
 import { apiGet, apiPatch, apiPost, type ApiResult } from "@/lib/http"
 import { prefetchApiGet } from "@/lib/http-prefetch"
 import { formatMonthYearPt, shiftMonthValue } from "@/lib/date"
+import { accessApplies } from "@/lib/domain/access-rules"
 import { splitPreviewRows } from "@/lib/domain/month-flow"
 import type { MonthPreview } from "@/lib/domain/round-actions"
 import { cn } from "@/lib/utils"
@@ -1132,7 +1133,11 @@ export default function RankingList() {
   const viewerBlueCanChallengeInOpen = Boolean(
     playersData?.challengeWindow.viewerBlueCanChallengeInOpen
   )
-  const viewerIsAccess = Boolean(viewerEntry?.isAccessChallenge)
+  // Acesso marcado em categoria sem regra de acesso (Feminino B) não vale.
+  const viewerIsAccess = accessApplies({
+    isAccessChallenge: Boolean(viewerEntry?.isAccessChallenge),
+    accessThreshold: playersData?.accessThreshold ?? null,
+  })
   const viewerIsSuspended = Boolean(viewerEntry?.isSuspended)
   const viewerHasChallenge = Boolean(viewerEntry?.summary)
   const viewerChallengeTargetId =

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { accessBlockReason, accessChangeBlockReason, grantsAccessOnJoin } from "./access-rules"
+import { accessApplies, accessBlockReason, accessChangeBlockReason, grantsAccessOnJoin } from "./access-rules"
 
 const now = new Date("2027-02-10T12:00:00Z")
 
@@ -42,4 +42,10 @@ test("acesso: a trava dos 6 meses só vale quando o acesso é ligado agora", () 
     accessChangeBlockReason({ current: false, requested: true, lastGameAt, now }) ?? "",
     /ultimos 6 meses/
   )
+})
+
+test("acesso marcado em categoria sem regra de acesso (Feminino B) não vale: joga como os outros", () => {
+  assert.equal(accessApplies({ isAccessChallenge: true, accessThreshold: 30 }), true)
+  assert.equal(accessApplies({ isAccessChallenge: true, accessThreshold: null }), false)
+  assert.equal(accessApplies({ isAccessChallenge: false, accessThreshold: 30 }), false)
 })

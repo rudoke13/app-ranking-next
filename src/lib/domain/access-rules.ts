@@ -46,3 +46,13 @@ export function grantsAccessOnJoin(input: {
   if (!input.accessThreshold) return false
   return accessBlockReason({ lastGameAt: input.lastGameAt, now: input.now }) === null
 }
+
+// O desafio de acesso só existe nas categorias com regra de acesso (regulamento,
+// seção 5). Marcado à mão numa categoria sem regra (Feminino B), não vale: o
+// jogador desafia como os outros, até o limite normal de posições.
+export function accessApplies(input: {
+  isAccessChallenge: boolean
+  accessThreshold: number | null
+}): boolean {
+  return input.isAccessChallenge && Boolean(input.accessThreshold)
+}
