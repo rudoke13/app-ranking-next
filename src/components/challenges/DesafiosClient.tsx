@@ -41,6 +41,7 @@ import {
   readChallengesRefreshMarker,
 } from "@/lib/preferences/challenge-refresh-client"
 import { resolveChallengeWinner } from "@/lib/challenges/result"
+import { pickDefaultChallengeMonth } from "@/lib/ui/challenge-months"
 import {
   formatMonthYearInAppTz,
   nowInAppTimeZone,
@@ -98,7 +99,7 @@ const statusOptions = [
   { value: "scheduled", label: "Pendentes" },
   { value: "accepted", label: "Aceitos" },
   { value: "declined", label: "Recusados" },
-  { value: "completed", label: "Concluidos" },
+  { value: "completed", label: "Concluídos" },
   { value: "cancelled", label: "Cancelados" },
 ]
 
@@ -106,7 +107,7 @@ const sortOptions = [
   { value: "recent", label: "Mais recentes" },
   { value: "oldest", label: "Mais antigos" },
   { value: "pending_first", label: "Pendentes primeiro" },
-  { value: "completed_first", label: "Concluidos primeiro" },
+  { value: "completed_first", label: "Concluídos primeiro" },
   { value: "played_recent", label: "Resultados recentes" },
   { value: "challenger", label: "Nome do desafiante" },
 ]
@@ -130,6 +131,29 @@ type MonthOption = {
   label: string
 }
 
+type MonthsResponse = {
+  months: string[]
+  currentMonth?: string | null
+  monthsWithChallenges?: string[]
+}
+
+// Mês em que a tela abre: a rodada aberta se ela já tem desafio; senão o último
+// mês com jogos (decisão de 03/12/2026). Só escolhe meses que estão na lista.
+const defaultMonthFor = (
+  data: MonthsResponse,
+  list: MonthOption[],
+  current: string
+) => {
+  const inList = (value: string) => list.some((item) => item.value === value)
+  return (
+    pickDefaultChallengeMonth({
+      months: list.map((item) => item.value),
+      currentMonth: inList(current) ? current : null,
+      monthsWithChallenges: (data.monthsWithChallenges ?? []).filter(inList),
+    }) ?? undefined
+  )
+}
+
 const DESAFIOS_CACHE_TTL_MS = 30_000
 const MAX_CHALLENGES_CACHE_ENTRIES = 120
 const MAX_RANKING_PLAYERS_CACHE_ENTRIES = 80
@@ -140,11 +164,11 @@ type CacheEntry<T> = {
 }
 
 let rankingsCache: CacheEntry<RankingItem[]> | null = null
-let monthsCache: CacheEntry<{ months: string[]; currentMonth?: string }> | null = null
+let monthsCache: CacheEntry<MonthsResponse> | null = null
 const challengesCache = new Map<string, CacheEntry<ChallengesResponse>>()
 const rankingPlayersCache = new Map<string, CacheEntry<RankingPlayersResponse>>()
 let rankingsInFlight: Promise<RankingItem[] | null> | null = null
-let monthsInFlight: Promise<{ months: string[]; currentMonth?: string } | null> | null = null
+let monthsInFlight: Promise<MonthsResponse | null> | null = null
 const challengesInFlight = new Map<string, Promise<ChallengesResponse | null>>()
 const rankingPlayersInFlight = new Map<
   string,
@@ -433,9 +457,7 @@ export default function DesafiosClient() {
         monthsCache.data.currentMonth ?? monthValue(nowInAppTimeZone())
       const list = mapMonthsToOptions(monthsCache.data.months)
 
-      const defaultMonth = list.some((item) => item.value === current)
-        ? current
-        : list[0]?.value
+      const defaultMonth = defaultMonthFor(monthsCache.data, list, current)
 
       setMonthOptions(list)
       if (defaultMonth) {
@@ -453,9 +475,7 @@ export default function DesafiosClient() {
       }
       const current = inflightData.currentMonth ?? monthValue(nowInAppTimeZone())
       const list = mapMonthsToOptions(inflightData.months)
-      const defaultMonth = list.some((item) => item.value === current)
-        ? current
-        : list[0]?.value
+      const defaultMonth = defaultMonthFor(inflightData, list, current)
       setMonthOptions(list)
       if (defaultMonth) {
         setMonthFilter(defaultMonth)
@@ -464,7 +484,7 @@ export default function DesafiosClient() {
       return current
     }
 
-    const pending = apiGet<{ months: string[]; currentMonth?: string }>(
+    const pending = apiGet<MonthsResponse>(
       "/api/challenges/months"
     )
       .then((response) => (response.ok ? response.data : null))
@@ -489,9 +509,7 @@ export default function DesafiosClient() {
       cachedAt: nowMs(),
     }
 
-    const defaultMonth = list.some((item) => item.value === current)
-      ? current
-      : list[0]?.value
+    const defaultMonth = defaultMonthFor(data, list, current)
 
     setMonthOptions(list)
     if (defaultMonth) {
@@ -797,7 +815,7 @@ export default function DesafiosClient() {
         }
 
         if (challengerGames === challengedGames) {
-          setCreateError("O placar nao pode ser empate.")
+          setCreateError("O placar não pode ser empate.")
           return
         }
 
@@ -920,7 +938,7 @@ export default function DesafiosClient() {
     <div className="space-y-6">
       <SectionTitle
         title="Desafios"
-        subtitle="Filtre por categoria e acompanhe os convites"
+        subtitle="Filtre por categoria e acompanhe seus desafios"
         action={
           isAdmin ? (
             <Button variant="outline" onClick={() => setShowCreate(!showCreate)}>
@@ -1057,10 +1075,10 @@ export default function DesafiosClient() {
                         W.O. para o desafiado
                       </SelectItem>
                       <SelectItem value="retired_challenger">
-                        Desistencia para o desafiante
+                        Desistência para o desafiante
                       </SelectItem>
                       <SelectItem value="retired_challenged">
-                        Desistencia para o desafiado
+                        Desistência para o desafiado
                       </SelectItem>
                       <SelectItem value="double_wo">W.O. duplo</SelectItem>
                     </SelectContent>
@@ -1174,7 +1192,7 @@ export default function DesafiosClient() {
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="desktop-month-select">Mes</Label>
+            <Label htmlFor="desktop-month-select">Mês</Label>
             <Select value={monthFilter} onValueChange={handleMonthFilterChange}>
               <SelectTrigger id="desktop-month-select" className="w-full">
                 <SelectValue placeholder="Selecione" />
@@ -1276,7 +1294,7 @@ export default function DesafiosClient() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="mobile-month-select">Mes</Label>
+                <Label htmlFor="mobile-month-select">Mês</Label>
                 <Select value={monthFilter} onValueChange={handleMonthFilterChange}>
                   <SelectTrigger id="mobile-month-select" className="w-full">
                     <SelectValue placeholder="Selecione" />
@@ -1367,7 +1385,7 @@ export default function DesafiosClient() {
                   {challengeMetrics.games}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Concluidos no filtro
+                  Concluídos no filtro
                 </p>
               </div>
               <div className="rounded-lg border bg-muted/50 p-4">
@@ -1379,12 +1397,12 @@ export default function DesafiosClient() {
                   {challengeMetrics.pending}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Desafios agendados ou aceitos
+                  Desafios marcados
                 </p>
               </div>
               <div className="rounded-lg border bg-muted/50 p-4">
                 <div className="flex items-center justify-between text-sm text-muted-foreground">
-                  <span>Vitorias</span>
+                  <span>Vitórias</span>
                   <Trophy className="size-4 text-success" />
                 </div>
                 <p className="mt-2 text-2xl font-semibold">
@@ -1419,7 +1437,7 @@ export default function DesafiosClient() {
         </div>
       ) : error ? (
         <EmptyState
-          title="Nao foi possivel carregar os desafios"
+          title="Não foi possível carregar os desafios"
           description={error}
         />
       ) : deferredChallenges.length ? (
@@ -1431,7 +1449,7 @@ export default function DesafiosClient() {
           title="Nenhum desafio encontrado"
           description={
             isAdmin
-              ? "Use os filtros acima ou crie um novo desafio para comecar."
+              ? "Use os filtros acima ou crie um novo desafio para começar."
               : "Use os filtros acima para acompanhar seus desafios."
           }
           icon={<Swords className="size-5" />}

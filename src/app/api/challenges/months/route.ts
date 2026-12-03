@@ -6,17 +6,6 @@ import { db } from "@/lib/db"
 export const dynamic = "force-dynamic"
 export const revalidate = 0
 
-const APP_TIMEZONE = process.env.APP_TIMEZONE ?? "America/Sao_Paulo"
-let appMonthFormatter: Intl.DateTimeFormat | null = null
-try {
-  appMonthFormatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: APP_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-  })
-} catch {
-  appMonthFormatter = null
-}
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
   Pragma: "no-cache",
@@ -35,22 +24,12 @@ const monthValueFromDateOnly = (value: Date) => {
   return `${year}-${month}`
 }
 
-const monthValueInTz = (value: Date) => {
-  if (appMonthFormatter) {
-    const parts = appMonthFormatter.formatToParts(value)
-    const year = parts.find((part) => part.type === "year")?.value
-    const month = parts.find((part) => part.type === "month")?.value
-    if (year && month) {
-      return `${year}-${month}`
-    }
-  }
-
-  return monthValueFromDateOnly(value)
-}
-
 type MonthsPayload = {
   months: string[]
   currentMonth: string | null
+  // Meses (do agendamento, como no cálculo do ranking) com algum desafio não
+  // cancelado: a tela abre no último deles enquanto a rodada aberta está vazia.
+  monthsWithChallenges: string[]
 }
 
 type MonthsCacheEntry = {
@@ -99,7 +78,7 @@ export async function GET(request: Request) {
   }
 
   const loadMonths = async (): Promise<MonthsPayload> => {
-    const [rounds, challenges, openRound] = await Promise.all([
+    const [rounds, challenges, openRound, challengeMonths] = await Promise.all([
       db.rounds.findMany({
         distinct: ["reference_month"],
         select: { reference_month: true },
@@ -125,6 +104,13 @@ export async function GET(request: Request) {
         select: { reference_month: true },
         orderBy: { reference_month: "desc" },
       }),
+      db.$queryRaw<Array<{ month: string }>>`
+        SELECT DISTINCT to_char(scheduled_for, 'YYYY-MM') AS month
+        FROM challenges
+        WHERE scheduled_for IS NOT NULL AND status <> 'cancelled'
+        ORDER BY month DESC
+        LIMIT 24
+      `,
     ])
 
     const monthSet = new Set<string>()
@@ -134,7 +120,9 @@ export async function GET(request: Request) {
     })
 
     challenges.forEach((challenge) => {
-      monthSet.add(monthValueInTz(challenge.month_start))
+      // month_start é uma data (meia-noite UTC): no fuso de Brasília ela cairia
+      // no último dia do mês anterior.
+      monthSet.add(monthValueFromDateOnly(challenge.month_start))
     })
 
     const currentMonth = openRound?.reference_month
@@ -149,7 +137,11 @@ export async function GET(request: Request) {
       .sort((a, b) => b.localeCompare(a))
       .slice(0, 24)
 
-    return { months, currentMonth }
+    return {
+      months,
+      currentMonth,
+      monthsWithChallenges: challengeMonths.map((row) => row.month),
+    }
   }
 
   const inFlight = loadMonths()
