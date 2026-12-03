@@ -1,6 +1,6 @@
 # Regulamento do Ranking TCC
 
-Versão de 02/12/2026, confirmada pelo responsável do ranking. A seção 10 traz os pontos que ainda dependem de decisão.
+Versão de 02/12/2026, confirmada pelo responsável do ranking.
 
 ## 1. Categorias e limites
 
@@ -144,11 +144,13 @@ Quem foi desafiado e perdeu termina sempre atrás de quem o venceu, a não ser q
 5. **Restaurar:** volta o ranking ao início do mês e apaga o resultado salvo. Os W.O. automáticos continuam gravados nos desafios.
 6. Com o mês salvo e ainda aberto, o admin não apaga nem tira um desafio do mês sem Restaurar antes. Num mês já fechado, apaga e move normalmente.
 
-## 9. Depois que o mês é salvo, para o jogador
+## 9. Depois que o admin salva o resultado do mês
 
 O jogador **não cria desafio, não lança resultado, não muda placar e não remarca** naquele mês. Só o admin.
 
 ## 10. Pontos a confirmar
+
+Estes pontos ainda dependem de decisão do responsável do ranking.
 
 **A. 2 W.O. seguidos e a conta do ano.** A penalidade dos 2 seguidos **não zera** a conta do ano. Exemplo: W.O. em fevereiro e março de 2027 (penalidade em março) e outro em maio. Esse é o 3º do ano, então há nova penalidade em maio.
 

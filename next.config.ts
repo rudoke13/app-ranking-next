@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // A página /regulamento lê docs/REGULAMENTO-RANKING.md no servidor.
+  outputFileTracingIncludes: {
+    "/regulamento": ["./docs/REGULAMENTO-RANKING.md"],
+  },
   experimental: {
     optimizePackageImports: ["lucide-react"],
   },
