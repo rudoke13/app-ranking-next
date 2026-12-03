@@ -87,9 +87,13 @@ agendamento no horário de Brasília. "A combinar" quando o jogo não tem data
   do Ranking (`RankingList.tsx`, `activePlayerViews`) e no servidor
   (`POST /api/challenges`). Passa a ser uma função pura compartilhada, usada
   pelo Ranking e pelas sugestões. O servidor continua sendo quem decide no
-  momento de criar o desafio; um teste garante que a função cobre os mesmos
-  casos (alcance, acesso, ponto azul na janela azul, licença, já tem jogo na
-  rodada, mês salvo).
+  momento de criar o desafio, e a rota `POST /api/challenges` **não muda**
+  (decisão minha depois da revisão: fazê-la usar a função seria mudar a regra
+  de desafio). A função copia a regra da tela do Ranking, que é mais restrita
+  que o servidor (o servidor não olha licença nem exige alvo acima), então
+  nunca sugere alguém que o servidor recusaria. Testes da função cobrem:
+  alcance, acesso, ponto azul na janela azul, licença, já tem jogo na rodada,
+  mês salvo.
 
 ## Cartões
 
@@ -103,7 +107,7 @@ Um estado só, o primeiro que valer, nesta ordem:
 | Mês salvo | "Ranking de <mês> salvo. Aguardando o fechamento." |
 | Desafio da rodada com resultado | "<Vitória/Derrota> <placar> contra <nome>. O ranking do mês sai depois do prazo dos jogos (<data>)." |
 | Desafio da rodada sem resultado (desafiante ou desafiado) | Adversário com posição, data do jogo ou "A combinar", prazo dos jogos, botões WhatsApp e "Lançar resultado" (o formulário de hoje, com W.O. e desistência). |
-| Antes da rodada abrir (ou recesso) | "Rodada de <mês> abre em <data>. Ponto azul até <data>; desafios livres a partir de <data> às <hora>." Sem rodada programada: "Nenhuma rodada aberta no momento." |
+| Antes da rodada abrir (ou recesso) | "Rodada de <mês> abre em <data>. Ponto azul até <data>; desafios livres a partir de <data> às <hora>." Sem rodada aberta, vale o que `resolveChallengeWindows` devolve (as janelas automáticas do mês), como no Ranking; "Nenhuma rodada aberta no momento." só quando nenhuma janela abre (decisão minha). |
 | Janela do ponto azul, jogador é ponto azul | "Você é ponto azul: pode desafiar até <data> às <hora>." + "Ver sugestões". |
 | Janela do ponto azul, jogador não é | "Janela do ponto azul até <data>. Desafios livres a partir de <data> às <hora>." |
 | Desafios livres abertos, sem jogo | "Você pode desafiar N jogadores até <data> às <hora>." + "Ver sugestões". |
@@ -130,7 +134,9 @@ Um estado só, o primeiro que valer, nesta ordem:
   (vitórias ÷ (vitórias + derrotas), arredondado, sem casas). Sem jogos: "—".
 - Separado por papel: como desafiante e como desafiado.
 - W.O.: deu (não compareceu, inclui W.O. duplo) e recebeu (o adversário não
-  compareceu). Desistências: vezes que o jogador desistiu.
+  compareceu). Desistências: vezes que o jogador desistiu. W.O., desistências
+  e a divisão por papel contam **o ano de hoje**, como o resumo do histórico
+  (decisão minha).
 - Sequência atual: resultados iguais seguidos a partir do mais recente
   ("2 vitórias seguidas", "1 derrota"). W.O. duplo interrompe e não conta.
 - Contas iguais às do histórico: jogos concluídos, vencedor por
@@ -171,7 +177,8 @@ de situação do histórico.
 
 ### 6. Últimos resultados
 
-Os 3 últimos jogos concluídos do jogador (mês, Vitória/Derrota/W.O. duplo,
+Os 3 últimos jogos concluídos do jogador **na categoria atual**, como as
+estatísticas (decisão minha) (mês, Vitória/Derrota/W.O. duplo,
 placar ou "W.O."/"desistência", adversário com nome e sobrenome) e o link "Ver
 histórico completo".
 
