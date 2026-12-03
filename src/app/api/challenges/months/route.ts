@@ -55,7 +55,7 @@ export async function GET(request: Request) {
   const session = await getSessionFromCookies()
   if (!session) {
     return jsonResponse(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }

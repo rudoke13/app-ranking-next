@@ -37,7 +37,7 @@ export function rescheduleBlockReason(input: {
   monthStart?: Date
 }): string | null {
   if (input.monthStart && input.newScheduledFor.getTime() < input.monthStart.getTime()) {
-    return "A nova data fica antes do mes do desafio. Se precisar, fale com o admin."
+    return "A nova data fica antes do mês do desafio. Se precisar, fale com o admin."
   }
   if (
     input.matchesDeadline &&
@@ -56,7 +56,7 @@ export function savedMonthBlockReason(input: {
   monthSaved: boolean
 }): string | null {
   if (input.monthSaved && !input.isAdmin) {
-    return "O ranking deste mes ja foi atualizado pelo admin. Fale com o admin."
+    return "O ranking deste mês já foi atualizado pelo admin. Fale com o admin."
   }
   return null
 }
@@ -91,6 +91,6 @@ export function savedMonthAdminBlockReason(input: {
 }): string | null {
   if (!input.monthSaved || !input.monthOpen) return null
   return input.action === "delete"
-    ? "O ranking deste mes ja foi salvo. Para apagar este desafio, use Restaurar antes; depois Atualizar e Salvar de novo."
-    : "O ranking deste mes ja foi salvo. Para tirar este desafio do mes, use Restaurar antes; depois Atualizar e Salvar de novo."
+    ? "O ranking deste mês já foi salvo. Para apagar este desafio, use Restaurar antes; depois Atualizar e Salvar de novo."
+    : "O ranking deste mês já foi salvo. Para tirar este desafio do mês, use Restaurar antes; depois Atualizar e Salvar de novo."
 }

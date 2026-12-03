@@ -40,7 +40,7 @@ test("acesso: a trava dos 6 meses só vale quando o acesso é ligado agora", () 
   // Ligar agora, com jogo nos últimos 6 meses: recusa.
   assert.match(
     accessChangeBlockReason({ current: false, requested: true, lastGameAt, now }) ?? "",
-    /ultimos 6 meses/
+    /últimos 6 meses/
   )
 })
 

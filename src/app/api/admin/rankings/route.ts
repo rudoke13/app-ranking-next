@@ -31,7 +31,7 @@ export async function GET() {
   const session = await getSessionFromCookies()
   if (!hasAdminAccess(session)) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
   const session = await getSessionFromCookies()
   if (!hasAdminAccess(session)) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
   const parsed = createSchema.safeParse(payload)
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos.", issues: parsed.error.flatten() },
+      { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
       { status: 400 }
     )
   }

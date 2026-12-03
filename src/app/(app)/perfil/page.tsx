@@ -126,7 +126,7 @@ export default async function PerfilPage() {
 
   return (
     <div className="space-y-8">
-      <SectionTitle title="Perfil" subtitle="Dados pessoais e preferencias" />
+      <SectionTitle title="Perfil" subtitle="Dados pessoais e preferências" />
 
       <Card>
         <CardContent className="space-y-6">
@@ -145,7 +145,7 @@ export default async function PerfilPage() {
                   Apelido: {nickname || NOT_INFORMED}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Funcao: {roleLabel}
+                  Função: {roleLabel}
                 </p>
               </div>
             </div>

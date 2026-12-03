@@ -60,7 +60,7 @@ export async function GET() {
   const session = await getSessionFromCookies()
   if (!hasAdminAccess(session)) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -86,7 +86,7 @@ export async function GET() {
   } catch (error) {
     console.error("Failed to load app settings", error)
     return NextResponse.json(
-      { ok: false, message: "Nao foi possivel carregar as configuracoes." },
+      { ok: false, message: "Não foi possível carregar as configurações." },
       { status: 500 }
     )
   }
@@ -96,7 +96,7 @@ export async function PATCH(request: Request) {
   const session = await getSessionFromCookies()
   if (!hasAdminAccess(session)) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -105,7 +105,7 @@ export async function PATCH(request: Request) {
   const parsed = patchSchema.safeParse(payload)
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos.", issues: parsed.error.flatten() },
+      { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
       { status: 400 }
     )
   }
@@ -151,7 +151,7 @@ export async function PATCH(request: Request) {
   } catch (error) {
     console.error("Failed to update app settings", error)
     return NextResponse.json(
-      { ok: false, message: "Nao foi possivel salvar as configuracoes." },
+      { ok: false, message: "Não foi possível salvar as configurações." },
       { status: 500 }
     )
   }

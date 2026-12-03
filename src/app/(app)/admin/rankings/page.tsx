@@ -43,8 +43,8 @@ export default function AdminRankingsPage() {
   return (
     <div className="space-y-6">
       <SectionTitle
-        title="Administracao de rankings"
-        subtitle="Categorias e configuracoes ativas"
+        title="Administração de rankings"
+        subtitle="Categorias e configurações ativas"
         action={<Button>Novo ranking</Button>}
       />
 
@@ -72,7 +72,7 @@ export default function AdminRankingsPage() {
                     {ranking.name}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {ranking.description ?? "Sem descricao"}
+                    {ranking.description ?? "Sem descrição"}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

@@ -113,7 +113,7 @@ test("remarcar: recusa data antes do mês do desafio", () => {
       matchesDeadline: new Date("2027-02-28T23:59:00Z"),
       monthStart: new Date("2027-02-01T00:00:00Z"),
     }) ?? "",
-    /antes do mes do desafio/
+    /antes do mês do desafio/
   )
   assert.equal(
     rescheduleBlockReason({

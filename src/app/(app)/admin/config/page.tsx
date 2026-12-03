@@ -202,7 +202,7 @@ export default function AdminConfigPage() {
     setSuccess(null)
 
     if (!allowGeneral && rankingId === "general") {
-      setError("Selecione um ranking para salvar a configuracao.")
+      setError("Selecione um ranking para salvar a configuração.")
       setSaving(false)
       return
     }
@@ -212,7 +212,7 @@ export default function AdminConfigPage() {
       rankingId !== "general" &&
       !allowedRankingIds.includes(Number(rankingId))
     ) {
-      setError("Sem permissao para salvar este ranking.")
+      setError("Sem permissão para salvar este ranking.")
       setSaving(false)
       return
     }
@@ -234,7 +234,7 @@ export default function AdminConfigPage() {
       return
     }
 
-    setSuccess("Configuracao salva com sucesso.")
+    setSuccess("Configuração salva com sucesso.")
     setSaving(false)
     loadConfig()
   }
@@ -242,7 +242,7 @@ export default function AdminConfigPage() {
   return (
     <div className="space-y-6">
       <SectionTitle
-        title="Configuracao da rodada"
+        title="Configuração da rodada"
         subtitle="Defina abertura, ponto azul e desafios livres"
       />
 
@@ -296,7 +296,7 @@ export default function AdminConfigPage() {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>Inicio da rodada</Label>
+                  <Label>Início da rodada</Label>
                   <Input
                     type="datetime-local"
                     value={form.round_opens_at}

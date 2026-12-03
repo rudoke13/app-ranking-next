@@ -125,7 +125,7 @@ export default function AdminRodadasPage() {
 
   const handleCreate = async () => {
     if (!title.trim()) {
-      setError("Informe um titulo para a rodada.")
+      setError("Informe um título para a rodada.")
       return
     }
 
@@ -139,7 +139,7 @@ export default function AdminRodadasPage() {
       allowedRankingIds &&
       !allowedRankingIds.includes(Number(rankingId))
     ) {
-      setError("Sem permissao para este ranking.")
+      setError("Sem permissão para este ranking.")
       return
     }
 
@@ -166,7 +166,7 @@ export default function AdminRodadasPage() {
   return (
     <div className="space-y-6">
       <SectionTitle
-        title="Administracao de rodadas"
+        title="Administração de rodadas"
         subtitle="Calendario e abertura de desafios"
         action={
           <Button asChild variant="outline">
@@ -181,7 +181,7 @@ export default function AdminRodadasPage() {
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-4">
           <div className="space-y-2 md:col-span-2">
-            <Label>Titulo</Label>
+            <Label>Título</Label>
             <Input
               value={title}
               onChange={(event) => setTitle(event.target.value)}
@@ -189,7 +189,7 @@ export default function AdminRodadasPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label>Mes</Label>
+            <Label>Mês</Label>
             <Select value={month} onValueChange={setMonth}>
               <SelectTrigger>
                 <SelectValue placeholder="Selecione" />

@@ -89,16 +89,16 @@ export function saveBlockReason(input: {
   computedOrder: number[]
 }): string | null {
   if (input.saved) {
-    return "O ranking deste mes ja foi salvo. Para refazer, use Restaurar e depois Atualizar."
+    return "O ranking deste mês já foi salvo. Para refazer, use Restaurar e depois Atualizar."
   }
   if (input.violations.length) {
-    return `Ha desafios fora da regra. Corrija ou cancele antes de salvar: ${input.violations.join(" | ")}`
+    return `Há desafios fora da regra. Corrija ou cancele antes de salvar: ${input.violations.join(" | ")}`
   }
   const sameOrder =
     input.expectedOrder.length === input.computedOrder.length &&
     input.expectedOrder.every((userId, index) => userId === input.computedOrder[index])
   if (!sameOrder) {
-    return "O resultado mudou desde a previa (algum resultado foi lancado ou alterado). Atualize de novo antes de salvar."
+    return "O resultado mudou desde a prévia (algum resultado foi lancado ou alterado). Atualize de novo antes de salvar."
   }
   return null
 }
@@ -162,7 +162,7 @@ export function closeBlockReason(input: {
   changedAfterSave: number[]
 }): string | null {
   if (!input.saved) {
-    return `${input.rankingName}: o ranking do mes ainda nao foi salvo. Use Atualizar e Salvar antes de fechar.`
+    return `${input.rankingName}: o ranking do mês ainda não foi salvo. Use Atualizar e Salvar antes de fechar.`
   }
   if (input.changedAfterSave.length) {
     const ids = input.changedAfterSave.map((id) => `#${id}`).join(", ")

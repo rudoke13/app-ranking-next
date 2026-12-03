@@ -21,7 +21,7 @@ export async function POST(request: Request) {
 
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos." },
+      { ok: false, message: "Dados inválidos." },
       { status: 400 }
     )
   }
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
 
   if (!user) {
     return NextResponse.json(
-      { ok: false, message: "Token invalido ou expirado." },
+      { ok: false, message: "Token inválido ou expirado." },
       { status: 422 }
     )
   }

@@ -17,7 +17,7 @@ export async function POST(
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -33,7 +33,7 @@ export async function POST(
   const rankingId = Number(id)
   if (!Number.isFinite(rankingId)) {
     return NextResponse.json(
-      { ok: false, message: "Ranking invalido." },
+      { ok: false, message: "Ranking inválido." },
       { status: 400 }
     )
   }
@@ -41,7 +41,7 @@ export async function POST(
   const canManage = await canManageRanking(session, rankingId)
   if (!canManage) {
     return NextResponse.json(
-      { ok: false, message: "Sem permissao para este ranking." },
+      { ok: false, message: "Sem permissão para este ranking." },
       { status: 403 }
     )
   }
@@ -50,7 +50,7 @@ export async function POST(
   const parsed = bodySchema.safeParse(payload)
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos.", issues: parsed.error.flatten() },
+      { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
       { status: 400 }
     )
   }
@@ -60,7 +60,7 @@ export async function POST(
     return NextResponse.json({
       ok: true,
       data: {
-        message: "Previa calculada. Confira e clique em Salvar.",
+        message: "Prévia calculada. Confira e clique em Salvar.",
         preview,
       },
     })
@@ -74,7 +74,7 @@ export async function POST(
         message:
           error instanceof Error
             ? error.message
-            : "Nao foi possivel calcular o ranking.",
+            : "Não foi possível calcular o ranking.",
       },
       { status: 500 }
     )

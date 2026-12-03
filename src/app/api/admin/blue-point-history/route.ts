@@ -58,7 +58,7 @@ export async function GET(request: Request) {
   const session = await getSessionFromCookies()
   if (!hasAdminAccess(session)) {
     return jsonResponse(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -74,7 +74,7 @@ export async function GET(request: Request) {
     (!Number.isFinite(rankingId) || Number(rankingId) <= 0)
   ) {
     return jsonResponse(
-      { ok: false, message: "Categoria invalida." },
+      { ok: false, message: "Categoria inválida." },
       { status: 400 }
     )
   }
@@ -92,7 +92,7 @@ export async function GET(request: Request) {
 
   if (rankingId !== null && !rankings.length) {
     return jsonResponse(
-      { ok: false, message: "Categoria nao encontrada." },
+      { ok: false, message: "Categoria não encontrada." },
       { status: 404 }
     )
   }

@@ -81,7 +81,7 @@ const reasonLabel = (
   threshold: number
 ) => {
   if (player.position === 1) {
-    return "O numero 1 da categoria nunca entra como ponto azul."
+    return "O número 1 da categoria nunca entra como ponto azul."
   }
 
   if (player.reason === "consecutive_challenges") {
@@ -89,17 +89,17 @@ const reasonLabel = (
   }
 
   if (player.reason === "no_reachable_opponent") {
-    return "Vai virar ponto azul porque nao tem adversario valido disponivel."
+    return "Vai virar ponto azul porque não tem adversario válido disponível."
   }
 
   if (player.reason === "unused_previous_blue_point") {
     if (player.lastUnusedBluePointMonth) {
-      return `Nao vai ser ponto azul porque teve o beneficio em ${player.lastUnusedBluePointMonth.label} e nao usou. A regra reiniciou a partir desse mes.`
+      return `Não vai ser ponto azul porque teve o beneficio em ${player.lastUnusedBluePointMonth.label} e não usou. A regra reiniciou a partir desse mês.`
     }
-    return "Nao vai ser ponto azul porque teve o beneficio e nao usou. A regra reiniciou."
+    return "Não vai ser ponto azul porque teve o beneficio e não usou. A regra reiniciou."
   }
 
-  return "Ainda nao atende a regra atual do ponto azul."
+  return "Ainda não atende a regra atual do ponto azul."
 }
 
 export default function BluePointHistoryPage() {
@@ -160,7 +160,7 @@ export default function BluePointHistoryPage() {
   return (
     <div className="space-y-6">
       <SectionTitle
-        title="Historico de ponto azul"
+        title="Histórico de ponto azul"
         subtitle="Painel administrativo com a regra atual do app por categoria"
         action={
           <Button onClick={loadData} variant="outline" disabled={loading}>
@@ -194,7 +194,7 @@ export default function BluePointHistoryPage() {
           <div className="rounded-lg border bg-muted/20 p-4 text-sm text-muted-foreground">
             <p className="font-medium text-foreground">Regra usada nesta tela</p>
             <p className="mt-1">
-              O jogador fica ponto azul quando eh desafiado em{" "}
+              O jogador fica ponto azul quando é desafiado em{" "}
               <span className="font-semibold text-foreground">
                 {threshold} meses seguidos
               </span>{" "}
@@ -202,11 +202,11 @@ export default function BluePointHistoryPage() {
               {" "}
               ou quando fica{" "}
               <span className="font-semibold text-foreground">
-                sem adversario valido
+                sem adversario válido
               </span>{" "}
-              para desafiar no periodo aberto. Se ele ganhar o beneficio e nao usar
-              no mes seguinte, a contagem zera e ele precisa recomecar a sequencia.
-              O numero 1 nunca entra nessa regra.
+              para desafiar no período aberto. Se ele ganhar o beneficio e não usar
+              no mês seguinte, a contagem zera e ele precisa recomecar a sequência.
+              O número 1 nunca entra nessa regra.
             </p>
           </div>
         </CardContent>
@@ -263,7 +263,7 @@ export default function BluePointHistoryPage() {
             <Card className={summaryCardClassName}>
               <CardContent className="space-y-2 p-0">
                 <p className="text-sm text-muted-foreground">
-                  Ja marcados no ranking
+                  Já marcados no ranking
                 </p>
                 <p className="text-3xl font-semibold text-emerald-600">
                   {globalSummary.currentBluePoint}
@@ -280,7 +280,7 @@ export default function BluePointHistoryPage() {
                     <div>
                       <CardTitle className="text-base">{ranking.name}</CardTitle>
                       <p className="text-sm text-muted-foreground">
-                        {ranking.description ?? "Categoria sem descricao"}
+                        {ranking.description ?? "Categoria sem descrição"}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -322,7 +322,7 @@ export default function BluePointHistoryPage() {
                     ) : null}
                     {ranking.recentWindowMonths.length < threshold ? (
                       <Badge variant="outline" className="bg-transparent">
-                        Ainda nao ha meses anteriores suficientes para a regra sequencial.
+                        Ainda não há meses anteriores suficientes para a regra sequencial.
                       </Badge>
                     ) : null}
                   </div>
@@ -361,7 +361,7 @@ export default function BluePointHistoryPage() {
                                 >
                                   {player.shouldBeBluePoint
                                     ? "Vai ser ponto azul"
-                                    : "Nao vai ser ponto azul"}
+                                    : "Não vai ser ponto azul"}
                                 </Badge>
                                 {player.position === 1 ? (
                                   <Badge className="border-indigo-200 bg-indigo-50 text-indigo-700">
@@ -376,12 +376,12 @@ export default function BluePointHistoryPage() {
                                   }
                                 >
                                   {player.currentBluePoint
-                                    ? "Ja marcado no ranking"
-                                    : "Ainda nao marcado"}
+                                    ? "Já marcado no ranking"
+                                    : "Ainda não marcado"}
                                 </Badge>
                                 {player.locked ? (
                                   <Badge className="border-amber-200 bg-amber-50 text-amber-700">
-                                    Sem alvo valido
+                                    Sem alvo válido
                                   </Badge>
                                 ) : null}
                                 {player.challengedConsecutive ? (
@@ -407,7 +407,7 @@ export default function BluePointHistoryPage() {
                           <div className="grid gap-2 sm:grid-cols-3">
                             <div className="rounded-lg border bg-background p-3">
                               <p className="text-xs text-muted-foreground">
-                                Foi desafiado no mes
+                                Foi desafiado no mês
                               </p>
                               <p className="text-lg font-semibold text-foreground">
                                 {player.challengedCountInMonth}x
@@ -415,7 +415,7 @@ export default function BluePointHistoryPage() {
                             </div>
                             <div className="rounded-lg border bg-background p-3">
                               <p className="text-xs text-muted-foreground">
-                                Jogos no mes
+                                Jogos no mês
                               </p>
                               <p className="text-lg font-semibold text-foreground">
                                 {player.totalMatchesInMonth}
@@ -459,7 +459,7 @@ export default function BluePointHistoryPage() {
                             ) : null}
                             {!player.hasChallengeInMonth ? (
                               <Badge variant="outline" className="bg-transparent">
-                                Ainda sem desafio no mes atual
+                                Ainda sem desafio no mês atual
                               </Badge>
                             ) : null}
                           </div>
@@ -489,7 +489,7 @@ export default function BluePointHistoryPage() {
                               >
                                 {history.wasBluePoint
                                   ? "Foi ponto azul"
-                                  : "Nao foi ponto azul"}
+                                  : "Não foi ponto azul"}
                               </Badge>
                             </div>
                           ))}

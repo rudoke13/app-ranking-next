@@ -35,7 +35,7 @@ export default function ForgotPasswordPage() {
     const payload = await response.json().catch(() => null)
 
     if (!response.ok || !payload?.ok) {
-      setError(payload?.message ?? "Nao foi possivel enviar.")
+      setError(payload?.message ?? "Não foi possível enviar.")
       setLoading(false)
       return
     }

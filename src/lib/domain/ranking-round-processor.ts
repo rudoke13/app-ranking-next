@@ -106,7 +106,7 @@ const buildLogs = (
 
     if (event.tipo === "challenger_win") {
       logs.push(
-        `${challengerName} venceu ${challengedName}; assumiu a posicao ${finalPositions[event.challenger] ?? 0}.`
+        `${challengerName} venceu ${challengedName}; assumiu a posição ${finalPositions[event.challenger] ?? 0}.`
       )
       continue
     }
@@ -114,19 +114,19 @@ const buildLogs = (
     if (event.tipo === "challenger_loss") {
       if (event.isAccess) {
         logs.push(
-          `Desafio de acesso: ${challengerName} perdeu para ${challengedName} e foi para a ultima posicao.`
+          `Desafio de acesso: ${challengerName} perdeu para ${challengedName} e foi para a última posição.`
         )
         continue
       }
       logs.push(
-        `${challengerName} perdeu para ${challengedName}; caiu para a posicao ${finalPositions[event.challenger] ?? 0}.`
+        `${challengerName} perdeu para ${challengedName}; caiu para a posição ${finalPositions[event.challenger] ?? 0}.`
       )
       continue
     }
 
     if (event.tipo === "double_wo") {
       logs.push(
-        `${challengerName} e ${challengedName} tiveram WO duplo; ambos cairam uma posicao.`
+        `${challengerName} e ${challengedName} tiveram WO duplo; ambos cairam uma posição.`
       )
     }
   }
@@ -235,7 +235,7 @@ export function atualizarRanking(
 
     if (!challengerBaseline || !challengedBaseline) {
       violacoes.push(
-        `PLAYER_NOT_FOUND: ${matchLabel()} nao esta no ranking base.`
+        `PLAYER_NOT_FOUND: ${matchLabel()} não está no ranking base.`
       )
       continue
     }
@@ -258,7 +258,7 @@ export function atualizarRanking(
 
     if (challengerSnapshot <= challengedSnapshot) {
       violacoes.push(
-        `INVALID_CHALLENGE_ORDER: ${matchLabel()} (posicoes ${challengerSnapshot} x ${challengedSnapshot}).`
+        `INVALID_CHALLENGE_ORDER: ${matchLabel()} (posições ${challengerSnapshot} x ${challengedSnapshot}).`
       )
       continue
     }
@@ -279,7 +279,7 @@ export function atualizarRanking(
 
       if (!event.isAccess && distance > maxStandard) {
         violacoes.push(
-          `MAX_10_ACIMA: ${matchLabel()} (${distance} posicoes acima; limite ${maxStandard}).`
+          `MAX_10_ACIMA: ${matchLabel()} (${distance} posições acima; limite ${maxStandard}).`
         )
         continue
       }

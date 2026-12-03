@@ -11,7 +11,7 @@ export async function POST(
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -27,7 +27,7 @@ export async function POST(
   const requestId = Number(id)
   if (!Number.isFinite(requestId) || requestId <= 0) {
     return NextResponse.json(
-      { ok: false, message: "Pedido invalido." },
+      { ok: false, message: "Pedido inválido." },
       { status: 400 }
     )
   }
@@ -35,7 +35,7 @@ export async function POST(
   const result = await rejectRemovalRequest(requestId, Number(session.userId))
   if (!result.ok) {
     return NextResponse.json(
-      { ok: false, message: "Pedido nao esta mais pendente." },
+      { ok: false, message: "Pedido não está mais pendente." },
       { status: 409 }
     )
   }

@@ -19,7 +19,7 @@ export async function POST(
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -35,7 +35,7 @@ export async function POST(
   const rankingId = Number(id)
   if (!Number.isFinite(rankingId)) {
     return NextResponse.json(
-      { ok: false, message: "Ranking invalido." },
+      { ok: false, message: "Ranking inválido." },
       { status: 400 }
     )
   }
@@ -44,7 +44,7 @@ export async function POST(
   const parsed = bodySchema.safeParse(payload)
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos.", issues: parsed.error.flatten() },
+      { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
       { status: 400 }
     )
   }
@@ -52,14 +52,14 @@ export async function POST(
   const canManage = await canManageRanking(session, rankingId)
   if (!canManage) {
     return NextResponse.json(
-      { ok: false, message: "Sem permissao para este ranking." },
+      { ok: false, message: "Sem permissão para este ranking." },
       { status: 403 }
     )
   }
 
   if (session.role === "collaborator" && parsed.data.includeAll) {
     return NextResponse.json(
-      { ok: false, message: "Colaborador nao pode fechar todas as categorias." },
+      { ok: false, message: "Colaborador não pode fechar todas as categorias." },
       { status: 403 }
     )
   }
@@ -71,7 +71,7 @@ export async function POST(
         : undefined
     if (targetMonth && Number.isNaN(targetMonth.getTime())) {
       return NextResponse.json(
-        { ok: false, message: "Mes de abertura invalido." },
+        { ok: false, message: "Mês de abertura inválido." },
         { status: 400 }
       )
     }
@@ -86,7 +86,7 @@ export async function POST(
     )
     return NextResponse.json({
       ok: true,
-      data: { message: "Rodada encerrada e proximo mes aberto." },
+      data: { message: "Rodada encerrada e próximo mês aberto." },
     })
   } catch (error) {
     if (error instanceof MonthFlowError) {
@@ -98,7 +98,7 @@ export async function POST(
         message:
           error instanceof Error
             ? error.message
-            : "Nao foi possivel fechar a rodada.",
+            : "Não foi possível fechar a rodada.",
       },
       { status: 500 }
     )

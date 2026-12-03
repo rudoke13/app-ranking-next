@@ -57,12 +57,12 @@ export default function RemovalRequestsAdmin() {
     const confirmed = await dialog.confirm({
       title:
         action === "approve"
-          ? `Aprovar saida de ${item.userName}?`
-          : `Recusar saida de ${item.userName}?`,
+          ? `Aprovar saída de ${item.userName}?`
+          : `Recusar saída de ${item.userName}?`,
       description:
         action === "approve"
-          ? `${item.userName} sera removido de "${item.rankingName}" e as posicoes serao reorganizadas. O jogador sera notificado.`
-          : `O pedido de ${item.userName} em "${item.rankingName}" sera recusado. O jogador sera notificado.`,
+          ? `${item.userName} será removido de "${item.rankingName}" e as posições serao reorganizadas. O jogador será notificado.`
+          : `O pedido de ${item.userName} em "${item.rankingName}" será recusado. O jogador será notificado.`,
       confirmLabel: action === "approve" ? "Aprovar" : "Recusar",
       destructive: action === "approve",
     })
@@ -100,7 +100,7 @@ export default function RemovalRequestsAdmin() {
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Nenhum pedido de saida pendente.
+            Nenhum pedido de saída pendente.
           </p>
         ) : (
           items.map((item) => (

@@ -6,7 +6,7 @@ export async function GET() {
   const session = await getSessionFromCookies({ allowPendingPasswordReset: true })
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Sessao invalida." },
+      { ok: false, message: "Sessão inválida." },
       { status: 401 }
     )
   }

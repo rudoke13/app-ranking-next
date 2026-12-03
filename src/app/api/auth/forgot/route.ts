@@ -45,7 +45,7 @@ export async function POST(request: Request) {
 
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos." },
+      { ok: false, message: "Dados inválidos." },
       { status: 400 }
     )
   }

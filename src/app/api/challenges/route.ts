@@ -147,14 +147,14 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("[api/challenges][GET] session failed", error)
     return jsonResponse(
-      { ok: false, message: "Erro interno ao validar sessao." },
+      { ok: false, message: "Erro interno ao validar sessão." },
       { status: 500 }
     )
   }
 
   if (!session) {
     return jsonResponse(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -169,7 +169,7 @@ export async function GET(request: Request) {
 
   if (!parsed.success) {
     return jsonResponse(
-      { ok: false, message: "Filtros invalidos." },
+      { ok: false, message: "Filtros inválidos." },
       { status: 400 }
     )
   }
@@ -676,7 +676,7 @@ const handleCreateChallenge = async (request: Request) => {
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -688,7 +688,7 @@ const handleCreateChallenge = async (request: Request) => {
 
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos.", issues: parsed.error.flatten() },
+      { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
       { status: 400 }
     )
   }
@@ -702,7 +702,7 @@ const handleCreateChallenge = async (request: Request) => {
 
   if (challengerId === challengedId) {
     return NextResponse.json(
-      { ok: false, message: "Nao e possivel desafiar a si mesmo." },
+      { ok: false, message: "Não e possível desafiar a si mesmo." },
       { status: 422 }
     )
   }
@@ -713,7 +713,7 @@ const handleCreateChallenge = async (request: Request) => {
 
   if (!ranking || (!ranking.is_active && !isAdmin)) {
     return NextResponse.json(
-      { ok: false, message: "Ranking invalido." },
+      { ok: false, message: "Ranking inválido." },
       { status: 404 }
     )
   }
@@ -751,7 +751,7 @@ const handleCreateChallenge = async (request: Request) => {
       return NextResponse.json(
         {
           ok: false,
-          message: `A rodada ainda nao iniciou. Desafios liberados a partir de ${window.roundStart.toLocaleString("pt-BR")}.`,
+          message: `A rodada ainda não iniciou. Desafios liberados a partir de ${window.roundStart.toLocaleString("pt-BR")}.`,
         },
         { status: 422 }
       )
@@ -759,7 +759,7 @@ const handleCreateChallenge = async (request: Request) => {
 
     if (window.roundEnd && now > window.roundEnd) {
       return NextResponse.json(
-        { ok: false, message: "O periodo desta rodada ja foi encerrado." },
+        { ok: false, message: "O período desta rodada já foi encerrado." },
         { status: 422 }
       )
     }
@@ -768,7 +768,7 @@ const handleCreateChallenge = async (request: Request) => {
       return NextResponse.json(
         {
           ok: false,
-          message: `Os desafios ainda nao estao liberados. A janela de ponto azul inicia em ${window.blueStart.toLocaleString("pt-BR")}.`,
+          message: `Os desafios ainda não estao liberados. A janela de ponto azul inicia em ${window.blueStart.toLocaleString("pt-BR")}.`,
         },
         { status: 422 }
       )
@@ -782,7 +782,7 @@ const handleCreateChallenge = async (request: Request) => {
         return NextResponse.json(
           {
             ok: false,
-            message: "Neste periodo apenas jogadores ponto azul podem desafiar.",
+            message: "Neste período apenas jogadores ponto azul podem desafiar.",
           },
           { status: 422 }
         )
@@ -792,7 +792,7 @@ const handleCreateChallenge = async (request: Request) => {
           {
             ok: false,
             message:
-              "Durante o ponto azul nao e permitido desafiar outro jogador ponto azul.",
+              "Durante o ponto azul não e permitido desafiar outro jogador ponto azul.",
           },
           { status: 422 }
         )
@@ -812,7 +812,7 @@ const handleCreateChallenge = async (request: Request) => {
         return NextResponse.json(
           {
             ok: false,
-            message: "O periodo de desafios livres para este ranking ja encerrou.",
+            message: "O período de desafios livres para este ranking já encerrou.",
           },
           { status: 422 }
         )
@@ -844,7 +844,7 @@ const handleCreateChallenge = async (request: Request) => {
             {
               ok: false,
               message:
-                "Na janela livre, ponto azul so pode desafiar se NAO tiver desafiado durante a janela de ponto azul.",
+                "Na janela livre, ponto azul só pode desafiar se NÃO tiver desafiado durante a janela de ponto azul.",
             },
             { status: 422 }
           )
@@ -858,7 +858,7 @@ const handleCreateChallenge = async (request: Request) => {
           {
             ok: false,
             message:
-              "Jogadores de acesso so podem desafiar no periodo de desafios livres.",
+              "Jogadores de acesso só podem desafiar no período de desafios livres.",
           },
           { status: 422 }
         )
@@ -868,7 +868,7 @@ const handleCreateChallenge = async (request: Request) => {
         return NextResponse.json(
           {
             ok: false,
-            message: "Periodo de desafios livres encerrado para este ranking.",
+            message: "Período de desafios livres encerrado para este ranking.",
           },
           { status: 422 }
         )
@@ -884,7 +884,7 @@ const handleCreateChallenge = async (request: Request) => {
           return NextResponse.json(
             {
               ok: false,
-              message: `Jogadores de acesso so podem desafiar a partir da posicao ${threshold}.`,
+              message: `Jogadores de acesso só podem desafiar a partir da posição ${threshold}.`,
             },
             { status: 422 }
           )
@@ -907,7 +907,7 @@ const handleCreateChallenge = async (request: Request) => {
         return NextResponse.json(
           {
             ok: false,
-            message: `Voce so pode desafiar ate ${maxPositionsUp()} posicoes acima.`,
+            message: `Você só pode desafiar até ${maxPositionsUp()} posições acima.`,
           },
           { status: 422 }
         )

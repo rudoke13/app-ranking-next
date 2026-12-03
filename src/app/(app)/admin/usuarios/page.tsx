@@ -338,7 +338,7 @@ export default function AdminUsuariosPage() {
 
     if (password || passwordConfirm) {
       if (password !== passwordConfirm) {
-        setCreateError("Senha e confirmacao nao conferem.")
+        setCreateError("Senha e confirmação não conferem.")
         return
       }
     }
@@ -412,7 +412,7 @@ export default function AdminUsuariosPage() {
 
     if (password || passwordConfirm) {
       if (password !== passwordConfirm) {
-        setActionError("Senha e confirmacao nao conferem.")
+        setActionError("Senha e confirmação não conferem.")
         setSaving(false)
         return
       }
@@ -450,7 +450,7 @@ export default function AdminUsuariosPage() {
 
     const currentUser = users.find((entry) => entry.id === editingId)
     if (!currentUser) {
-      setActionError("Usuario nao encontrado para atualizacao.")
+      setActionError("Usuário não encontrado para atualização.")
       setSaving(false)
       return
     }
@@ -543,7 +543,7 @@ export default function AdminUsuariosPage() {
     }
 
     if (Object.keys(payload).length === 0) {
-      setActionError("Nenhuma alteracao para salvar.")
+      setActionError("Nenhuma alteração para salvar.")
       setSaving(false)
       return
     }
@@ -614,8 +614,8 @@ export default function AdminUsuariosPage() {
       const defaultPosition =
         membership.position ?? membership.licensePosition ?? null
       const input = await dialog.prompt({
-        title: "Colocar em licenca",
-        description: "Informe a posicao que o jogador saiu para a licenca.",
+        title: "Colocar em licença",
+        description: "Informe a posição que o jogador saiu para a licença.",
         defaultValue: defaultPosition ? String(defaultPosition) : "",
         placeholder: "Ex.: 12",
         inputMode: "numeric",
@@ -624,7 +624,7 @@ export default function AdminUsuariosPage() {
           const parsedValue = Number(value)
           return Number.isFinite(parsedValue) && parsedValue >= 1
             ? null
-            : "Posicao de licenca invalida."
+            : "Posição de licença inválida."
         },
       })
       if (input === null) {
@@ -701,7 +701,7 @@ export default function AdminUsuariosPage() {
   ) => {
     const confirmed = await dialog.confirm({
       title: "Remover do ranking?",
-      description: `Remover o jogador da categoria "${membership.rankingName}"? Ele sai desta categoria e as posicoes sao reorganizadas. O cadastro do jogador e o historico nao sao apagados.`,
+      description: `Remover o jogador da categoria "${membership.rankingName}"? Ele sai desta categoria e as posições são reorganizadas. O cadastro do jogador e o histórico não são apagados.`,
       confirmLabel: "Remover",
       destructive: true,
     })
@@ -736,7 +736,7 @@ export default function AdminUsuariosPage() {
   const promptMonthKey = async () => {
     const suggested = getCurrentMonthKey()
     const rawValue = await dialog.prompt({
-      title: "Mes de referencia",
+      title: "Mês de referência",
       description: "Use o formato YYYY-MM. Ex.: 2026-03.",
       defaultValue: suggested,
       placeholder: "2026-03",
@@ -744,7 +744,7 @@ export default function AdminUsuariosPage() {
         const month = value || suggested
         return monthPattern.test(month)
           ? null
-          : "Mes invalido. Use o formato YYYY-MM."
+          : "Mês inválido. Use o formato YYYY-MM."
       },
     })
     if (rawValue === null) return null
@@ -791,10 +791,10 @@ export default function AdminUsuariosPage() {
 
     const summary = [
       `Ranking: ${membership.rankingName}`,
-      `Mes: ${data.month}`,
-      `Bloqueado: ${data.blocked ? "Sim" : "Nao"}`,
+      `Mês: ${data.month}`,
+      `Bloqueado: ${data.blocked ? "Sim" : "Não"}`,
       `Pendentes: ${data.pending_count}`,
-      `Concluidos: ${data.completed_count}`,
+      `Concluídos: ${data.completed_count}`,
       `Total de bloqueios: ${data.blockers.length}`,
       preview ? `\nDesafios:\n${preview}` : "\nNenhum desafio bloqueando.",
     ].join("\n")
@@ -815,7 +815,7 @@ export default function AdminUsuariosPage() {
 
     const confirmed = await dialog.confirm({
       title: "Destravar pendentes?",
-      description: `Destravar desafios pendentes de "${membership.rankingName}" no mes ${month}?`,
+      description: `Destravar desafios pendentes de "${membership.rankingName}" no mês ${month}?`,
       confirmLabel: "Destravar",
     })
     if (!confirmed) return
@@ -843,7 +843,7 @@ export default function AdminUsuariosPage() {
     const affected = response.data.affected ?? 0
     const ids = response.data.challenge_ids ?? []
     await dialog.alert({
-      title: "Destrave concluido",
+      title: "Destrave concluído",
       description:
         affected > 0
           ? `Desafios cancelados: ${affected}. IDs: ${ids.join(", ")}`
@@ -866,7 +866,7 @@ export default function AdminUsuariosPage() {
         const parsedValue = Number(value)
         return Number.isFinite(parsedValue) && parsedValue > 0
           ? null
-          : "ID do desafio invalido."
+          : "ID do desafio inválido."
       },
     })
     if (challengeRaw === null) return
@@ -874,7 +874,7 @@ export default function AdminUsuariosPage() {
 
     const confirmed = await dialog.confirm({
       title: "Excluir desafio?",
-      description: `Excluir definitivamente o desafio #${challengeId} de "${membership.rankingName}" no mes ${month}?`,
+      description: `Excluir definitivamente o desafio #${challengeId} de "${membership.rankingName}" no mês ${month}?`,
       confirmLabel: "Excluir",
       destructive: true,
     })
@@ -911,13 +911,13 @@ export default function AdminUsuariosPage() {
   return (
     <div className="space-y-6">
       <SectionTitle
-        title="Administracao de usuarios"
+        title="Administração de usuários"
         subtitle="Gerencie acessos e permissoes"
         action={
           <div className="flex flex-wrap items-center gap-2">
             {viewerRole === "admin" ? (
               <Button asChild variant="outline">
-                <Link href="/admin/notificacoes">Notificacoes</Link>
+                <Link href="/admin/notificacoes">Notificações</Link>
               </Button>
             ) : null}
             {viewerRole === "admin" ? (
@@ -927,11 +927,11 @@ export default function AdminUsuariosPage() {
             ) : null}
             {viewerRole === "admin" ? (
               <Button asChild variant="outline">
-                <Link href="/admin/configuracoes">Configuracoes</Link>
+                <Link href="/admin/configuracoes">Configurações</Link>
               </Button>
             ) : null}
             <Button onClick={showCreate ? closeCreate : openCreate}>
-              {showCreate ? "Fechar cadastro" : "Novo usuario"}
+              {showCreate ? "Fechar cadastro" : "Novo usuário"}
             </Button>
           </div>
         }
@@ -940,7 +940,7 @@ export default function AdminUsuariosPage() {
       {showCreate ? (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Cadastrar usuario</CardTitle>
+            <CardTitle className="text-base">Cadastrar usuário</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {createError ? (
@@ -1023,7 +1023,7 @@ export default function AdminUsuariosPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Permissao</Label>
+                <Label>Permissão</Label>
                 <Select
                   value={createDraft.role}
                   onValueChange={(value) =>
@@ -1249,7 +1249,7 @@ export default function AdminUsuariosPage() {
         <Card>
           <CardHeader>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="text-base">Usuarios cadastrados</CardTitle>
+              <CardTitle className="text-base">Usuários cadastrados</CardTitle>
               <div className="w-full sm:max-w-xs">
                 <Label htmlFor="user-search" className="sr-only">
                   Buscar por nome
@@ -1501,7 +1501,7 @@ export default function AdminUsuariosPage() {
                         ) : null
                       ) : null}
                       <div className="space-y-2">
-                        <Label>Permissao</Label>
+                        <Label>Permissão</Label>
                         <Select
                           value={draft.role}
                           onValueChange={(value) =>
@@ -1723,7 +1723,7 @@ export default function AdminUsuariosPage() {
                                   {membership.rankingName}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
-                                  Posicao {membership.position ?? "-"}
+                                  Posição {membership.position ?? "-"}
                                 </p>
                                 {membership.licensePosition ? (
                                   <p className="text-xs text-muted-foreground">
@@ -1855,7 +1855,7 @@ export default function AdminUsuariosPage() {
                                 >
                                   {membership.isSuspended
                                     ? "Reativar"
-                                    : "Colocar em licenca"}
+                                    : "Colocar em licença"}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -1938,7 +1938,7 @@ export default function AdminUsuariosPage() {
               })
             ) : (
               <p className="text-sm text-muted-foreground">
-                Nenhum usuario encontrado para essa busca.
+                Nenhum usuário encontrado para essa busca.
               </p>
             )}
           </CardContent>

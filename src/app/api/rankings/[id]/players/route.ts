@@ -167,7 +167,7 @@ export async function GET(
   const session = await getSessionFromCookies()
   if (!session) {
     return jsonResponse(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -176,7 +176,7 @@ export async function GET(
   const rankingId = Number(id)
   if (!Number.isFinite(rankingId)) {
     return jsonResponse(
-      { ok: false, message: "Ranking invalido." },
+      { ok: false, message: "Ranking inválido." },
       { status: 400 }
     )
   }
@@ -185,7 +185,7 @@ export async function GET(
   const monthParam = monthSchema.safeParse(searchParams.get("month") || undefined)
   if (!monthParam.success) {
     return jsonResponse(
-      { ok: false, message: "Mes invalido." },
+      { ok: false, message: "Mês inválido." },
       { status: 400 }
     )
   }
@@ -251,7 +251,7 @@ export async function GET(
 
   if (!ranking || (!ranking.is_active && !isAdmin)) {
     return jsonResponse(
-      { ok: false, message: "Ranking nao encontrado." },
+      { ok: false, message: "Ranking não encontrado." },
       { status: 404 }
     )
   }
@@ -262,7 +262,7 @@ export async function GET(
     !userMembership
   ) {
     return jsonResponse(
-      { ok: false, message: "Categoria disponivel apenas para inscritos." },
+      { ok: false, message: "Categoria disponível apenas para inscritos." },
       { status: 403 }
     )
   }
@@ -372,14 +372,14 @@ export async function GET(
   const monthStart = monthKeyFromValue(requestedMonthValue)
   if (Number.isNaN(monthStart.getTime())) {
     return jsonResponse(
-      { ok: false, message: "Mes invalido." },
+      { ok: false, message: "Mês inválido." },
       { status: 400 }
     )
   }
   const monthKey = monthKeyFromValue(requestedMonthValue)
   if (Number.isNaN(monthKey.getTime())) {
     return jsonResponse(
-      { ok: false, message: "Mes invalido." },
+      { ok: false, message: "Mês inválido." },
       { status: 400 }
     )
   }

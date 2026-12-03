@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const userId = Number(session.userId)
   if (!Number.isFinite(userId)) {
     return NextResponse.json(
-      { ok: false, message: "Sessao invalida." },
+      { ok: false, message: "Sessão inválida." },
       { status: 401 }
     )
   }
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos." },
+      { ok: false, message: "Dados inválidos." },
       { status: 400 }
     )
   }
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   if (!result.ok) {
     if (result.code === "no_membership") {
       return NextResponse.json(
-        { ok: false, message: "Voce nao esta vinculado a esta categoria." },
+        { ok: false, message: "Você não está vinculado a esta categoria." },
         { status: 422 }
       )
     }
@@ -52,13 +52,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ok: false,
-          message: "Ja existe um pedido pendente para esta categoria.",
+          message: "Já existe um pedido pendente para esta categoria.",
         },
         { status: 409 }
       )
     }
     return NextResponse.json(
-      { ok: false, message: "Nao foi possivel registrar o pedido." },
+      { ok: false, message: "Não foi possível registrar o pedido." },
       { status: 422 }
     )
   }

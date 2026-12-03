@@ -47,7 +47,7 @@ export async function POST(request: Request) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { ok: false, message: "Tipo de arquivo invalido." },
+        { ok: false, message: "Tipo de arquivo inválido." },
         { status: 400 }
       )
     }
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       !allowedTypes.includes(parsed.data.contentType.toLowerCase())
     ) {
       return NextResponse.json(
-        { ok: false, message: "Tipo de imagem invalido." },
+        { ok: false, message: "Tipo de imagem inválido." },
         { status: 400 }
       )
     }
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
 
     if (!bucket || !baseUrl) {
       return NextResponse.json(
-        { ok: false, message: "Storage nao configurado." },
+        { ok: false, message: "Storage não configurado." },
         { status: 500 }
       )
     }
@@ -102,7 +102,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Branding presign failed", error)
     return NextResponse.json(
-      { ok: false, message: "Nao foi possivel gerar o link de upload." },
+      { ok: false, message: "Não foi possível gerar o link de upload." },
       { status: 500 }
     )
   }

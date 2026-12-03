@@ -93,7 +93,7 @@ export async function GET(request: Request) {
   const session = await getSessionFromCookies()
   if (!session) {
     const response = NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
     applyResponseMeta(
@@ -108,7 +108,7 @@ export async function GET(request: Request) {
   const isAdmin = session.role === "admin"
   if (!Number.isFinite(userId)) {
     const response = NextResponse.json(
-      { ok: false, message: "Usuario invalido." },
+      { ok: false, message: "Usuário inválido." },
       { status: 400 }
     )
     applyResponseMeta(

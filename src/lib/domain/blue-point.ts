@@ -310,7 +310,7 @@ export async function getBluePointEvaluation({
   ])
 
   if (!ranking) {
-    throw new Error("Ranking nao encontrado.")
+    throw new Error("Ranking não encontrado.")
   }
 
   const accessLimit = getAccessThreshold(ranking.slug) ?? null

@@ -91,7 +91,7 @@ export default function AvatarUploader({
 
       if (!presignResponse.ok || !presignData?.ok) {
         throw new Error(
-          presignData?.message ?? "Nao foi possivel gerar o link de upload."
+          presignData?.message ?? "Não foi possível gerar o link de upload."
         )
       }
 
@@ -160,7 +160,7 @@ export default function AvatarUploader({
             Foto de perfil
           </p>
           <p className="text-xs text-muted-foreground">
-            JPG, PNG ou WEBP ate 2MB.
+            JPG, PNG ou WEBP até 2MB.
           </p>
           {error ? (
             <p className="text-xs text-destructive">{error}</p>

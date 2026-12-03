@@ -37,8 +37,8 @@ export default function LinkedRankingsManager({
     const confirmed = await dialog.confirm({
       title: `Pedir para sair de ${ranking.name}?`,
       description:
-        "Um administrador vai analisar e aprovar seu pedido. Voce sera notificado da decisao.",
-      confirmLabel: "Pedir saida",
+        "Um administrador vai analisar e aprovar seu pedido. Você será notificado da decisão.",
+      confirmLabel: "Pedir saída",
     })
     if (!confirmed) return
 
@@ -73,13 +73,13 @@ export default function LinkedRankingsManager({
               <Badge variant="secondary">{ranking.name}</Badge>
               {ranking.position ? (
                 <span className="text-xs text-muted-foreground">
-                  Posicao {ranking.position}
+                  Posição {ranking.position}
                 </span>
               ) : null}
             </div>
             {isPending ? (
               <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
-                Pedido de saida pendente
+                Pedido de saída pendente
               </span>
             ) : (
               <Button

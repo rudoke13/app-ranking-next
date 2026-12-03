@@ -6,7 +6,7 @@ export default function RankingPage() {
     <div className="space-y-8">
       <SectionTitle
         title="Ranking"
-        subtitle="Categorias ativas e situacao dos jogadores"
+        subtitle="Categorias ativas e situação dos jogadores"
       />
       <RankingList />
     </div>

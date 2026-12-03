@@ -99,7 +99,7 @@ export async function sendPasswordResetEmail({
     from,
     to,
     subject: "Recuperacao de senha - Ranking TCC",
-    text: `Use o link abaixo para redefinir sua senha:\n\n${link}\n\nSe voce nao solicitou, ignore este email.`,
+    text: `Use o link abaixo para redefinir sua senha:\n\n${link}\n\nSe você não solicitou, ignore este email.`,
   })
 
   // Log de diagnostico: confirma que o servidor SMTP ACEITOU a mensagem.

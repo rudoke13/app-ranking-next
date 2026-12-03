@@ -41,7 +41,7 @@ export async function PATCH(
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -50,7 +50,7 @@ export async function PATCH(
   const challengeId = Number(id)
   if (!Number.isFinite(challengeId)) {
     return NextResponse.json(
-      { ok: false, message: "Desafio invalido." },
+      { ok: false, message: "Desafio inválido." },
       { status: 400 }
     )
   }
@@ -59,7 +59,7 @@ export async function PATCH(
   const parsed = updateSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos.", issues: parsed.error.flatten() },
+      { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
       { status: 400 }
     )
   }
@@ -70,7 +70,7 @@ export async function PATCH(
 
   if (!challenge) {
     return NextResponse.json(
-      { ok: false, message: "Desafio nao encontrado." },
+      { ok: false, message: "Desafio não encontrado." },
       { status: 404 }
     )
   }
@@ -105,7 +105,7 @@ export async function PATCH(
           {
             ok: false,
             message:
-              "O placar so pode ser editado apos o resultado ser registrado.",
+              "O placar só pode ser editado após o resultado ser registrado.",
           },
           { status: 422 }
         )
@@ -116,7 +116,7 @@ export async function PATCH(
           {
             ok: false,
             message:
-              "Apenas o admin pode editar a data do desafio apos o resultado.",
+              "Apenas o admin pode editar a data do desafio após o resultado.",
           },
           { status: 403 }
         )
@@ -124,14 +124,14 @@ export async function PATCH(
     } else {
       if (!hasScheduleUpdate) {
         return NextResponse.json(
-          { ok: false, message: "Nenhuma alteracao enviada." },
+          { ok: false, message: "Nenhuma alteração enviada." },
           { status: 400 }
         )
       }
 
       if (!["scheduled", "accepted"].includes(normalizedStatus)) {
         return NextResponse.json(
-          { ok: false, message: "O desafio nao pode ser reagendado." },
+          { ok: false, message: "O desafio não pode ser reagendado." },
           { status: 422 }
         )
       }
@@ -161,7 +161,7 @@ export async function PATCH(
     )
     if (!scheduledFor) {
       return NextResponse.json(
-        { ok: false, message: "Data do desafio invalida." },
+        { ok: false, message: "Data do desafio inválida." },
         { status: 400 }
       )
     }
@@ -217,7 +217,7 @@ export async function PATCH(
 
     if (!doubleWalkover && !payloadResult.winner) {
       return NextResponse.json(
-        { ok: false, message: "Resultado invalido: vencedor obrigatorio." },
+        { ok: false, message: "Resultado inválido: vencedor obrigatório." },
         { status: 422 }
       )
     }
@@ -232,7 +232,7 @@ export async function PATCH(
       scheduledFallback
     if (!playedAt) {
       return NextResponse.json(
-        { ok: false, message: "Data do resultado invalida." },
+        { ok: false, message: "Data do resultado inválida." },
         { status: 400 }
       )
     }
@@ -267,7 +267,7 @@ export async function PATCH(
 
   if (Object.keys(updates).length === 0) {
     return NextResponse.json(
-      { ok: false, message: "Nenhuma alteracao enviada." },
+      { ok: false, message: "Nenhuma alteração enviada." },
       { status: 400 }
     )
   }
@@ -306,7 +306,7 @@ export async function DELETE(
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -322,7 +322,7 @@ export async function DELETE(
   const challengeId = Number(id)
   if (!Number.isFinite(challengeId)) {
     return NextResponse.json(
-      { ok: false, message: "Desafio invalido." },
+      { ok: false, message: "Desafio inválido." },
       { status: 400 }
     )
   }
@@ -334,7 +334,7 @@ export async function DELETE(
 
   if (!challenge) {
     return NextResponse.json(
-      { ok: false, message: "Desafio nao encontrado." },
+      { ok: false, message: "Desafio não encontrado." },
       { status: 404 }
     )
   }

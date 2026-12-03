@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   const userId = Number(session.userId)
   if (!Number.isFinite(userId)) {
     return NextResponse.json(
-      { ok: false, message: "Sessao invalida." },
+      { ok: false, message: "Sessão inválida." },
       { status: 401 }
     )
   }

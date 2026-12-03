@@ -42,7 +42,7 @@ function resolveMonthWindow(monthRaw?: string) {
   // Sem mês pedido: o mês de agora no horário de Brasília.
   const monthStart = monthRaw ? monthKeyFromValue(monthRaw) : monthStartFrom(new Date())
   if (Number.isNaN(monthStart.getTime())) {
-    throw new Error("Mes invalido.")
+    throw new Error("Mês inválido.")
   }
 
   const monthEnd = new Date(monthStart)
@@ -130,11 +130,11 @@ export async function GET(
 ) {
   const session = await getSessionFromCookies()
   if (!session) {
-    return NextResponse.json({ ok: false, message: "Nao autorizado." }, { status: 401 })
+    return NextResponse.json({ ok: false, message: "Não autorizado." }, { status: 401 })
   }
   if (!hasAdminAccess(session)) {
     return NextResponse.json(
-      { ok: false, message: "Apenas admin pode executar esta acao." },
+      { ok: false, message: "Apenas admin pode executar esta ação." },
       { status: 403 }
     )
   }
@@ -142,7 +142,7 @@ export async function GET(
   const { id } = await params
   const userId = Number(id)
   if (!Number.isFinite(userId) || userId <= 0) {
-    return NextResponse.json({ ok: false, message: "Usuario invalido." }, { status: 400 })
+    return NextResponse.json({ ok: false, message: "Usuário inválido." }, { status: 400 })
   }
 
   const parsedQuery = querySchema.safeParse(
@@ -150,7 +150,7 @@ export async function GET(
   )
   if (!parsedQuery.success) {
     return NextResponse.json(
-      { ok: false, message: "Parametros invalidos.", issues: parsedQuery.error.flatten() },
+      { ok: false, message: "Parametros inválidos.", issues: parsedQuery.error.flatten() },
       { status: 400 }
     )
   }
@@ -214,11 +214,11 @@ export async function POST(
 ) {
   const session = await getSessionFromCookies()
   if (!session) {
-    return NextResponse.json({ ok: false, message: "Nao autorizado." }, { status: 401 })
+    return NextResponse.json({ ok: false, message: "Não autorizado." }, { status: 401 })
   }
   if (!hasAdminAccess(session)) {
     return NextResponse.json(
-      { ok: false, message: "Apenas admin pode executar esta acao." },
+      { ok: false, message: "Apenas admin pode executar esta ação." },
       { status: 403 }
     )
   }
@@ -226,14 +226,14 @@ export async function POST(
   const { id } = await params
   const userId = Number(id)
   if (!Number.isFinite(userId) || userId <= 0) {
-    return NextResponse.json({ ok: false, message: "Usuario invalido." }, { status: 400 })
+    return NextResponse.json({ ok: false, message: "Usuário inválido." }, { status: 400 })
   }
 
   const body = await request.json().catch(() => null)
   const parsedBody = bodySchema.safeParse(body)
   if (!parsedBody.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos.", issues: parsedBody.error.flatten() },
+      { ok: false, message: "Dados inválidos.", issues: parsedBody.error.flatten() },
       { status: 400 }
     )
   }
@@ -309,7 +309,7 @@ export async function POST(
 
     if (!parsedBody.data.challenge_id) {
       return NextResponse.json(
-        { ok: false, message: "Informe o ID do desafio para exclusao." },
+        { ok: false, message: "Informe o ID do desafio para exclusão." },
         { status: 400 }
       )
     }
@@ -325,7 +325,7 @@ export async function POST(
 
     if (!challenge) {
       return NextResponse.json(
-        { ok: false, message: "Desafio nao encontrado neste periodo." },
+        { ok: false, message: "Desafio não encontrado neste período." },
         { status: 404 }
       )
     }
@@ -361,7 +361,7 @@ export async function POST(
       {
         ok: false,
         message:
-          error instanceof Error ? error.message : "Erro ao executar acao de bloqueio.",
+          error instanceof Error ? error.message : "Erro ao executar ação de bloqueio.",
       },
       { status: 400 }
     )

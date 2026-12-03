@@ -59,7 +59,7 @@ export default function RankingVisibilityToggle({
     })
 
     if (!response.ok) {
-      setError(response.message ?? "Nao foi possivel atualizar a preferencia.")
+      setError(response.message ?? "Não foi possível atualizar a preferencia.")
       setIsSaving(false)
       return
     }
@@ -174,7 +174,7 @@ export default function RankingVisibilityToggle({
         </div>
         {!showOtherRankings ? (
           <p className="text-xs text-muted-foreground">
-            Atualmente voce esta vendo somente categorias vinculadas.
+            Atualmente você está vendo somente categorias vinculadas.
           </p>
         ) : null}
         {availableExtraRankings.length ? (
@@ -203,7 +203,7 @@ export default function RankingVisibilityToggle({
           </div>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Nao existem categorias extras disponiveis para seu perfil.
+            Não existem categorias extras disponíveis para seu perfil.
           </p>
         )}
       </div>

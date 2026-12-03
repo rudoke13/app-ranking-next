@@ -14,12 +14,12 @@ export default async function AdminNotificacoesPage() {
   return (
     <div className="space-y-6">
       <SectionTitle
-        title="Central de notificacoes"
-        subtitle="Pedidos de saida de ranking para aprovar"
+        title="Central de notificações"
+        subtitle="Pedidos de saída de ranking para aprovar"
       />
       <div className="space-y-2">
         <p className="text-sm font-semibold text-foreground">
-          Pedidos de saida pendentes
+          Pedidos de saída pendentes
         </p>
         <RemovalRequestsAdmin />
       </div>

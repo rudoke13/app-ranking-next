@@ -300,7 +300,7 @@ export default function DesafiosClient() {
           player.lastName,
           player.nickname
         )} (${player.position || "-"})${
-          player.isSuspended ? " - Licenca" : ""
+          player.isSuspended ? " - Licença" : ""
         }`,
       })),
     [createPlayers]

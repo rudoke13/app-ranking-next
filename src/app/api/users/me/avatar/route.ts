@@ -22,7 +22,7 @@ export async function POST(request: Request) {
 
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "URL invalida." },
+      { ok: false, message: "URL inválida." },
       { status: 400 }
     )
   }
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const userId = Number(session.userId)
   if (!Number.isFinite(userId)) {
     return NextResponse.json(
-      { ok: false, message: "Usuario invalido." },
+      { ok: false, message: "Usuário inválido." },
       { status: 400 }
     )
   }
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   const bucket = process.env.S3_BUCKET
   if (!baseUrl || !bucket) {
     return NextResponse.json(
-      { ok: false, message: "Storage nao configurado." },
+      { ok: false, message: "Storage não configurado." },
       { status: 500 }
     )
   }

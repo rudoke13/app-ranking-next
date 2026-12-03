@@ -66,7 +66,7 @@ test("concluído usa o vencedor; criado pelo admin ignora regras; acesso vem do 
 test("salvar: recusa mês já salvo", () => {
   assert.match(
     saveBlockReason({ saved: true, violations: [], expectedOrder: [1], computedOrder: [1] }) ?? "",
-    /ja foi salvo/
+    /já foi salvo/
   )
 })
 
@@ -80,7 +80,7 @@ test("salvar: recusa com desafio fora da regra", () => {
 test("salvar: recusa se o resultado mudou desde a prévia", () => {
   assert.match(
     saveBlockReason({ saved: false, violations: [], expectedOrder: [1, 2], computedOrder: [2, 1] }) ?? "",
-    /mudou desde a previa/
+    /mudou desde a prévia/
   )
 })
 
@@ -89,7 +89,7 @@ test("salvar: libera quando está tudo certo", () => {
 })
 
 test("fechar: recusa mês não salvo", () => {
-  assert.match(closeBlockReason({ rankingName: "Master 45+", saved: false, changedAfterSave: [] }) ?? "", /Master 45\+.*nao foi salvo/)
+  assert.match(closeBlockReason({ rankingName: "Master 45+", saved: false, changedAfterSave: [] }) ?? "", /Master 45\+.*não foi salvo/)
 })
 
 test("fechar: recusa e lista desafios alterados depois do Salvar", () => {

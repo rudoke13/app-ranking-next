@@ -1469,7 +1469,7 @@ export default function RankingList() {
   const handleSavePlayer = useCallback(async () => {
     if (!editingPlayer || !playersData) return
     if (!editingPlayer.membershipId) {
-      setEditError("Vinculo do jogador nao encontrado.")
+      setEditError("Vínculo do jogador não encontrado.")
       return
     }
     setEditSaving(true)
@@ -1528,7 +1528,7 @@ export default function RankingList() {
   const handleEditToggle = useCallback(() => {
     if (!playersData || !canManage) return
     if (!isOpenMonthSelected) {
-      setReorderError("A ordenacao manual so pode ser feita no mes atual.")
+      setReorderError("A ordenação manual só pode ser feita no mês atual.")
       return
     }
     if (!editing) {
@@ -1614,7 +1614,7 @@ export default function RankingList() {
   const handleSaveOrder = useCallback(async () => {
     if (!playersData || !editing) return
     if (!isOpenMonthSelected) {
-      setReorderError("A ordenacao manual so pode ser feita no mes atual.")
+      setReorderError("A ordenação manual só pode ser feita no mês atual.")
       return
     }
     setReorderLoading(true)
@@ -1656,17 +1656,17 @@ export default function RankingList() {
     if (!playersData) return
     const month = selectedAdminMonth
     if (!month) {
-      setAdminActionError("Informe o mes de referencia.")
+      setAdminActionError("Informe o mês de referência.")
       return
     }
     if (action === "restore" && !canRestore) {
       setAdminActionError(
-        "Restaurar so esta disponivel para o mes aberto."
+        "Restaurar só está disponível para o mês aberto."
       )
       return
     }
     if (action === "rollover" && !nextRoundMonth) {
-      setAdminActionError("Informe o mes que deve abrir a nova rodada.")
+      setAdminActionError("Informe o mês que deve abrir a nova rodada.")
       return
     }
 
@@ -1685,9 +1685,9 @@ export default function RankingList() {
 
     if (action === "restore") {
       const confirmed = await dialog.confirm({
-        title: "Restaurar o ranking do mes?",
+        title: "Restaurar o ranking do mês?",
         description:
-          "Volta o ranking do inicio do mes e apaga o resultado salvo. Os W.O. automaticos continuam gravados nos desafios.",
+          "Volta o ranking do início do mês e apaga o resultado salvo. Os W.O. automáticos continuam gravados nos desafios.",
         confirmLabel: "Restaurar",
         destructive: true,
       })
@@ -2071,10 +2071,10 @@ export default function RankingList() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="text-sm font-semibold text-foreground">
-                      Ordenacao manual
+                      Ordenação manual
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Arraste os jogadores ativos para ajustar a posicao.
+                      Arraste os jogadores ativos para ajustar a posição.
                     </p>
                   </div>
                   {editing ? (
@@ -2104,7 +2104,7 @@ export default function RankingList() {
                         playersData.players.length === 0 || !isOpenMonthSelected
                       }
                     >
-                      Modo edicao
+                      Modo edição
                     </Button>
                   )}
                 </div>
@@ -2121,7 +2121,7 @@ export default function RankingList() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="text-sm font-semibold text-foreground">
-                      Administracao da rodada
+                      Administração da rodada
                     </p>
                     <p className="text-xs text-muted-foreground">
                       Programe datas e mantenha o ranking atualizado.
@@ -2140,7 +2140,7 @@ export default function RankingList() {
                 <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(220px,_2fr)_auto] sm:items-end">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-2">
-                      <Label htmlFor="admin-month">Mes referencia</Label>
+                      <Label htmlFor="admin-month">Mês referência</Label>
                       <Select
                         value={selectedAdminMonth}
                         onValueChange={setAdminMonth}
@@ -2179,7 +2179,7 @@ export default function RankingList() {
                             ))
                           ) : (
                             <SelectItem key="empty" value="empty" disabled>
-                              Sem opcoes
+                              Sem opções
                             </SelectItem>
                           )}
                         </SelectContent>
@@ -2212,7 +2212,7 @@ export default function RankingList() {
                       {adminActionLoading === "recalculate"
                         ? "Atualizando..."
                         : monthSaved
-                        ? "Ranking ja salvo"
+                        ? "Ranking já salvo"
                         : "Atualizar ranking"}
                     </Button>
                     <Button
@@ -2225,7 +2225,7 @@ export default function RankingList() {
                     >
                       {adminActionLoading === "rollover"
                         ? "Fechando..."
-                        : "Fechar mes"}
+                        : "Fechar mês"}
                     </Button>
                     <Button
                       size="sm"
@@ -2256,8 +2256,8 @@ export default function RankingList() {
                 {isOpenMonthSelected && !visiblePreview ? (
                   <p className="mt-2 text-xs text-muted-foreground">
                     {monthSaved
-                      ? "Ranking do mes salvo. Ajuste a ordem no Modo edicao se precisar e depois feche o mes."
-                      : "Use Atualizar ranking para ver a previa e depois Salvar. Fechar mes libera depois do Salvar."}
+                      ? "Ranking do mês salvo. Ajuste a ordem no Modo edição se precisar e depois feche o mês."
+                      : "Use Atualizar ranking para ver a prévia e depois Salvar. Fechar mês libera depois do Salvar."}
                   </p>
                 ) : null}
                 {visiblePreview && previewSplit ? (
@@ -2328,7 +2328,7 @@ export default function RankingList() {
                     {visiblePreview.penalties.length ? (
                       <div className="text-xs">
                         <p className="font-semibold text-foreground">
-                          Penalidade de W.O. (perde 10 posicoes):
+                          Penalidade de W.O. (perde 10 posições):
                         </p>
                         <ul className="mt-1 space-y-0.5 text-muted-foreground">
                           {visiblePreview.penalties.map((penalty) => (
@@ -2386,7 +2386,7 @@ export default function RankingList() {
                         </table>
                       ) : (
                         <p className="mt-1 text-muted-foreground">
-                          Ninguem muda de posicao.
+                          Ninguem muda de posição.
                         </p>
                       )}
                     </div>
@@ -2686,12 +2686,12 @@ export default function RankingList() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="yes">Sim</SelectItem>
-                          <SelectItem value="no">Nao</SelectItem>
+                          <SelectItem value="no">Não</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="edit-license">Em licenca</Label>
+                      <Label htmlFor="edit-license">Em licença</Label>
                       <Select
                         value={editForm.isSuspended ? "yes" : "no"}
                         onValueChange={(value) =>
@@ -2706,7 +2706,7 @@ export default function RankingList() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="yes">Sim</SelectItem>
-                          <SelectItem value="no">Nao</SelectItem>
+                          <SelectItem value="no">Não</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -2726,7 +2726,7 @@ export default function RankingList() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="yes">Sim</SelectItem>
-                          <SelectItem value="no">Nao</SelectItem>
+                          <SelectItem value="no">Não</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

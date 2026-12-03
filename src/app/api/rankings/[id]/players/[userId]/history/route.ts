@@ -72,7 +72,7 @@ export async function GET(
   const session = await getSessionFromCookies()
   if (!session) {
     return jsonResponse(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -82,7 +82,7 @@ export async function GET(
   const targetUserId = Number(userId)
   if (!Number.isFinite(rankingId) || !Number.isFinite(targetUserId)) {
     return jsonResponse(
-      { ok: false, message: "Parametros invalidos." },
+      { ok: false, message: "Parametros inválidos." },
       { status: 400 }
     )
   }
@@ -92,7 +92,7 @@ export async function GET(
   )
   if (!monthParam.success) {
     return jsonResponse(
-      { ok: false, message: "Mes invalido." },
+      { ok: false, message: "Mês inválido." },
       { status: 400 }
     )
   }
@@ -106,7 +106,7 @@ export async function GET(
   const baseMonthStart = toMonthStartUtc(baseMonth)
   if (!baseMonthStart) {
     return jsonResponse(
-      { ok: false, message: "Mes invalido." },
+      { ok: false, message: "Mês inválido." },
       { status: 400 }
     )
   }
@@ -123,7 +123,7 @@ export async function GET(
 
   if (!ranking || (!ranking.is_active && !canManage)) {
     return jsonResponse(
-      { ok: false, message: "Ranking nao encontrado." },
+      { ok: false, message: "Ranking não encontrado." },
       { status: 404 }
     )
   }
@@ -172,14 +172,14 @@ export async function GET(
     !viewerMembership
   ) {
     return jsonResponse(
-      { ok: false, message: "Categoria disponivel apenas para inscritos." },
+      { ok: false, message: "Categoria disponível apenas para inscritos." },
       { status: 403 }
     )
   }
 
   if (!targetMembership) {
     return jsonResponse(
-      { ok: false, message: "Jogador nao encontrado no ranking." },
+      { ok: false, message: "Jogador não encontrado no ranking." },
       { status: 404 }
     )
   }
@@ -244,7 +244,7 @@ export async function GET(
   const endExclusive = toMonthStartUtc(shiftMonthValue(baseMonth, 1))
   if (!oldestStart || !endExclusive) {
     return jsonResponse(
-      { ok: false, message: "Mes invalido." },
+      { ok: false, message: "Mês inválido." },
       { status: 400 }
     )
   }

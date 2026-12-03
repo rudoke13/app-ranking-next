@@ -40,8 +40,8 @@ async function notifyAdminsRemovalRequested(params: {
       createNotification({
         userId: admin.id,
         type: "removal_requested",
-        title: "Pedido de saida de ranking",
-        body: `${params.userName} pediu para sair de ${params.rankingName}. Aprove ou recuse na central de notificacoes.`,
+        title: "Pedido de saída de ranking",
+        body: `${params.userName} pediu para sair de ${params.rankingName}. Aprove ou recuse na central de notificações.`,
         data: {
           requestId: params.requestId,
           userId: params.userId,
@@ -212,8 +212,8 @@ export async function approveRemovalRequest(
   await createNotification({
     userId: request.user_id,
     type: "removal_approved",
-    title: "Saida aprovada",
-    body: `Seu pedido para sair de ${rankingName} foi aprovado. Voce nao esta mais nessa categoria.`,
+    title: "Saída aprovada",
+    body: `Seu pedido para sair de ${rankingName} foi aprovado. Você não está mais nessa categoria.`,
     data: { rankingId: request.ranking_id, rankingName },
   })
 
@@ -252,8 +252,8 @@ export async function rejectRemovalRequest(
   await createNotification({
     userId: request.user_id,
     type: "removal_rejected",
-    title: "Saida recusada",
-    body: `Seu pedido para sair de ${rankingName} foi recusado. Voce continua na categoria.`,
+    title: "Saída recusada",
+    body: `Seu pedido para sair de ${rankingName} foi recusado. Você continua na categoria.`,
     data: { rankingId: request.ranking_id, rankingName },
   })
 

@@ -189,7 +189,7 @@ export async function PATCH(
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -205,7 +205,7 @@ export async function PATCH(
   const userId = Number(id)
   if (!Number.isFinite(userId)) {
     return NextResponse.json(
-      { ok: false, message: "Usuario invalido." },
+      { ok: false, message: "Usuário inválido." },
       { status: 400 }
     )
   }
@@ -214,7 +214,7 @@ export async function PATCH(
   const parsed = updateSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos.", issues: parsed.error.flatten() },
+      { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
       { status: 400 }
     )
   }
@@ -232,7 +232,7 @@ export async function PATCH(
   })
   if (!existing) {
     return NextResponse.json(
-      { ok: false, message: "Usuario nao encontrado." },
+      { ok: false, message: "Usuário não encontrado." },
       { status: 404 }
     )
   }
@@ -246,7 +246,7 @@ export async function PATCH(
     }
     if (existing.role === "admin" || existing.role === "collaborator") {
       return NextResponse.json(
-        { ok: false, message: "Nao e permitido editar este usuario." },
+        { ok: false, message: "Não e permitido editar este usuário." },
         { status: 403 }
       )
     }
@@ -255,13 +255,13 @@ export async function PATCH(
     )
     if (!hasAllowedMembership) {
       return NextResponse.json(
-        { ok: false, message: "Sem permissao para editar este jogador." },
+        { ok: false, message: "Sem permissão para editar este jogador." },
         { status: 403 }
       )
     }
     if (parsed.data.role) {
       return NextResponse.json(
-        { ok: false, message: "Colaborador nao pode alterar permissao." },
+        { ok: false, message: "Colaborador não pode alterar permissão." },
         { status: 403 }
       )
     }
@@ -309,7 +309,7 @@ export async function PATCH(
     const nextRole = parsed.data.role ?? existing.role
     if (nextRole !== "collaborator") {
       return NextResponse.json(
-        { ok: false, message: "Usuario nao e colaborador." },
+        { ok: false, message: "Usuário não e colaborador." },
         { status: 422 }
       )
     }
@@ -319,7 +319,7 @@ export async function PATCH(
       })
       if (rankingCount !== uniqueCollaboratorRankings.length) {
         return NextResponse.json(
-          { ok: false, message: "Categoria do ranking nao encontrada." },
+          { ok: false, message: "Categoria do ranking não encontrada." },
           { status: 404 }
         )
       }
@@ -351,7 +351,7 @@ export async function PATCH(
     })
     if (rankingCount !== uniquePlayerRankingIds.length) {
       return NextResponse.json(
-        { ok: false, message: "Categoria do ranking nao encontrada." },
+        { ok: false, message: "Categoria do ranking não encontrada." },
         { status: 404 }
       )
     }
@@ -376,7 +376,7 @@ export async function PATCH(
       const parsedDate = new Date(value)
       if (Number.isNaN(parsedDate.getTime())) {
         return NextResponse.json(
-          { ok: false, message: "Data de nascimento invalida." },
+          { ok: false, message: "Data de nascimento inválida." },
           { status: 400 }
         )
       }
@@ -421,7 +421,7 @@ export async function PATCH(
   if (membershipInput) {
     if (!membershipInput.id && !membershipInput.ranking_id) {
       return NextResponse.json(
-        { ok: false, message: "Informe o vinculo a ser atualizado." },
+        { ok: false, message: "Informe o vínculo a ser atualizado." },
         { status: 400 }
       )
     }
@@ -449,13 +449,13 @@ export async function PATCH(
       )
       if (!targetMembership) {
         return NextResponse.json(
-          { ok: false, message: "Vinculo de ranking nao encontrado." },
+          { ok: false, message: "Vínculo de ranking não encontrado." },
           { status: 404 }
         )
       }
       if (!allowedRankingIds.includes(targetMembership.ranking_id)) {
         return NextResponse.json(
-          { ok: false, message: "Sem permissao para este ranking." },
+          { ok: false, message: "Sem permissão para este ranking." },
           { status: 403 }
         )
       }
@@ -466,14 +466,14 @@ export async function PATCH(
       !allowedRankingIds.includes(membershipInput.ranking_id)
     ) {
       return NextResponse.json(
-        { ok: false, message: "Sem permissao para este ranking." },
+        { ok: false, message: "Sem permissão para este ranking." },
         { status: 403 }
       )
     }
 
     if (moveToRankingId && !allowedRankingIds.includes(moveToRankingId)) {
       return NextResponse.json(
-        { ok: false, message: "Sem permissao para este ranking." },
+        { ok: false, message: "Sem permissão para este ranking." },
         { status: 403 }
       )
     }
@@ -508,7 +508,7 @@ export async function PATCH(
       {
         ok: false,
         message:
-          "Nao e possivel enviar ajuste individual de vinculo e lista de categorias ao mesmo tempo.",
+          "Não e possível enviar ajuste individual de vínculo e lista de categorias ao mesmo tempo.",
       },
       { status: 400 }
     )
@@ -524,7 +524,7 @@ export async function PATCH(
     !hasMembershipIntent
   ) {
     return NextResponse.json(
-      { ok: false, message: "Nenhuma alteracao enviada." },
+      { ok: false, message: "Nenhuma alteração enviada." },
       { status: 400 }
     )
   }
@@ -898,13 +898,13 @@ export async function PATCH(
   } catch (error) {
     if (error instanceof Error && error.message === "membership_not_found") {
       return NextResponse.json(
-        { ok: false, message: "Vinculo de ranking nao encontrado." },
+        { ok: false, message: "Vínculo de ranking não encontrado." },
         { status: 404 }
       )
     }
     if (error instanceof Error && error.message === "membership_target_exists") {
       return NextResponse.json(
-        { ok: false, message: "Usuario ja esta vinculado a este ranking." },
+        { ok: false, message: "Usuário já está vinculado a este ranking." },
         { status: 409 }
       )
     }
@@ -916,7 +916,7 @@ export async function PATCH(
     }
 
     return NextResponse.json(
-      { ok: false, message: "Falha ao atualizar usuario." },
+      { ok: false, message: "Falha ao atualizar usuário." },
       { status: 500 }
     )
   }

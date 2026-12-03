@@ -39,7 +39,7 @@ export async function POST(
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -48,7 +48,7 @@ export async function POST(
   const challengeId = Number(id)
   if (!Number.isFinite(challengeId)) {
     return NextResponse.json(
-      { ok: false, message: "Desafio invalido." },
+      { ok: false, message: "Desafio inválido." },
       { status: 400 }
     )
   }
@@ -57,7 +57,7 @@ export async function POST(
   const parsed = resultSchema.safeParse(payload)
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos.", issues: parsed.error.flatten() },
+      { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
       { status: 400 }
     )
   }
@@ -68,7 +68,7 @@ export async function POST(
 
   if (!challenge) {
     return NextResponse.json(
-      { ok: false, message: "Desafio nao encontrado." },
+      { ok: false, message: "Desafio não encontrado." },
       { status: 404 }
     )
   }
@@ -79,7 +79,7 @@ export async function POST(
 
   if (challenge.status === "completed") {
     return NextResponse.json(
-      { ok: false, message: "Resultado ja registrado para este desafio." },
+      { ok: false, message: "Resultado já registrado para este desafio." },
       { status: 422 }
     )
   }
@@ -92,7 +92,7 @@ export async function POST(
 
   if (!isParticipant && !isAdmin) {
     return NextResponse.json(
-      { ok: false, message: "Voce nao pode registrar este resultado." },
+      { ok: false, message: "Você não pode registrar este resultado." },
       { status: 403 }
     )
   }
@@ -119,7 +119,7 @@ export async function POST(
         {
           ok: false,
           message:
-            "Aguarde 5 minutos apos o desafio para registrar o resultado.",
+            "Aguarde 5 minutos após o desafio para registrar o resultado.",
         },
         { status: 422 }
       )
@@ -128,7 +128,7 @@ export async function POST(
 
   if (isAdmin && !["accepted", "scheduled"].includes(challenge.status)) {
     return NextResponse.json(
-      { ok: false, message: "O desafio nao pode receber resultado." },
+      { ok: false, message: "O desafio não pode receber resultado." },
       { status: 422 }
     )
   }
@@ -141,7 +141,7 @@ export async function POST(
 
   if (!doubleWalkover && !data.winner) {
     return NextResponse.json(
-      { ok: false, message: "Resultado invalido: vencedor obrigatorio." },
+      { ok: false, message: "Resultado inválido: vencedor obrigatório." },
       { status: 422 }
     )
   }

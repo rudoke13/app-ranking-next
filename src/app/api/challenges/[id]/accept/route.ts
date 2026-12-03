@@ -10,7 +10,7 @@ export async function POST(
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -19,7 +19,7 @@ export async function POST(
   const challengeId = Number(id)
   if (!Number.isFinite(challengeId)) {
     return NextResponse.json(
-      { ok: false, message: "Desafio invalido." },
+      { ok: false, message: "Desafio inválido." },
       { status: 400 }
     )
   }
@@ -30,7 +30,7 @@ export async function POST(
 
   if (!challenge) {
     return NextResponse.json(
-      { ok: false, message: "Desafio nao encontrado." },
+      { ok: false, message: "Desafio não encontrado." },
       { status: 404 }
     )
   }
@@ -39,7 +39,7 @@ export async function POST(
     {
       ok: false,
       message:
-        "Aceite desativado. O desafio fica valido automaticamente apos 5 minutos.",
+        "Aceite desativado. O desafio fica válido automaticamente após 5 minutos.",
     },
     { status: 422 }
   )

@@ -21,7 +21,7 @@ export async function GET() {
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -93,7 +93,7 @@ export async function POST(request: Request) {
   const parsed = createSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos.", issues: parsed.error.flatten() },
+      { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
       { status: 400 }
     )
   }
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
     }
     if (!allowedRankingIds.includes(requestedRankingId)) {
       return NextResponse.json(
-        { ok: false, message: "Sem permissao para este ranking." },
+        { ok: false, message: "Sem permissão para este ranking." },
         { status: 403 }
       )
     }
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
   const monthKey = monthKeyFromValue(parsed.data.reference_month)
   if (Number.isNaN(monthKey.getTime())) {
     return NextResponse.json(
-      { ok: false, message: "Mes de referencia invalido." },
+      { ok: false, message: "Mês de referência inválido." },
       { status: 400 }
     )
   }

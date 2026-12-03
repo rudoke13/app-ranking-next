@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
   const parsed = createSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos.", issues: parsed.error.flatten() },
+      { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
       { status: 400 }
     )
   }
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
     }
     if (role !== "player" && role !== "member") {
       return NextResponse.json(
-        { ok: false, message: "Colaborador nao pode criar admins." },
+        { ok: false, message: "Colaborador não pode criar admins." },
         { status: 403 }
       )
     }
@@ -121,7 +121,7 @@ export async function POST(request: Request) {
     }
     if (!allowedRankingIds.includes(rankingId)) {
       return NextResponse.json(
-        { ok: false, message: "Sem permissao para este ranking." },
+        { ok: false, message: "Sem permissão para este ranking." },
         { status: 403 }
       )
     }
@@ -138,7 +138,7 @@ export async function POST(request: Request) {
 
   if (!firstName || !lastName) {
     return NextResponse.json(
-      { ok: false, message: "Nome e sobrenome sao obrigatorios." },
+      { ok: false, message: "Nome e sobrenome são obrigatorios." },
       { status: 400 }
     )
   }
@@ -161,7 +161,7 @@ export async function POST(request: Request) {
   const birthDate = birthDateInput ? new Date(birthDateInput) : null
   if (birthDateInput && (!birthDate || Number.isNaN(birthDate.getTime()))) {
     return NextResponse.json(
-      { ok: false, message: "Data de nascimento invalida." },
+      { ok: false, message: "Data de nascimento inválida." },
       { status: 400 }
     )
   }
@@ -169,7 +169,7 @@ export async function POST(request: Request) {
   const existing = await db.users.findUnique({ where: { email } })
   if (existing) {
     return NextResponse.json(
-      { ok: false, message: "Email ja cadastrado." },
+      { ok: false, message: "Email já cadastrado." },
       { status: 409 }
     )
   }
@@ -187,7 +187,7 @@ export async function POST(request: Request) {
       })
       if (rankingCount !== targetRankingIds.length) {
         return NextResponse.json(
-          { ok: false, message: "Ranking nao encontrado." },
+          { ok: false, message: "Ranking não encontrado." },
           { status: 404 }
         )
       }
@@ -201,7 +201,7 @@ export async function POST(request: Request) {
     })
     if (!ranking) {
       return NextResponse.json(
-        { ok: false, message: "Ranking nao encontrado." },
+        { ok: false, message: "Ranking não encontrado." },
         { status: 404 }
       )
     }
@@ -216,7 +216,7 @@ export async function POST(request: Request) {
     })
     if (rankingCount !== uniqueCollaboratorRankings.length) {
       return NextResponse.json(
-        { ok: false, message: "Categoria do ranking nao encontrada." },
+        { ok: false, message: "Categoria do ranking não encontrada." },
         { status: 404 }
       )
     }
@@ -351,13 +351,13 @@ export async function POST(request: Request) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === "P2002") {
         return NextResponse.json(
-          { ok: false, message: "Email ja cadastrado." },
+          { ok: false, message: "Email já cadastrado." },
           { status: 409 }
         )
       }
     }
     return NextResponse.json(
-      { ok: false, message: "Falha ao criar usuario." },
+      { ok: false, message: "Falha ao criar usuário." },
       { status: 500 }
     )
   }
@@ -367,7 +367,7 @@ export async function GET() {
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }

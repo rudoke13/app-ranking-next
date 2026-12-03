@@ -10,7 +10,7 @@ export async function readRegulamentoMarkdown(): Promise<string | null> {
   try {
     return await readFile(REGULAMENTO_PATH, "utf8")
   } catch (error) {
-    console.error("[regulamento] arquivo nao encontrado", error)
+    console.error("[regulamento] arquivo não encontrado", error)
     return null
   }
 }

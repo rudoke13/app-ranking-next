@@ -46,7 +46,7 @@ export async function POST(request: Request) {
 
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos." },
+      { ok: false, message: "Dados inválidos." },
       { status: 400 }
     )
   }
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   const user = await db.users.findUnique({ where: { id: userId } })
   if (!user) {
     return NextResponse.json(
-      { ok: false, message: "Usuario nao encontrado." },
+      { ok: false, message: "Usuário não encontrado." },
       { status: 404 }
     )
   }
@@ -110,7 +110,7 @@ export async function POST(request: Request) {
       const existing = await db.users.findUnique({ where: { email: value } })
       if (existing && existing.id !== user.id) {
         return NextResponse.json(
-          { ok: false, message: "E-mail ja cadastrado." },
+          { ok: false, message: "E-mail já cadastrado." },
           { status: 409 }
         )
       }
@@ -130,7 +130,7 @@ export async function POST(request: Request) {
       const parsedDate = parseDate(parsed.data.birthDate)
       if (!parsedDate) {
         return NextResponse.json(
-          { ok: false, message: "Data invalida." },
+          { ok: false, message: "Data inválida." },
           { status: 400 }
         )
       }
@@ -155,7 +155,7 @@ export async function POST(request: Request) {
     data: {
       message: Object.keys(updates).length
         ? "Perfil atualizado."
-        : "Preferencias atualizadas.",
+        : "Preferências atualizadas.",
     },
   })
 

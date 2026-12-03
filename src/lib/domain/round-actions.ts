@@ -131,13 +131,13 @@ export async function rolloverRound(
 ) {
   const monthStart = toMonthStart(referenceMonth)
   if (Number.isNaN(monthStart.getTime())) {
-    throw new Error("Mes invalido.")
+    throw new Error("Mês inválido.")
   }
   const monthKey = monthKeyFromDate(monthStart)
   if (options?.targetMonth) {
     const diff = monthDiff(monthStart, options.targetMonth)
     if (diff < 1) {
-      throw new Error("O mes de abertura deve ser posterior ao mes atual.")
+      throw new Error("O mês de abertura deve ser posterior ao mês atual.")
     }
   }
   const nextMonth = options?.targetMonth ?? nextActiveMonth(monthStart)
@@ -299,7 +299,7 @@ export async function isMonthSaved(rankingId: number, monthStart: Date) {
 const parseMonth = (referenceMonth: string) => {
   const monthStart = toMonthStart(referenceMonth)
   if (Number.isNaN(monthStart.getTime())) {
-    throw new MonthFlowError("Mes invalido.")
+    throw new MonthFlowError("Mês inválido.")
   }
   return { monthStart, monthKey: monthKeyFromDate(monthStart) }
 }
@@ -312,7 +312,7 @@ const loadMonthCalculation = async (rankingId: number, referenceMonth: string) =
     select: { id: true, slug: true, name: true },
   })
   if (!ranking) {
-    throw new MonthFlowError("Ranking nao encontrado.")
+    throw new MonthFlowError("Ranking não encontrado.")
   }
 
   const memberships = await db.ranking_memberships.findMany({
@@ -458,11 +458,11 @@ const monthLogLines = (calc: MonthCalculation, referenceMonth: string) => {
     ...describeMonthGames(calc.events, { finalPosition: (userId) => positionOf(userId) || null, nameOf: calc.nameOf }),
     ...calc.penalties.map(
       (penalty) =>
-        `${calc.nameOf(penalty.userId)} perdeu ${WALKOVER_PENALTY_POSITIONS} posicoes por ${penaltyReasonText(penalty, referenceMonth)}; termina o mes na posicao ${positionOf(penalty.userId) || "-"}.`
+        `${calc.nameOf(penalty.userId)} perdeu ${WALKOVER_PENALTY_POSITIONS} posições por ${penaltyReasonText(penalty, referenceMonth)}; termina o mês na posição ${positionOf(penalty.userId) || "-"}.`
     ),
     ...calc.autoChallenges.map(
       (challenge) =>
-        `Desafio ${challenge.id}: ${calc.nameOf(challenge.challenger_id)} x ${calc.nameOf(challenge.challenged_id)} sem resultado, registrado como W.O. duplo ao salvar o ranking do mes.`
+        `Desafio ${challenge.id}: ${calc.nameOf(challenge.challenger_id)} x ${calc.nameOf(challenge.challenged_id)} sem resultado, registrado como W.O. duplo ao salvar o ranking do mês.`
     ),
   ]
 }
@@ -528,7 +528,7 @@ export async function saveMonth(
   expectedOrder: number[]
 ) {
   if (!(await isOpenMonth(rankingId, referenceMonth))) {
-    throw new MonthFlowError("Salvar so esta disponivel para o mes aberto.")
+    throw new MonthFlowError("Salvar só está disponível para o mês aberto.")
   }
   // Hora do Salvar ANTES de ler os desafios: o que mudar durante a leitura
   // fica com updated_at depois desta hora e o Fechar mês percebe.
@@ -597,7 +597,7 @@ export async function saveMonth(
             event_type: "updated",
             payload: {
               automatic_double_walkover: true,
-              reason: "Sem resultado quando o ranking do mes foi salvo.",
+              reason: "Sem resultado quando o ranking do mês foi salvo.",
             },
             created_by: actorId,
           },
@@ -648,7 +648,7 @@ export async function saveMonth(
 
 export async function restoreMonth(rankingId: number, referenceMonth: string) {
   if (!(await isOpenMonth(rankingId, referenceMonth))) {
-    throw new MonthFlowError("Restaurar so esta disponivel para o mes aberto.")
+    throw new MonthFlowError("Restaurar só está disponível para o mês aberto.")
   }
   const { monthKey } = parseMonth(referenceMonth)
 

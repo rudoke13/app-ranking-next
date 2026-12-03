@@ -35,7 +35,7 @@ export default function ResetPasswordForm() {
     setMessage(null)
 
     if (!token) {
-      setError("Token invalido ou ausente.")
+      setError("Token inválido ou ausente.")
       setLoading(false)
       return
     }
@@ -47,7 +47,7 @@ export default function ResetPasswordForm() {
     }
 
     if (password !== confirm) {
-      setError("Senha e confirmacao nao conferem.")
+      setError("Senha e confirmação não conferem.")
       setLoading(false)
       return
     }
@@ -61,7 +61,7 @@ export default function ResetPasswordForm() {
     const payload = await response.json().catch(() => null)
 
     if (!response.ok || !payload?.ok) {
-      setError(payload?.message ?? "Nao foi possivel atualizar.")
+      setError(payload?.message ?? "Não foi possível atualizar.")
       setLoading(false)
       return
     }

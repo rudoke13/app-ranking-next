@@ -21,7 +21,7 @@ export async function PATCH(
   const session = await getSessionFromCookies()
   if (!hasAdminAccess(session)) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -30,7 +30,7 @@ export async function PATCH(
   const rankingId = Number(id)
   if (!Number.isFinite(rankingId)) {
     return NextResponse.json(
-      { ok: false, message: "Ranking invalido." },
+      { ok: false, message: "Ranking inválido." },
       { status: 400 }
     )
   }
@@ -39,7 +39,7 @@ export async function PATCH(
   const parsed = patchSchema.safeParse(payload)
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos.", issues: parsed.error.flatten() },
+      { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
       { status: 400 }
     )
   }
@@ -50,7 +50,7 @@ export async function PATCH(
 
   if (!existing) {
     return NextResponse.json(
-      { ok: false, message: "Ranking nao encontrado." },
+      { ok: false, message: "Ranking não encontrado." },
       { status: 404 }
     )
   }

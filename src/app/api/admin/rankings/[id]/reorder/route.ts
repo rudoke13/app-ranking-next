@@ -28,7 +28,7 @@ export async function POST(
     const session = await getSessionFromCookies()
     if (!session) {
       return NextResponse.json(
-        { ok: false, message: "Nao autorizado." },
+        { ok: false, message: "Não autorizado." },
         { status: 401 }
       )
     }
@@ -44,7 +44,7 @@ export async function POST(
     const rankingId = Number(id)
     if (!Number.isFinite(rankingId)) {
       return NextResponse.json(
-        { ok: false, message: "Ranking invalido." },
+        { ok: false, message: "Ranking inválido." },
         { status: 400 }
       )
     }
@@ -52,7 +52,7 @@ export async function POST(
     const canManage = await canManageRanking(session, rankingId)
     if (!canManage) {
       return NextResponse.json(
-        { ok: false, message: "Sem permissao para este ranking." },
+        { ok: false, message: "Sem permissão para este ranking." },
         { status: 403 }
       )
     }
@@ -61,7 +61,7 @@ export async function POST(
     const parsed = bodySchema.safeParse(payload)
     if (!parsed.success) {
       return NextResponse.json(
-        { ok: false, message: "Dados invalidos.", issues: parsed.error.flatten() },
+        { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
         { status: 400 }
       )
     }
@@ -94,7 +94,7 @@ export async function POST(
 
     if (orderedIds.length !== activeMembers.length) {
       return NextResponse.json(
-        { ok: false, message: "Quantidade de jogadores invalida." },
+        { ok: false, message: "Quantidade de jogadores inválida." },
         { status: 422 }
       )
     }
@@ -103,7 +103,7 @@ export async function POST(
     for (const userId of orderedIds) {
       if (!activeUserIds.has(userId)) {
         return NextResponse.json(
-          { ok: false, message: "Jogador nao pertence ao ranking." },
+          { ok: false, message: "Jogador não pertence ao ranking." },
           { status: 422 }
         )
       }
@@ -197,7 +197,7 @@ export async function POST(
 
     return NextResponse.json({
       ok: true,
-      data: { message: "Posicoes atualizadas com sucesso." },
+      data: { message: "Posições atualizadas com sucesso." },
     })
   } catch (error) {
     return NextResponse.json(
@@ -206,7 +206,7 @@ export async function POST(
         message:
           error instanceof Error
             ? error.message
-            : "Nao foi possivel salvar a ordenacao manual.",
+            : "Não foi possível salvar a ordenação manual.",
       },
       { status: 500 }
     )

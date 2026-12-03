@@ -14,7 +14,7 @@ export default function MaintenanceView({
 }: MaintenanceViewProps) {
   const description =
     message?.trim() ||
-    "Estamos em manutencao para melhorar o aplicativo. Volte em alguns minutos."
+    "Estamos em manutenção para melhorar o aplicativo. Volte em alguns minutos."
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-6 py-12 text-foreground">

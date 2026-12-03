@@ -19,8 +19,8 @@ export function accessBlockReason(input: { lastGameAt: Date | null; now: Date })
   const availableFrom = addMonthsUtc(input.lastGameAt, ACCESS_COOLDOWN_MONTHS)
   if (input.now >= availableFrom) return null
   return (
-    `Jogou neste ranking nos ultimos ${ACCESS_COOLDOWN_MONTHS} meses (ultimo jogo em ${formatDatePt(input.lastGameAt)}). ` +
-    `O desafio de acesso so pode ser ligado a partir de ${formatDatePt(availableFrom)}.`
+    `Jogou neste ranking nos últimos ${ACCESS_COOLDOWN_MONTHS} meses (último jogo em ${formatDatePt(input.lastGameAt)}). ` +
+    `O desafio de acesso só pode ser ligado a partir de ${formatDatePt(availableFrom)}.`
   )
 }
 

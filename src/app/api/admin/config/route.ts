@@ -104,7 +104,7 @@ export async function GET(request: Request) {
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -124,7 +124,7 @@ export async function GET(request: Request) {
 
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Filtros invalidos." },
+      { ok: false, message: "Filtros inválidos." },
       { status: 400 }
     )
   }
@@ -148,7 +148,7 @@ export async function GET(request: Request) {
 
     if (!rankingId || !allowedRankingIds.includes(rankingId)) {
       return NextResponse.json(
-        { ok: false, message: "Sem permissao para este ranking." },
+        { ok: false, message: "Sem permissão para este ranking." },
         { status: 403 }
       )
     }
@@ -167,7 +167,7 @@ export async function GET(request: Request) {
   const monthStart = toMonthStartLocal(monthValue)
   if (Number.isNaN(monthKey.getTime()) || Number.isNaN(monthStart.getTime())) {
     return NextResponse.json(
-      { ok: false, message: "Mes invalido." },
+      { ok: false, message: "Mês inválido." },
       { status: 400 }
     )
   }
@@ -217,7 +217,7 @@ export async function PATCH(request: Request) {
   const session = await getSessionFromCookies()
   if (!session) {
     return NextResponse.json(
-      { ok: false, message: "Nao autorizado." },
+      { ok: false, message: "Não autorizado." },
       { status: 401 }
     )
   }
@@ -234,7 +234,7 @@ export async function PATCH(request: Request) {
 
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, message: "Dados invalidos.", issues: parsed.error.flatten() },
+      { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
       { status: 400 }
     )
   }
@@ -248,7 +248,7 @@ export async function PATCH(request: Request) {
 
   if (!roundOpen || !roundClose || !blueOpen || !blueClose || !openStart || !openEnd) {
     return NextResponse.json(
-      { ok: false, message: "Datas invalidas." },
+      { ok: false, message: "Datas inválidas." },
       { status: 400 }
     )
   }
@@ -272,7 +272,7 @@ export async function PATCH(request: Request) {
 
     if (!allowedRankingIds.includes(rankingId)) {
       return NextResponse.json(
-        { ok: false, message: "Sem permissao para este ranking." },
+        { ok: false, message: "Sem permissão para este ranking." },
         { status: 403 }
       )
     }
@@ -296,7 +296,7 @@ export async function PATCH(request: Request) {
   const monthStartLocal = monthStartLocalFromValue(referenceMonthValue)
   if (Number.isNaN(monthKey.getTime()) || Number.isNaN(monthStartLocal.getTime())) {
     return NextResponse.json(
-      { ok: false, message: "Mes invalido." },
+      { ok: false, message: "Mês inválido." },
       { status: 400 }
     )
   }
@@ -317,7 +317,7 @@ export async function PATCH(request: Request) {
 
   if (openStart <= blueClose) {
     return NextResponse.json(
-      { ok: false, message: "Desafios livres devem iniciar apos o ponto azul." },
+      { ok: false, message: "Desafios livres devem iniciar após o ponto azul." },
       { status: 422 }
     )
   }
@@ -331,7 +331,7 @@ export async function PATCH(request: Request) {
 
   if (roundClose <= roundOpen || roundClose <= openStart) {
     return NextResponse.json(
-      { ok: false, message: "Encerramento da rodada deve ser posterior ao inicio." },
+      { ok: false, message: "Encerramento da rodada deve ser posterior ao início." },
       { status: 422 }
     )
   }

@@ -168,7 +168,7 @@ export default function AdminConfiguracoesPage() {
       maintenanceEnabled: response.data.maintenanceEnabled ?? false,
       maintenanceMessage: response.data.maintenanceMessage ?? "",
     })
-    setSuccess("Configuracoes salvas com sucesso.")
+    setSuccess("Configurações salvas com sucesso.")
     setSaving(false)
   }
 
@@ -209,7 +209,7 @@ export default function AdminConfiguracoesPage() {
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      setError("A imagem deve ter no maximo 2MB.")
+      setError("A imagem deve ter no máximo 2MB.")
       return
     }
 
@@ -233,7 +233,7 @@ export default function AdminConfiguracoesPage() {
 
       if (!presignResponse.ok || !presignData?.ok) {
         throw new Error(
-          presignData?.message ?? "Nao foi possivel gerar o link de upload."
+          presignData?.message ?? "Não foi possível gerar o link de upload."
         )
       }
 
@@ -484,7 +484,7 @@ export default function AdminConfiguracoesPage() {
   return (
     <div className="space-y-6">
       <SectionTitle
-        title="Configuracoes do aplicativo"
+        title="Configurações do aplicativo"
         subtitle="Personalize o app e as categorias"
       />
 
@@ -535,7 +535,7 @@ export default function AdminConfiguracoesPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Modo manutencao</CardTitle>
+                  <CardTitle className="text-base">Modo manutenção</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -557,11 +557,11 @@ export default function AdminConfiguracoesPage() {
                         }))
                       }
                     >
-                      {settings.maintenanceEnabled ? "Em manutencao" : "Ativo"}
+                      {settings.maintenanceEnabled ? "Em manutenção" : "Ativo"}
                     </Button>
                   </div>
                   <div className="space-y-2">
-                    <Label>Mensagem de manutencao</Label>
+                    <Label>Mensagem de manutenção</Label>
                     <textarea
                       className="min-h-[96px] w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground shadow-sm"
                       value={settings.maintenanceMessage ?? ""}
@@ -578,7 +578,7 @@ export default function AdminConfiguracoesPage() {
 
               <div className="flex justify-end">
                 <Button onClick={handleSave} disabled={saving}>
-                  {saving ? "Salvando..." : "Salvar configuracoes"}
+                  {saving ? "Salvando..." : "Salvar configurações"}
                 </Button>
               </div>
             </TabsContent>
@@ -598,7 +598,7 @@ export default function AdminConfiguracoesPage() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>Descricao</Label>
+                      <Label>Descrição</Label>
                       <Input
                         value={createDescription}
                         onChange={(event) =>
@@ -640,7 +640,7 @@ export default function AdminConfiguracoesPage() {
                               />
                             </div>
                             <div className="space-y-1">
-                              <Label className="text-xs">Descricao</Label>
+                              <Label className="text-xs">Descrição</Label>
                               <Input
                                 value={editDescription}
                                 onChange={(event) =>
@@ -658,7 +658,7 @@ export default function AdminConfiguracoesPage() {
                               {ranking.name}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              {ranking.description ?? "Sem descricao"}
+                              {ranking.description ?? "Sem descrição"}
                             </p>
                             <p className="text-[11px] text-muted-foreground">
                               slug: {ranking.slug}
@@ -697,7 +697,7 @@ export default function AdminConfiguracoesPage() {
                         >
                           {ranking.onlyForEnrolledPlayers
                             ? "Mostrar para todos"
-                            : "Mostrar so para inscritos"}
+                            : "Mostrar só para inscritos"}
                         </Button>
                         <Button
                           type="button"

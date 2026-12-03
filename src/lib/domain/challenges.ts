@@ -233,7 +233,7 @@ export function toWindowState(
       canChallenge: false,
       requiresBlue: false,
       requiresRegular: false,
-      message: "Periodo da rodada encerrado.",
+      message: "Período da rodada encerrado.",
       unlockAt: null,
       ...window,
     }
@@ -260,7 +260,7 @@ export function toWindowState(
       canChallenge: true,
       requiresBlue: true,
       requiresRegular: false,
-      message: "Periodo exclusivo para ponto azul.",
+      message: "Período exclusivo para ponto azul.",
       unlockAt: window.openStart,
       ...window,
     }

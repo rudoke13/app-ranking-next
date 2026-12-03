@@ -61,7 +61,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
         return
       }
       if (password !== confirm) {
-        setError("Senha e confirmacao nao conferem.")
+        setError("Senha e confirmação não conferem.")
         return
       }
     }
@@ -98,7 +98,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
     const data = await response.json().catch(() => null)
 
     if (!response.ok || !data?.ok) {
-      setError(data?.message ?? "Nao foi possivel atualizar o perfil.")
+      setError(data?.message ?? "Não foi possível atualizar o perfil.")
       setIsSaving(false)
       return
     }
@@ -165,7 +165,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
             <CardTitle>Perfil</CardTitle>
             <CardDescription>
               {isEditing
-                ? "Atualize suas informacoes basicas."
+                ? "Atualize suas informações basicas."
                 : "Clique em editar para alterar seus dados."}
             </CardDescription>
           </div>
@@ -240,7 +240,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
               <div className="space-y-1">
                 <h3 className="text-base font-semibold text-foreground">Senha</h3>
                 <p className="text-sm text-muted-foreground">
-                  Deixe a nova senha em branco se nao quiser alterar. Para
+                  Deixe a nova senha em branco se não quiser alterar. Para
                   trocar a senha ou o e-mail, informe a senha atual.
                 </p>
               </div>
