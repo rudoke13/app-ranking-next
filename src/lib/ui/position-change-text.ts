@@ -112,7 +112,13 @@ export function describePositionChange(
   return {
     summary: summaryOf(change),
     delta: change.startPosition === null ? null : change.startPosition - change.endPosition,
-    own: own.length ? own : ["Não jogou neste mês."],
+    own: own.length
+      ? own
+      : [
+          change.movedWithoutGame
+            ? "Mudança sem jogo no mês (licença ou ajuste da administração)."
+            : "Não jogou neste mês.",
+        ],
     passedAhead: limited(change.passedAhead, context.nameOf),
     fellBehind: limited(change.fellBehind, context.nameOf),
     showRule: change.passedAhead.some((player) => player.reason.kind === "won"),

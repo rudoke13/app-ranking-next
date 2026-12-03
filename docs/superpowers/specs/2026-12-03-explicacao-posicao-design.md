@@ -82,6 +82,8 @@ O header:
 
 - **Listas longas:** no máximo 5 nomes em cada lista, depois "e mais N".
 - **Mudança que nenhum jogo explica:** licença, saída ou ajuste do admin depois do Salvar. A pessoa aparece com "sem jogo no mês (licença ou ajuste da administração)". Quem entrou ou saiu do ranking leva "entrou no ranking" ou "saiu do ranking". O app não guarda quando cada licença começou, por isso o texto é genérico.
+- **O próprio jogador mudou sem jogo** (entrou ou voltou de licença, ou foi ajustado pelo admin), achado na revisão final: a explicação diz "Mudança sem jogo no mês (licença ou ajuste da administração)." e as listas ficam vazias, para não culpar quem passou. Entre quem não jogou no mês, a ordem só muda por licença ou ajuste. Por isso, se o jogador sem jogo saiu dessa ordem, foi ele quem se mexeu. Se foi outra pessoa, ela aparece na lista com "sem jogo no mês". Nos dados reais de setembro a novembro de 2026 (597 explicações), nenhum caso assim.
+- **Dashboard sem posição de início gravada no último mês salvo:** nada aparece (antes diria "entrou no ranking" para todos).
 - **Desafio de acesso que perdeu:** o texto é o mesmo de "desafiou e perdeu". O header já mostra a posição final.
 - **"Mês salvo":** existe a posição de fim do mês, ou seja, depois do Salvar. É a mesma referência que o card de W.O. do Perfil usa.
 - **Dashboard:** usa o último mês salvo da categoria que está na tela. O "Ver por quê" busca o histórico daquele mês só quando alguém clica, para não deixar a abertura do Dashboard mais lenta.

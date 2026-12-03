@@ -44,6 +44,9 @@ export type PositionChange = {
   ownGames: OwnGame[]
   passedAhead: CrossedPlayer[]
   fellBehind: CrossedPlayer[]
+  // Não jogou e mudou por conta própria (licença ou ajuste da administração):
+  // quem cruzou não explica a mudança, e as listas ficam vazias.
+  movedWithoutGame: boolean
 }
 
 const lostGame = (game: MonthGame, userId: number) =>
@@ -80,6 +83,36 @@ const ownOutcome = (game: MonthGame, userId: number): OwnGame["outcome"] => {
   return won ? "won" : "lost"
 }
 
+// Entre quem não jogou no mês, a ordem só muda por licença ou ajuste da
+// administração: os jogos dos outros empurram essas pessoas juntas. Se o jogador
+// ficou fora da maior sequência que manteve a ordem, foi ele quem se mexeu.
+const movedOutsideGames = (
+  userId: number,
+  start: Map<number, number>,
+  end: Map<number, number>,
+  games: MonthGame[]
+) => {
+  const played = new Set(games.flatMap((game) => [game.challengerId, game.challengedId]))
+  const ends = [...start]
+    .filter(([id]) => !played.has(id) && end.has(id))
+    .sort((a, b) => a[1] - b[1])
+    .map(([id]) => ({ id, end: end.get(id) as number }))
+  const before = ends.map(() => 1)
+  const after = ends.map(() => 1)
+  for (let i = 0; i < ends.length; i++) {
+    for (let j = 0; j < i; j++) {
+      if (ends[j].end < ends[i].end) before[i] = Math.max(before[i], before[j] + 1)
+    }
+  }
+  for (let i = ends.length - 1; i >= 0; i--) {
+    for (let j = i + 1; j < ends.length; j++) {
+      if (ends[j].end > ends[i].end) after[i] = Math.max(after[i], after[j] + 1)
+    }
+  }
+  const me = ends.findIndex((entry) => entry.id === userId)
+  return me >= 0 && before[me] + after[me] - 1 < Math.max(...before)
+}
+
 const byStart = (a: CrossedPlayer, b: CrossedPlayer) =>
   (a.startPosition ?? Number.MAX_SAFE_INTEGER) - (b.startPosition ?? Number.MAX_SAFE_INTEGER) ||
   a.userId - b.userId
@@ -106,8 +139,10 @@ export function explainPositionChange(input: {
     }
   })
 
-  if (startPosition === null) {
-    return { userId, startPosition, endPosition, ownGames, passedAhead: [], fellBehind: [] }
+  const nobodyExplains = { userId, startPosition, endPosition, ownGames, passedAhead: [], fellBehind: [] }
+  if (startPosition === null) return { ...nobodyExplains, movedWithoutGame: false }
+  if (!myGames.length && movedOutsideGames(userId, start, end, games)) {
+    return { ...nobodyExplains, movedWithoutGame: true }
   }
 
   const opponents = new Set(myGames.map((game) => opponentOf(game, userId)))
@@ -172,5 +207,6 @@ export function explainPositionChange(input: {
     ownGames,
     passedAhead: passedAhead.sort(byStart),
     fellBehind: fellBehind.sort(byStart),
+    movedWithoutGame: false,
   }
 }

@@ -9,7 +9,11 @@ import {
 import { dashboardMonthRange, openRoundQuery } from "@/lib/domain/dashboard-round"
 import { db } from "@/lib/db"
 import { rankingUpdatedAtQuery } from "@/lib/domain/ranking-updated-at"
-import type { LastMonthChange } from "@/lib/ui/position-change-label"
+import {
+  lastMonthChangeFromRow,
+  type LastMonthChange,
+  type LastMonthChangeRow,
+} from "@/lib/ui/position-change-label"
 
 const formatName = (first?: string | null, last?: string | null, nickname?: string | null) => {
   const full = `${first ?? ""} ${last ?? ""}`.trim()
@@ -337,13 +341,6 @@ export async function GET(request: Request) {
     my_pending_month_count: unknown
   }
 
-  // Item 4: início e fim do jogador no último mês salvo da categoria.
-  type LastMonthChangeRow = {
-    month: string | null
-    start_position: unknown
-    end_position: unknown
-  }
-
   const statsQueryStartedAt = performance.now()
   const statsPromise = membership
     ? Promise.all([
@@ -411,6 +408,7 @@ export async function GET(request: Request) {
         db.ranking_snapshots.aggregate(
           rankingUpdatedAtQuery(membership.ranking_id)
         ),
+        // Item 4: início e fim do jogador no último mês salvo da categoria.
         db.$queryRaw<LastMonthChangeRow[]>`
           WITH last AS (
             SELECT MAX(round_month) AS month_key
@@ -420,6 +418,13 @@ export async function GET(request: Request) {
           )
           SELECT
             to_char(last.month_key, 'YYYY-MM') AS month,
+            EXISTS (
+              SELECT 1
+              FROM ranking_snapshots st
+              WHERE st.ranking_id = ${membership.ranking_id}
+                AND st.round_month = last.month_key
+                AND st.snapshot_type = 'start'
+            ) AS has_start,
             s.position AS start_position,
             e.position AS end_position
           FROM last
@@ -470,15 +475,7 @@ export async function GET(request: Request) {
   if (membership && statsPayload) {
     const [statsRows, suspendedRows, lastSnapshot, lastChangeRows] = statsPayload
     rankingUpdatedAt = lastSnapshot._max.created_at ?? null
-    const lastChange = lastChangeRows[0]
-    if (lastChange?.month && lastChange.end_position !== null) {
-      lastMonthChange = {
-        month: lastChange.month,
-        startPosition:
-          lastChange.start_position === null ? null : Number(lastChange.start_position),
-        endPosition: Number(lastChange.end_position),
-      }
-    }
+    lastMonthChange = lastMonthChangeFromRow(lastChangeRows[0])
     const stats = statsRows[0]
 
     activePlayers = toCount(stats?.active_players)

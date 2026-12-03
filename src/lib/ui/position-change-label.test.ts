@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { lastMonthChangeLabel } from "./position-change-label"
+import { lastMonthChangeFromRow, lastMonthChangeLabel } from "./position-change-label"
 
 // Item 4: o quadro "Sua posição" do Dashboard mostra a variação do último mês salvo.
 test("caiu: vermelho e com 'Ver por quê'", () => {
@@ -31,4 +31,18 @@ test("manteve ou entrou: neutro e sem explicação", () => {
 
 test("sem mês salvo ou fora dele: nada", () => {
   assert.equal(lastMonthChangeLabel(null), null)
+})
+
+test("linha do banco: mês salvo sem posição de início gravada não vira 'entrou no ranking'", () => {
+  const row = { month: "2026-11", has_start: true, start_position: 15, end_position: 17 }
+  assert.deepEqual(lastMonthChangeFromRow(row), { month: "2026-11", startPosition: 15, endPosition: 17 })
+  assert.deepEqual(lastMonthChangeFromRow({ ...row, start_position: null }), {
+    month: "2026-11",
+    startPosition: null,
+    endPosition: 17,
+  })
+  assert.equal(lastMonthChangeFromRow({ ...row, has_start: false, start_position: null }), null)
+  assert.equal(lastMonthChangeFromRow({ ...row, end_position: null }), null)
+  assert.equal(lastMonthChangeFromRow({ ...row, month: null }), null)
+  assert.equal(lastMonthChangeFromRow(undefined), null)
 })

@@ -127,6 +127,41 @@ test("sem posição de início no mês, ou jogador fora do fim: null", () => {
   )
 })
 
+test("entrou em licença: mudou sem jogo e não culpa quem passou", () => {
+  // O 2 foi para o fim (licença) e o 7 venceu o 5. Para o 2, ninguém da lista
+  // explica a queda. Para o 6, que não se mexeu, o 2 é quem caiu para trás sem jogo.
+  const input = {
+    start: ids(8),
+    end: positions({ 1: 1, 3: 2, 4: 3, 7: 4, 5: 5, 6: 6, 8: 7, 2: 8 }),
+    games: [game(7, 5, "challenger_win")],
+  }
+  const two = explainPositionChange({ ...input, userId: 2 })
+  assert.equal(two?.movedWithoutGame, true)
+  assert.deepEqual(two?.passedAhead, [])
+  assert.deepEqual(two?.fellBehind, [])
+
+  const six = explainPositionChange({ ...input, userId: 6 })
+  assert.equal(six?.movedWithoutGame, false)
+  assert.deepEqual(six?.passedAhead, [
+    { userId: 7, startPosition: 7, reason: { kind: "won", opponentId: 5, opponentStart: 5 } },
+  ])
+  assert.deepEqual(six?.fellBehind, [{ userId: 2, startPosition: 2, reason: { kind: "other" } }])
+})
+
+test("dois acima entraram em licença: quem subiu sem jogo lista os dois", () => {
+  const change = explainPositionChange({
+    userId: 4,
+    start: ids(6),
+    end: positions({ 3: 1, 4: 2, 5: 3, 6: 4, 1: 5, 2: 6 }),
+    games: [],
+  })
+  assert.equal(change?.movedWithoutGame, false)
+  assert.deepEqual(change?.fellBehind, [
+    { userId: 1, startPosition: 1, reason: { kind: "other" } },
+    { userId: 2, startPosition: 2, reason: { kind: "other" } },
+  ])
+})
+
 test("vencedor não lista quem passou ao vencer, mesmo que tenha perdido o próprio jogo", () => {
   // O 7 venceu o 3. O 5, entre os dois, também perdeu o jogo dele: foi passado
   // pela vitória do 7 e fica de fora. O 2, acima do 3, perdeu e caiu para trás do

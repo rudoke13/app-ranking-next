@@ -17,6 +17,7 @@ const change = (overrides: Partial<PositionChange> = {}): PositionChange => ({
   ownGames: [],
   passedAhead: [],
   fellBehind: [],
+  movedWithoutGame: false,
   ...overrides,
 })
 
@@ -37,6 +38,12 @@ test("resumo: caiu, subiu, manteve e entrou", () => {
 
 test("não jogou: uma linha só", () => {
   assert.deepEqual(describePositionChange(change(), context).own, ["Não jogou neste mês."])
+})
+
+test("mudou sem jogo (licença ou ajuste): diz isso, sem culpar ninguém", () => {
+  const text = describePositionChange(change({ endPosition: 100, movedWithoutGame: true }), context)
+  assert.deepEqual(text.own, ["Mudança sem jogo no mês (licença ou ajuste da administração)."])
+  assert.deepEqual(text.passedAhead, { items: [], more: 0 })
 })
 
 test("jogos próprios: um texto por caso, inclusive dois jogos no mês", () => {
