@@ -5,6 +5,8 @@ import {
   bluePointUsersOfMonth,
   estimatedSourceMonth,
   listPastMonths,
+  monthChangeBadge,
+  pastMonthNotice,
   pastMonthRows,
 } from "./ranking-past-months"
 
@@ -61,4 +63,35 @@ test("ponto azul do mês: só quem tem registro naquele mês", () => {
   ]
   assert.deepEqual([...bluePointUsersOfMonth(rows, "2026-11")], [7])
   assert.equal(bluePointUsersOfMonth(rows, "2026-12").size, 0)
+})
+
+test("seta na linha do jogador: subiu, caiu, novo; sem variação, nada", () => {
+  assert.deepEqual(monthChangeBadge({ startPosition: 3, delta: 2, isNew: false }), {
+    text: "▲2",
+    label: "subiu 2 no mês",
+    tone: "up",
+  })
+  assert.deepEqual(monthChangeBadge({ startPosition: 1, delta: -1, isNew: false }), {
+    text: "▼1",
+    label: "caiu 1 no mês",
+    tone: "down",
+  })
+  assert.deepEqual(monthChangeBadge({ startPosition: null, delta: null, isNew: true }), {
+    text: "novo",
+    label: "entrou no mês",
+    tone: "new",
+  })
+  assert.equal(monthChangeBadge({ startPosition: 4, delta: 0, isNew: false }), null)
+  assert.equal(monthChangeBadge(null), null)
+})
+
+test("aviso do mês passado: fechamento ou estimado, sempre só consulta", () => {
+  assert.equal(
+    pastMonthNotice("2026-11", false),
+    "Ranking de novembro/2026 · posições do fechamento · só consulta"
+  )
+  assert.equal(
+    pastMonthNotice("2025-10", true),
+    "Ranking de outubro/2025 · estimado: posições do início do mês seguinte · só consulta"
+  )
 })

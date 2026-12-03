@@ -43,6 +43,12 @@ import { formatMonthYearPt, shiftMonthValue } from "@/lib/date"
 import { accessApplies } from "@/lib/domain/access-rules"
 import { pickInitialRankingId } from "@/lib/domain/dashboard-categories"
 import { splitPreviewRows } from "@/lib/domain/month-flow"
+import {
+  monthChangeBadge,
+  monthSlashYear,
+  pastMonthNotice,
+  type MonthChangeBadge,
+} from "@/lib/domain/ranking-past-months"
 import type { MonthPreview } from "@/lib/domain/round-actions"
 import { cn } from "@/lib/utils"
 import { savedMonthBlockReason } from "@/lib/domain/challenge-month"
@@ -113,6 +119,8 @@ type PlayerItem = {
   isAccessChallenge: boolean
   isSuspended: boolean
   summary: PlayerSummary | null
+  // Item 2.3: só nos meses passados (posição de início → fechamento)
+  monthChange?: { startPosition: number | null; delta: number | null; isNew: boolean } | null
 }
 
 type PlayersResponse = {
@@ -122,9 +130,10 @@ type PlayersResponse = {
   canManage?: boolean
   canManageAll?: boolean
   ranking: RankingItem
-  month: { value: string; label: string; saved?: boolean }
+  month: { value: string; label: string; saved?: boolean; isPast?: boolean; estimated?: boolean }
   currentMonth?: string
   months?: string[]
+  estimatedMonths?: string[]
   accessThreshold: number | null
   maxPositionsUp?: number
   challengeWindow: {
@@ -312,6 +321,7 @@ type ActivePlayerCardView = {
   showCountdown: boolean
   showAdminEdit: boolean
   cardClassName: string
+  monthChange: MonthChangeBadge | null
 }
 
 const RankingCategoryCard = memo(function RankingCategoryCard({
@@ -369,6 +379,8 @@ const RankingCategoryCard = memo(function RankingCategoryCard({
 type RankingPlayerCardProps = {
   row: ActivePlayerCardView
   isSelected: boolean
+  // "Ir para minha posição": destaque por 2 segundos
+  isHighlighted: boolean
   editing: boolean
   isDragging: boolean
   isActionLoading: boolean
@@ -388,6 +400,7 @@ const RankingPlayerCard = memo(
   function RankingPlayerCard({
     row,
     isSelected,
+    isHighlighted,
     editing,
     isDragging,
     isActionLoading,
@@ -413,8 +426,8 @@ const RankingPlayerCard = memo(
         } py-2 sm:py-6 [content-visibility:auto] [contain-intrinsic-size:120px] ${row.cardClassName} ${
           isDragging ? "ring-2 ring-primary/30 opacity-70" : ""
         } ${isSelected ? "ring-2 ring-primary/40 border-primary/60" : ""} ${
-          !isSelected && !isDragging ? "ring-0" : ""
-        }`}
+          isHighlighted ? "ring-2 ring-primary border-primary" : ""
+        } ${!isSelected && !isDragging && !isHighlighted ? "ring-0" : ""}`}
         draggable={editing}
         onDragStart={(event) => onDragStart(event, row.player.userId)}
         onDragOver={onDragOver}
@@ -504,6 +517,22 @@ const RankingPlayerCard = memo(
                 <p className="truncate text-[12px] font-semibold text-foreground sm:text-sm sm:whitespace-normal">
                   {row.name}
                 </p>
+                {row.monthChange ? (
+                  <span
+                    className={cn(
+                      "shrink-0 text-[11px] font-semibold sm:text-xs",
+                      row.monthChange.tone === "up"
+                        ? "text-success"
+                        : row.monthChange.tone === "down"
+                        ? "text-destructive"
+                        : "text-muted-foreground"
+                    )}
+                    aria-label={row.monthChange.label}
+                    title={row.monthChange.label}
+                  >
+                    {row.monthChange.text}
+                  </span>
+                ) : null}
               </div>
               {row.statusBadges.length ? (
                 <div className="flex flex-wrap gap-1.5">
@@ -577,6 +606,7 @@ const RankingPlayerCard = memo(
   (prev, next) =>
     prev.row === next.row &&
     prev.isSelected === next.isSelected &&
+    prev.isHighlighted === next.isHighlighted &&
     prev.editing === next.editing &&
     prev.isDragging === next.isDragging &&
     prev.isActionLoading === next.isActionLoading &&
@@ -601,6 +631,7 @@ export default function RankingList() {
   const [reorderLoading, setReorderLoading] = useState(false)
   const [draggingId, setDraggingId] = useState<number | null>(null)
   const [adminMonth, setAdminMonth] = useState("")
+  const [highlightedUserId, setHighlightedUserId] = useState<number | null>(null)
   const [nextRoundMonth, setNextRoundMonth] = useState("")
   const [adminActionError, setAdminActionError] = useState<string | null>(null)
   const [adminActionSuccess, setAdminActionSuccess] = useState<string | null>(null)
@@ -928,6 +959,8 @@ export default function RankingList() {
   const requestedMonthValue = playersData?.month?.value ?? ""
   const selectedAdminMonth = adminMonth || requestedMonthValue
   const isOpenMonthSelected = !openMonthValue || selectedAdminMonth === openMonthValue
+  // Item 2.3: mês passado é só consulta (sem Desafiar e sem contagem).
+  const isPastMonth = Boolean(playersData?.month?.isPast)
   const canRestore = Boolean(selectedAdminMonth) && isOpenMonthSelected
   const canCloseMonth = Boolean(selectedAdminMonth) && isOpenMonthSelected
   // Fluxo do mês: Atualizar (prévia) → Salvar → ajustes manuais → Fechar mes.
@@ -1673,7 +1706,7 @@ export default function RankingList() {
       }
 
       const isSelf = player.userId === (playersData?.viewerId ?? 0)
-      const showChallenge = !editing
+      const showChallenge = !editing && !isPastMonth
       const isBluePhase = effectivePhase === "blue"
       const isOpenPhase = effectivePhase === "open"
       const typeAllowed = viewerIsSuspended
@@ -1745,11 +1778,13 @@ export default function RankingList() {
         showCountdown,
         showAdminEdit: canManage && !editing,
         cardClassName: `${rowTone} ${blueHighlight}`,
+        monthChange: isPastMonth ? monthChangeBadge(player.monthChange) : null,
       } satisfies ActivePlayerCardView
     })
   }, [
     deferredActivePlayers,
     canManage,
+    isPastMonth,
     clientCanChallenge,
     editing,
     effectivePhase,
@@ -1773,6 +1808,7 @@ export default function RankingList() {
           key={row.player.userId}
           row={row}
           isSelected={selectedPlayerId === row.player.userId}
+          isHighlighted={highlightedUserId === row.player.userId}
           editing={editing}
           isDragging={draggingId === row.player.userId}
           isActionLoading={actionLoading === row.player.userId}
@@ -1804,6 +1840,7 @@ export default function RankingList() {
       handleDragStart,
       openEditModal,
       selectedPlayerId,
+      highlightedUserId,
     ]
   )
 
@@ -1835,7 +1872,26 @@ export default function RankingList() {
     document
       .querySelector(`[data-ranking-user="${viewerId}"]`)
       ?.scrollIntoView({ behavior: "smooth", block: "center" })
+    // Destaca a linha por 2 segundos (item 2.3).
+    setHighlightedUserId(viewerId)
   }, [viewerId])
+  useEffect(() => {
+    if (highlightedUserId === null) return
+    const timer = window.setTimeout(() => setHighlightedUserId(null), 2000)
+    return () => window.clearTimeout(timer)
+  }, [highlightedUserId])
+
+  // Item 2.3: o jogador escolhe o mês atual ou um mês anterior.
+  const playerMonthOptions = useMemo(() => {
+    const estimated = new Set(playersData?.estimatedMonths ?? [])
+    return monthOptions.map((option) => ({
+      value: option.value,
+      label:
+        option.value === openMonthValue
+          ? `Atual (${monthSlashYear(option.value)})`
+          : `${monthSlashYear(option.value)}${estimated.has(option.value) ? " (estimado)" : ""}`,
+    }))
+  }, [monthOptions, openMonthValue, playersData?.estimatedMonths])
 
   if (loadingRankings) {
     return (
@@ -2264,6 +2320,35 @@ export default function RankingList() {
                   </div>
                 ) : null}
               </div>
+            ) : null}
+
+            {!canManage && playerMonthOptions.length > 1 ? (
+              <div className="flex items-center gap-2">
+                <Label htmlFor="player-month" className="shrink-0 text-sm">
+                  Mês
+                </Label>
+                <Select value={selectedAdminMonth} onValueChange={setAdminMonth}>
+                  <SelectTrigger id="player-month" className="w-full sm:w-64">
+                    <SelectValue placeholder="Selecione" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {playerMonthOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
+
+            {isPastMonth && playersData.month ? (
+              <p
+                className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs font-medium text-foreground sm:text-sm"
+                role="status"
+              >
+                {pastMonthNotice(playersData.month.value, Boolean(playersData.month.estimated))}
+              </p>
             ) : null}
 
             {challengeStatus || (viewerInActiveList && !editing) ? (

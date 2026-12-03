@@ -66,3 +66,32 @@ export function bluePointUsersOfMonth(
 ): Set<number> {
   return new Set(rows.filter((row) => monthValueOf(row.month_key) === month).map((row) => row.user_id))
 }
+
+export type MonthChangeBadge = { text: string; label: string; tone: "up" | "down" | "new" }
+
+// Seta na linha do jogador num mês passado; sem variação, nada.
+export function monthChangeBadge(
+  change: { startPosition: number | null; delta: number | null; isNew: boolean } | null | undefined
+): MonthChangeBadge | null {
+  if (!change) return null
+  if (change.isNew) return { text: "novo", label: "entrou no mês", tone: "new" }
+  if (!change.delta) return null
+  return change.delta > 0
+    ? { text: `▲${change.delta}`, label: `subiu ${change.delta} no mês`, tone: "up" }
+    : { text: `▼${-change.delta}`, label: `caiu ${-change.delta} no mês`, tone: "down" }
+}
+
+const MONTH_NAMES = [
+  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+]
+
+// "novembro/2026"
+export const monthSlashYear = (month: string) =>
+  `${MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? month}/${month.slice(0, 4)}`
+
+export function pastMonthNotice(month: string, estimated: boolean): string {
+  return `Ranking de ${monthSlashYear(month)} · ${
+    estimated ? "estimado: posições do início do mês seguinte" : "posições do fechamento"
+  } · só consulta`
+}
