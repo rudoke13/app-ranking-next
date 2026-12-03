@@ -1,0 +1,64 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import {
+  bluePointUsersOfMonth,
+  estimatedSourceMonth,
+  listPastMonths,
+  pastMonthRows,
+} from "./ranking-past-months"
+
+// Ranking de meses anteriores (item 2.3, spec 2026-12-03-ranking-meses-anteriores-design.md).
+
+test("meses anteriores: fotos de fim, estimados de 2025, sem o mês aberto, do mais novo ao mais velho", () => {
+  assert.deepEqual(
+    listPastMonths({
+      endMonths: ["2026-02", "2026-03", "2026-11", "2027-02"],
+      startMonths: ["2025-09", "2025-10", "2025-11", "2026-02", "2026-03", "2026-11", "2027-02"],
+      openMonth: "2027-02",
+    }),
+    [
+      { value: "2026-11", estimated: false },
+      { value: "2026-03", estimated: false },
+      { value: "2026-02", estimated: false },
+      { value: "2025-11", estimated: true },
+      { value: "2025-10", estimated: true },
+      { value: "2025-09", estimated: true },
+    ]
+  )
+  // sem rodada aberta, nada é excluído
+  assert.deepEqual(listPastMonths({ endMonths: ["2026-11"], startMonths: ["2026-11"], openMonth: null }), [
+    { value: "2026-11", estimated: false },
+  ])
+})
+
+test("mês estimado: posições do início do próximo mês que tem foto de início (pula o recesso)", () => {
+  const starts = ["2025-09", "2025-11", "2026-02"]
+  assert.equal(estimatedSourceMonth("2025-09", starts), "2025-11")
+  assert.equal(estimatedSourceMonth("2025-11", starts), "2026-02")
+  assert.equal(estimatedSourceMonth("2026-02", starts), null)
+})
+
+test("seta do mês: início → fim; sem início, novo", () => {
+  assert.deepEqual(
+    pastMonthRows({
+      start: new Map([[1, 3], [2, 1], [3, 2]]),
+      end: new Map([[1, 1], [2, 2], [3, 3], [4, 4]]),
+    }),
+    [
+      { userId: 1, position: 1, startPosition: 3, delta: 2, isNew: false },
+      { userId: 2, position: 2, startPosition: 1, delta: -1, isNew: false },
+      { userId: 3, position: 3, startPosition: 2, delta: -1, isNew: false },
+      { userId: 4, position: 4, startPosition: null, delta: null, isNew: true },
+    ]
+  )
+})
+
+test("ponto azul do mês: só quem tem registro naquele mês", () => {
+  const rows = [
+    { user_id: 7, month_key: new Date(Date.UTC(2026, 10, 1)) },
+    { user_id: 8, month_key: new Date(Date.UTC(2026, 9, 1)) },
+  ]
+  assert.deepEqual([...bluePointUsersOfMonth(rows, "2026-11")], [7])
+  assert.equal(bluePointUsersOfMonth(rows, "2026-12").size, 0)
+})
