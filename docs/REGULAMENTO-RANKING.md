@@ -1,0 +1,157 @@
+# Regulamento do Ranking TCC
+
+Versão de 02/12/2026, confirmada pelo responsável do ranking. A seção 10 traz os pontos que ainda dependem de decisão.
+
+## 1. Categorias e limites
+
+| Categoria | Desafio normal | Desafio de acesso |
+|---|---|---|
+| Masculino Geral | até 10 posições acima | da 30ª posição para baixo |
+| Feminino A | até 10 posições acima | da 10ª posição para baixo |
+| Master 45+ | até 10 posições acima | da 20ª posição para baixo |
+| Feminino B | até 10 posições acima | não tem desafio de acesso |
+
+- Quem desafia é sempre quem está abaixo; o desafiado está acima.
+- O admin pode criar desafios fora dessas regras.
+
+## 2. A rodada (o mês)
+
+1. Cada mês é uma rodada, com três janelas, nesta ordem:
+   - a **janela do ponto azul**, em que só desafia quem tem ponto azul;
+   - os **desafios livres**, em que qualquer jogador desafia;
+   - o **prazo dos jogos**.
+2. **O desafio pertence ao mês em que está agendado**, mesmo que o resultado seja lançado depois. Exemplo: um jogo agendado em 28/11 e lançado em 01/12 conta para novembro.
+3. Cada jogador desafia ou é desafiado **uma vez por rodada** em cada categoria. O mesmo confronto não se repete na mesma rodada.
+
+## 3. Criar, cancelar e remarcar um desafio
+
+1. O desafio vale automaticamente depois de 5 minutos. Não existe aceite nem recusa.
+2. O desafiante pode **cancelar em até 5 minutos**. Depois disso, só o admin cancela.
+3. Os jogadores só lançam o resultado **depois de 5 minutos** da criação. O admin pode a qualquer momento.
+4. O jogador pode remarcar **dentro do mês do desafio e até o prazo dos jogos**. Fora disso, só o admin.
+
+## 4. Ponto azul
+
+1. O jogador ganha o ponto azul se:
+   - foi **desafiado em 2 meses seguidos** (o 1º colocado não ganha); ou
+   - **não tem nenhum adversário que possa desafiar** dentro das regras.
+2. Com o ponto azul, o jogador desafia na janela exclusiva do início da rodada.
+3. **Na janela do ponto azul, um ponto azul não desafia outro ponto azul.**
+4. Quem tem ponto azul e já desafiou na janela azul não desafia de novo na janela livre.
+5. **Ponto azul não usado vence.** Não acumula para o mês seguinte.
+6. O admin pode dar ou tirar o ponto azul.
+
+## 5. Desafio de acesso (Masculino Geral, Feminino A e Master 45+)
+
+1. O **1º desafio do jogador novo é o de acesso**. Ele pode desafiar qualquer posição a partir do limite da categoria (30ª, 10ª ou 20ª para baixo), sem a regra das 10 posições.
+2. Se vencer, assume a posição de quem venceu. **Se perder, vai para o último lugar.**
+3. **O acesso vale só na rodada em que o jogador entrou.** Acaba no Fechar mês, tenha ele usado ou não.
+4. Quem entrou depois que o mês foi salvo leva o acesso para a rodada seguinte.
+5. Quem é cadastrado numa categoria com acesso **já entra com o acesso**. Quem **muda de categoria** também ganha o acesso na nova.
+6. **Quem sai do ranking e volta só tem acesso de novo depois de 6 meses sem jogar** naquela categoria, contados do último jogo dele ali, com qualquer resultado. Se voltar antes, entra no fim da lista, sem acesso, e joga normal.
+7. O admin pode desligar o acesso de qualquer um. Não consegue ligar o acesso de quem jogou na categoria nos últimos 6 meses.
+
+## 6. Resultado do jogo
+
+1. Vence quem fez mais games.
+2. **W.O. de um jogador:** o outro vence.
+3. **W.O. duplo** (nenhum dos dois apareceu): os dois são tratados como perdedores.
+4. **Desafio sem resultado quando o admin salva o mês vira W.O. duplo**, automaticamente. Desafios cancelados não contam.
+
+## 7. Como o ranking do mês é calculado
+
+O ponto de partida é o **ranking do início do mês**. Quem entrou no ranking durante o mês vai para o fim dessa lista, na ordem de inscrição. **Todas as posições e distâncias desta seção são contadas nesse ranking de início.**
+
+### 7.1. O que cada resultado faz
+
+- **Desafiante vence:** entra no lugar de quem desafiou, qualquer que seja a distância. O desafiado e todos que estavam entre os dois descem 1 posição.
+- **Desafiante perde:** cai a mesma quantidade de posições que desafiou. Exemplo: o 7º desafiou o 3º (4 acima) e perdeu, então cai para 11º.
+- **W.O. duplo:** os dois caem 1 posição.
+- **Desafiante de acesso perde:** vai para o último lugar.
+- **Desafiado que vence e quem não jogou:** não se movem por conta própria. Só sobem ou descem quando outros passam por eles.
+
+### 7.2. Ordem do ajuste
+
+Os jogos são aplicados um a um, **do 1º para baixo** (pela melhor posição entre os dois jogadores do jogo), sempre na lista daquele momento.
+
+### 7.3. Oscilação
+
+Como todos os jogos mexem na mesma lista, o resultado de cada jogador depende dos outros resultados:
+
+- **Quem perdeu pode cair menos**, quando jogadores de cima também perdem e caem para trás dele. Exemplo: desafiou 5 acima, perdeu e caiu só 3.
+- **Quem venceu pode subir mais**, quando jogadores que estavam acima de quem ele venceu perdem e caem para trás dele. Exemplo: desafiou 5 acima, venceu e subiu 8.
+
+### 7.4. Limite de queda
+
+Quem desafiou e perdeu **nunca cai mais do que desafiou**: termina no máximo em início + distância. No W.O. duplo, nunca cai mais que 1.
+
+Exceção: quando dois jogadores que perderam caem para a mesma posição, só um cabe nela. Fica quem começou o mês em posição melhor, e o outro termina 1 posição abaixo do seu limite. Exemplo: o 12º desafiou 8 acima e o 13º desafiou 7 acima, e os dois perderam. Os dois caem até o 20º: o 12º fica em 20º e o 13º em 21º.
+
+### 7.5. Conflito de posição
+
+Quando dois jogadores disputam a mesma posição, fica com ela **quem começou o mês em posição melhor**. A posição que cada um disputa é contada no ranking de início:
+
+- quem venceu disputa a posição de quem ele venceu;
+- quem desafiou e perdeu disputa início + distância;
+- no W.O. duplo, cada um disputa início + 1.
+
+Por isso, um vencedor que veio de baixo não passa quem caiu para uma posição igual ou melhor que a dele.
+
+Exemplos:
+
+- O 16º desafiou o 15º e perdeu: disputa o 17º. O 27º venceu o 17º: também disputa o 17º. Fica o que começou em 16º, que termina na frente do vencedor.
+- O 7º desafiou o 3º e perdeu: disputa o 11º. O 11º venceu o 10º: disputa o 10º. Não há conflito: o 10º vem antes do 11º, então o vencedor termina na frente.
+
+### 7.6. Quem perde tem que cair
+
+Quem perdeu termina pelo menos 1 posição abaixo de onde começou o mês.
+
+Exceção: quando muitos jogadores de cima caem para trás dele e o vencedor de baixo não pode passá-lo pelo item 7.5, ele sobe junto com a fila e pode terminar acima de onde começou, porque tem o ranking melhor. Exemplo: o 16º perdeu; o 12º e o 13º caíram para trás dele; os vencedores que vieram de baixo não podem passá-lo. Ele termina em 14º.
+
+### 7.7. Quem foi desafiado e perdeu fica atrás de quem o venceu
+
+Quem foi desafiado e perdeu termina sempre atrás de quem o venceu, a não ser que o vencedor leve a penalidade de W.O. Se outros vencedores passarem os dois, os dois descem juntos.
+
+### 7.8. Penalidade de W.O. (perde 10 posições)
+
+- Conta para quem **deu W.O.** (não compareceu). No W.O. duplo, conta para os dois.
+- O jogador é penalizado se tiver **2 W.O. em rodadas seguidas** ou **3 W.O. no mesmo ano** (janeiro a dezembro).
+- Perde 10 posições **uma vez só no mês**, mesmo que caia nas duas regras.
+- Quando é penalizado pela regra dos 3 no ano, **a conta do ano zera**.
+- A penalidade é aplicada **depois de todos os jogos** e não é devolvida pelos itens 7.3 a 7.6.
+
+### 7.9. Suspensos
+
+- Não recebem número.
+- Os ativos ficam numerados de 1 até o último, **sem buracos**.
+- O suspenso guarda a posição de volta.
+- Um jogo já feito contra alguém que depois foi suspenso continua valendo para o adversário.
+
+## 8. Como o admin fecha o mês
+
+1. **Atualizar ranking:** mostra a prévia, sem gravar nada. A prévia traz:
+   - quem mudou, com a posição de início e a posição nova;
+   - os W.O. automáticos e as penalidades;
+   - a explicação de cada jogo.
+2. **Salvar:** grava o resultado e os W.O. automáticos e recalcula o ponto azul. Não fecha a rodada. Recusa se:
+   - algum desafio está fora da regra (o admin corrige ou cancela antes);
+   - algum resultado mudou depois da prévia (é preciso Atualizar de novo);
+   - o mês já foi salvo.
+3. **Modo edição:** depois do Salvar, o admin pode ajustar posições à mão.
+4. **Fechar mês:** só com o mês salvo. Fecha a rodada e abre a próxima com as posições como estão, sem recalcular. Recusa se algum desafio do mês foi criado ou alterado depois do Salvar, ou ainda está sem resultado. Nesse caso: Restaurar, depois Atualizar, depois Salvar.
+5. **Restaurar:** volta o ranking ao início do mês e apaga o resultado salvo. Os W.O. automáticos continuam gravados nos desafios.
+6. Com o mês salvo e ainda aberto, o admin não apaga nem tira um desafio do mês sem Restaurar antes. Num mês já fechado, apaga e move normalmente.
+
+## 9. Depois que o mês é salvo, para o jogador
+
+O jogador **não cria desafio, não lança resultado, não muda placar e não remarca** naquele mês. Só o admin.
+
+## 10. Pontos a confirmar
+
+**A. 2 W.O. seguidos e a conta do ano.** A penalidade dos 2 seguidos **não zera** a conta do ano. Exemplo: W.O. em fevereiro e março (penalidade em março) e outro em maio. Esse é o 3º do ano, então há nova penalidade em maio.
+
+**B. Atestado.** W.O. com atestado aprovado não deveria contar para a penalidade. Isso ainda não existe no sistema; hoje todo W.O. conta.
+
+**C. Virada do mês.** O sistema vira o mês à meia-noite de Londres, que são **21h do último dia** no horário de Brasília. Até agora nenhum jogo foi afetado.
+
+**D. Feminino B no "Fechar todas as categorias".** Fica de fora e é fechado separado.

@@ -172,20 +172,25 @@ const applyLoserGuarantee = (
   return result
 }
 
-// Onde cada um está na lista calculada (jogos + penalidade de W.O.), sem passar do
-// próprio limite de queda: no empate de limites (R3) o de pior início fica abaixo do
-// limite, e isso não conta. Quem levou a penalidade não tem esse desconto (R4c não
-// devolve a penalidade).
+// Posição que cada um disputa no R4c (regulamento, item 7.5). Quem desafiou e perdeu,
+// ou fez W.O. duplo, disputa a posição para onde deveria cair (início + distância;
+// W.O. duplo: início + 1), mesmo que a oscilação o tenha deixado mais acima (caso
+// Negrini × Marcelo, nov/2026). Quem levou a penalidade disputa onde ela o deixou, se
+// for mais abaixo (a penalidade não é devolvida). Os demais: onde ficaram depois dos
+// jogos e da penalidade.
 const fallenBeforeGuarantee = (
   positionAfterPenalties: Map<number, number>,
   limits: RankingRoundResult["limitesDeQueda"],
   penalized: Set<number>
 ) => {
   const fallen = new Map(positionAfterPenalties)
+  const due = new Map<number, number>()
   for (const { userId, maximumPosition } of limits ?? []) {
-    const position = fallen.get(userId)
-    if (position === undefined || penalized.has(userId)) continue
-    fallen.set(userId, Math.min(position, maximumPosition))
+    if (!fallen.has(userId)) continue
+    due.set(userId, Math.min(due.get(userId) ?? Number.MAX_SAFE_INTEGER, maximumPosition))
+  }
+  for (const [userId, position] of due) {
+    fallen.set(userId, penalized.has(userId) ? Math.max(fallen.get(userId)!, position) : position)
   }
   return fallen
 }
