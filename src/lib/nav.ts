@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react"
-import { Home, Shield, Swords, Trophy, User } from "lucide-react"
+import { BookOpen, Home, Shield, Swords, Trophy, User } from "lucide-react"
 
 import type { Role } from "@/lib/auth/types"
 
@@ -25,6 +25,11 @@ export const baseNavItems: NavItem[] = [
     label: "Desafios",
     href: "/desafios",
     icon: Swords,
+  },
+  {
+    label: "Regras",
+    href: "/regulamento",
+    icon: BookOpen,
   },
   {
     label: "Perfil",
