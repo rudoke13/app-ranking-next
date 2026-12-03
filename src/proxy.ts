@@ -56,5 +56,6 @@ export const config = {
     "/desafios/:path*",
     "/perfil/:path*",
     "/admin/:path*",
+    "/criar-senha",
   ],
 }

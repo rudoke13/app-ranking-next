@@ -63,7 +63,6 @@ export async function POST(request: Request) {
       data: {
         password_reset_token: hashed,
         password_reset_expires_at: expiresAt,
-        must_reset_password: true,
       },
     })
 

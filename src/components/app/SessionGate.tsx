@@ -59,11 +59,14 @@ export default async function SessionGate({
   children: React.ReactNode
 }) {
   const [session, branding] = await Promise.all([
-    getSessionFromCookies(),
+    getSessionFromCookies({ allowPendingPasswordReset: true }),
     getAppBranding(),
   ])
   if (!session) {
     redirect("/login")
+  }
+  if (session.mustResetPassword) {
+    redirect("/criar-senha")
   }
 
   const role = session.role

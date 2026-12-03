@@ -17,6 +17,12 @@ export const normalizeWhatsAppPhone = (phone: string | null | undefined) => {
   return digits
 }
 
+/** Telefone de teste "(11) 99999-0000" que o Perfil gravou por engano em contas reais. */
+const PLACEHOLDER_PHONE = "5511999990000"
+
+export const isPlaceholderPhone = (phone: string | null | undefined) =>
+  normalizeWhatsAppPhone(phone) === PLACEHOLDER_PHONE
+
 export const buildWhatsAppUrl = (
   phone: string | null | undefined,
   message?: string | null

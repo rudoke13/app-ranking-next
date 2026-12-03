@@ -56,11 +56,37 @@ export function getS3Client(options?: { endpoint?: string }) {
   })
 }
 
+type BucketCacheGlobal = typeof globalThis & { __knownBuckets?: Set<string> }
+const bucketCacheGlobal = globalThis as BucketCacheGlobal
+const knownBuckets = bucketCacheGlobal.__knownBuckets ?? new Set<string>()
+if (!bucketCacheGlobal.__knownBuckets) {
+  bucketCacheGlobal.__knownBuckets = knownBuckets
+}
+
+const resolveCorsOrigins = () => {
+  const appUrl = process.env.APP_URL?.trim()
+  if (!appUrl) return ["*"]
+  try {
+    return [new URL(appUrl).origin]
+  } catch {
+    return ["*"]
+  }
+}
+
+/**
+ * Garante que o bucket existe. Policy de leitura pública e CORS só são
+ * aplicados quando o próprio app cria o bucket: um bucket existente mantém a
+ * configuração que o admin deu a ele (não é reaberto a cada upload).
+ */
 export async function ensureBucketExists(bucket: string) {
+  if (knownBuckets.has(bucket)) return
+
   const client = getS3Client()
 
   try {
     await client.send(new HeadBucketCommand({ Bucket: bucket }))
+    knownBuckets.add(bucket)
+    return
   } catch (error) {
     const status = (error as { $metadata?: { httpStatusCode?: number } })
       .$metadata?.httpStatusCode
@@ -117,7 +143,7 @@ export async function ensureBucketExists(bucket: string) {
             {
               AllowedHeaders: ["*"],
               AllowedMethods: ["GET", "PUT"],
-              AllowedOrigins: ["*"],
+              AllowedOrigins: resolveCorsOrigins(),
               ExposeHeaders: ["ETag"],
               MaxAgeSeconds: 3000,
             },
@@ -128,17 +154,22 @@ export async function ensureBucketExists(bucket: string) {
   } catch {
     // Ignore CORS errors; MinIO can be configured manually if needed.
   }
+
+  knownBuckets.add(bucket)
 }
 
 export async function createPresignedPutUrl({
   bucket,
   key,
   contentType,
+  contentLength,
   expiresIn = 60,
 }: {
   bucket: string
   key: string
   contentType: string
+  /** Tamanho exato do arquivo: assinado, o storage recusa outro tamanho. */
+  contentLength: number
   expiresIn?: number
 }) {
   const publicEndpoint =
@@ -151,6 +182,7 @@ export async function createPresignedPutUrl({
     Bucket: bucket,
     Key: key,
     ContentType: contentType,
+    ContentLength: contentLength,
   })
 
   return getSignedUrl(client, command, { expiresIn })

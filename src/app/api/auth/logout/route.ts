@@ -8,7 +8,7 @@ import {
 import { db } from "@/lib/db"
 
 export async function POST() {
-  const session = await getSessionFromCookies()
+  const session = await getSessionFromCookies({ allowPendingPasswordReset: true })
   const userId = session?.userId ? Number(session.userId) : null
   if (userId && Number.isFinite(userId)) {
     await db.users.update({

@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiGet, apiPatch, apiPost } from "@/lib/http"
+import { MAX_IMAGE_UPLOAD_BYTES } from "@/lib/storage/upload-limits"
 
 type AppSettingsData = {
   appName: string | null
@@ -39,7 +40,7 @@ type PresignResponse = {
   message?: string
 }
 
-const MAX_FILE_SIZE = 2 * 1024 * 1024
+const MAX_FILE_SIZE = MAX_IMAGE_UPLOAD_BYTES
 const ALLOWED_TYPES = [
   "image/jpeg",
   "image/jpg",
@@ -220,7 +221,7 @@ export default function AdminConfiguracoesPage() {
       const presignResponse = await fetch("/api/storage/branding/presign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contentType: file.type, kind }),
+        body: JSON.stringify({ contentType: file.type, kind, size: file.size }),
       })
 
       let presignData: PresignResponse | null = null

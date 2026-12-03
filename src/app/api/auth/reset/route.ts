@@ -3,11 +3,13 @@ import { z } from "zod"
 import { createHash } from "crypto"
 
 import { hashPassword } from "@/lib/auth/password"
+import { validateNewPassword } from "@/lib/auth/password-policy"
+import { clearSessionTokenCache } from "@/lib/auth/session"
 import { db } from "@/lib/db"
 
 const bodySchema = z.object({
   token: z.string().min(10),
-  password: z.string().min(6),
+  password: z.string().max(200),
 })
 
 const hashToken = (token: string) =>
@@ -20,6 +22,14 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json(
       { ok: false, message: "Dados invalidos." },
+      { status: 400 }
+    )
+  }
+
+  const validation = validateNewPassword(parsed.data.password)
+  if (!validation.ok) {
+    return NextResponse.json(
+      { ok: false, message: validation.message },
       { status: 400 }
     )
   }
@@ -41,7 +51,7 @@ export async function POST(request: Request) {
     )
   }
 
-  const passwordHash = await hashPassword(parsed.data.password)
+  const passwordHash = await hashPassword(validation.value)
 
   await db.users.update({
     where: { id: user.id },
@@ -53,6 +63,8 @@ export async function POST(request: Request) {
       sessionToken: null,
     },
   })
+  // Depois da escrita: derruba de imediato as sessões abertas com a senha antiga.
+  clearSessionTokenCache(user.id)
 
   return NextResponse.json({ ok: true, data: { message: "Senha atualizada." } })
 }

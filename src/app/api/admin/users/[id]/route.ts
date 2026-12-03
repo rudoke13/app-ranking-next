@@ -2,8 +2,12 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { Prisma } from "@prisma/client"
 
-import { getSessionFromCookies } from "@/lib/auth/session"
-import { hashPassword, normalizePassword } from "@/lib/auth/password"
+import { clearSessionTokenCache, getSessionFromCookies } from "@/lib/auth/session"
+import { hashPassword } from "@/lib/auth/password"
+import {
+  generateTemporaryPassword,
+  validateNewPassword,
+} from "@/lib/auth/password-policy"
 import { db } from "@/lib/db"
 import { accessOnJoin, accessToggleBlockReason } from "@/lib/domain/access"
 import { getAllowedRankingIds } from "@/lib/domain/collaborator-access"
@@ -38,7 +42,8 @@ const updateSchema = z.object({
   email: z.string().email().optional(),
   phone: z.string().max(30).optional().nullable(),
   birth_date: z.string().optional().nullable(),
-  password: z.string().min(4).max(100).optional(),
+  password: z.string().max(100).optional(),
+  generate_temporary_password: z.literal(true).optional(),
   active: z.boolean().optional(),
   role: z.enum(["admin", "player", "collaborator", "member"]).optional(),
   avatarUrl: z.string().max(255).optional().nullable(),
@@ -248,7 +253,7 @@ export async function PATCH(
     const hasAllowedMembership = existing.ranking_memberships.some((member) =>
       allowedRankingIds.includes(member.ranking_id)
     )
-    if (!hasAllowedMembership && !parsed.data.membership) {
+    if (!hasAllowedMembership) {
       return NextResponse.json(
         { ok: false, message: "Sem permissao para editar este jogador." },
         { status: 403 }
@@ -260,6 +265,24 @@ export async function PATCH(
         { status: 403 }
       )
     }
+  }
+
+  // A própria senha/e-mail só mudam pelo Perfil, que pede a senha atual.
+  const isSelf = userId === Number(session.userId)
+  const wantsPassword =
+    Boolean(parsed.data.password?.trim()) ||
+    parsed.data.generate_temporary_password === true
+  const requestedEmail = parsed.data.email?.trim().toLowerCase()
+  const wantsEmailChange =
+    requestedEmail !== undefined && requestedEmail !== existing.email
+  if (isSelf && (wantsPassword || wantsEmailChange)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        message: "Para alterar sua própria senha ou e-mail, use a tela Perfil.",
+      },
+      { status: 400 }
+    )
   }
 
   const updates: Record<string, unknown> = {}
@@ -360,14 +383,32 @@ export async function PATCH(
       updates.birth_date = parsedDate
     }
   }
-  if (parsed.data.password) {
-    const passwordValue = normalizePassword(parsed.data.password)
-    if (passwordValue) {
-      updates.password_hash = await hashPassword(passwordValue)
-      updates.must_reset_password = false
+  // Senha definida pela equipe é provisória: troca obrigatória no próximo
+  // acesso e as sessões abertas do jogador caem.
+  let temporaryPassword: string | null = null
+  if (wantsPassword) {
+    if (parsed.data.generate_temporary_password) {
+      temporaryPassword = generateTemporaryPassword()
+    } else {
+      const validation = validateNewPassword(parsed.data.password ?? "")
+      if (!validation.ok) {
+        return NextResponse.json(
+          { ok: false, message: validation.message },
+          { status: 400 }
+        )
+      }
+      temporaryPassword = validation.value
     }
+    updates.password_hash = await hashPassword(temporaryPassword)
+    updates.must_reset_password = true
+    updates.sessionToken = null
   }
-  if (parsed.data.role) updates.role = parsed.data.role
+  if (parsed.data.role) {
+    updates.role = parsed.data.role
+    // Novo papel exige novo login (o cookie carrega o papel usado no proxy).
+    if (parsed.data.role !== existing.role) updates.sessionToken = null
+  }
+  const revokesSessions = updates.sessionToken === null
   if (parsed.data.avatarUrl !== undefined) {
     updates.avatarUrl = parsed.data.avatarUrl
   }
@@ -509,6 +550,8 @@ export async function PATCH(
           },
         },
       })
+      // Só depois da escrita efetivada (ver session.ts).
+      if (revokesSessions) clearSessionTokenCache(userId)
 
       return NextResponse.json({
         ok: true,
@@ -517,6 +560,7 @@ export async function PATCH(
           role: updatedUser.role,
           avatarUrl: updatedUser.avatarUrl ?? null,
           membership: null,
+          temporaryPassword,
         },
       })
     }
@@ -826,6 +870,8 @@ export async function PATCH(
 
       return { updatedUser, updatedMembership, removedMembership }
     })
+    // Só depois da transação efetivada (ver session.ts).
+    if (revokesSessions) clearSessionTokenCache(userId)
 
     return NextResponse.json({
       ok: true,
@@ -846,6 +892,7 @@ export async function PATCH(
           : null,
         removed: Boolean(result.removedMembership),
         removedMembershipId: result.removedMembership?.id ?? null,
+        temporaryPassword,
       },
     })
   } catch (error) {
