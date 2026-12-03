@@ -61,6 +61,26 @@ export function savedMonthBlockReason(input: {
   return null
 }
 
+// Chave de um mês salvo de uma categoria, para a lista de Desafios.
+export function savedMonthKey(rankingId: number, monthValue: string) {
+  return `${rankingId}:${monthValue}`
+}
+
+// Os botões seguem a mesma trava do servidor (savedMonthBlockReason).
+export function resultButtonsForViewer(input: {
+  canResult: boolean
+  canEditResult: boolean
+  isAdmin: boolean
+  monthSaved: boolean
+}) {
+  const blocked =
+    savedMonthBlockReason({ isAdmin: input.isAdmin, monthSaved: input.monthSaved }) !== null
+  return {
+    canResult: input.canResult && !blocked,
+    canEditResult: input.canEditResult && !blocked,
+  }
+}
+
 // Com o mês salvo e ainda aberto, apagar ou tirar do mês um desafio deixaria o
 // ranking salvo contando um jogo que sumiu, sem o Fechar mês perceber. Mês já
 // fechado não tem Restaurar: o admin apaga e move como antes.

@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import {
+  resultButtonsForViewer,
+  savedMonthKey,
   challengeReferenceDate,
   challengesInPeriod,
   rescheduleBlockReason,
@@ -141,4 +143,31 @@ test("admin: mês já fechado não tem Restaurar, então apagar e mover voltam a
   // Restaurar só existe no mês aberto; num mês antigo a trava não teria saída.
   assert.equal(savedMonthAdminBlockReason({ monthSaved: true, monthOpen: false, action: "delete" }), null)
   assert.equal(savedMonthAdminBlockReason({ monthSaved: true, monthOpen: false, action: "move" }), null)
+})
+
+// Item 1.2 do prompt de ajustes (03/12/2026): o jogador não vê "Lançar
+// resultado" nem "Editar placar" em jogo de mês já salvo; o servidor já recusava.
+test("mês salvo: jogador não vê lançar resultado nem editar placar", () => {
+  const key = savedMonthKey(1, "2026-11")
+  const saved = new Set([key])
+  assert.deepEqual(
+    resultButtonsForViewer({ canResult: true, canEditResult: true, isAdmin: false, monthSaved: saved.has(key) }),
+    { canResult: false, canEditResult: false }
+  )
+})
+
+test("mês salvo: admin continua vendo os botões", () => {
+  assert.deepEqual(
+    resultButtonsForViewer({ canResult: true, canEditResult: true, isAdmin: true, monthSaved: true }),
+    { canResult: true, canEditResult: true }
+  )
+})
+
+test("mês não salvo: jogador vê os botões como antes", () => {
+  assert.deepEqual(
+    resultButtonsForViewer({ canResult: false, canEditResult: true, isAdmin: false, monthSaved: false }),
+    { canResult: false, canEditResult: true }
+  )
+  assert.notEqual(savedMonthKey(1, "2026-11"), savedMonthKey(2, "2026-11"))
+  assert.notEqual(savedMonthKey(1, "2026-11"), savedMonthKey(1, "2026-10"))
 })

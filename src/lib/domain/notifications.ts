@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client"
 
 import { db } from "@/lib/db"
-import { readAllWhere } from "@/lib/domain/notifications-read"
+import { listWhere, readAllWhere } from "@/lib/domain/notifications-read"
 
 export type NotificationType =
   | "challenge_received"
@@ -42,7 +42,7 @@ export async function createNotification(input: {
 
 export async function listNotifications(userId: number, limit = 30) {
   return db.notifications.findMany({
-    where: { user_id: userId },
+    where: listWhere(userId, new Date()),
     orderBy: [{ created_at: "desc" }, { id: "desc" }],
     take: Math.min(Math.max(limit, 1), 100),
   })

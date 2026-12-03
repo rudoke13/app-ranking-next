@@ -11,11 +11,17 @@ import {
 import { resolveChallengeWindows } from "@/lib/domain/challenges"
 import { notifyChallengeReceived } from "@/lib/domain/notifications"
 import { maxPositionsUp, ensureBaselineSnapshot, getAccessThreshold, monthStartFrom } from "@/lib/domain/ranking"
-import { shiftMonthValue } from "@/lib/date"
+import { monthKeyFromValue, shiftMonthValue } from "@/lib/date"
 import { accessApplies } from "@/lib/domain/access-rules"
 import { canSeeParticipantPhone } from "@/lib/domain/challenge-phone"
 import { hasAdminAccess, hasStaffAccess } from "@/lib/domain/permissions"
-import { challengesInPeriod, savedMonthBlockReason } from "@/lib/domain/challenge-month"
+import {
+  challengesInPeriod,
+  resultButtonsForViewer,
+  savedMonthBlockReason,
+  savedMonthKey,
+} from "@/lib/domain/challenge-month"
+import { appMonthOf } from "@/lib/app-month"
 import { isMonthSaved } from "@/lib/domain/round-actions"
 import {
   readShowOtherRankingsFromCookieHeader,
@@ -129,10 +135,10 @@ const challengeWindowStatuses: Array<"scheduled" | "accepted" | "completed"> =
   ["scheduled", "accepted", "completed"]
 
 const challengerAlreadyInPeriodMessage =
-  "Este jogador ja desafiou ou foi desafiado nesta rodada nesta categoria."
+  "O desafiante já desafiou ou foi desafiado nesta rodada nesta categoria."
 
 const challengedPlayerAlreadyInPeriodMessage =
-  "O jogador desafiado ja desafiou ou foi desafiado nesta rodada nesta categoria."
+  "Este jogador já tem desafio nesta rodada; pode ter sido marcado agora há pouco. Atualize a tela e escolha outro adversário."
 
 export async function GET(request: Request) {
   let session: Awaited<ReturnType<typeof getSessionFromCookies>> = null
@@ -505,6 +511,38 @@ export async function GET(request: Request) {
         }
       })
 
+  // Item 1.2: em mês já salvo, o jogador não vê os botões de resultado.
+  const savedMonths = new Set<string>()
+  if (!isAdmin && sorted.length) {
+    const viewerRows = sorted.filter(
+      (entry) =>
+        entry.challenge.challenger_id === viewerId ||
+        entry.challenge.challenged_id === viewerId
+    )
+    if (viewerRows.length) {
+      const monthValues = [
+        ...new Set(
+          viewerRows
+            .map((entry) => appMonthOf(entry.challenge.scheduled_for))
+            .filter(Boolean)
+        ),
+      ]
+      const savedRows = await db.ranking_snapshots.groupBy({
+        by: ["ranking_id", "round_month"],
+        where: {
+          snapshot_type: "end",
+          ranking_id: { in: [...new Set(viewerRows.map((entry) => entry.challenge.ranking_id))] },
+          round_month: { in: monthValues.map((value) => monthKeyFromValue(value)) },
+        },
+      })
+      for (const row of savedRows) {
+        savedMonths.add(
+          savedMonthKey(row.ranking_id, row.round_month.toISOString().slice(0, 7))
+        )
+      }
+    }
+  }
+
   const data = sorted.map((entry) => {
     const challenge = entry.challenge
     const { ranking, challenger, challenged } = entry
@@ -529,14 +567,21 @@ export async function GET(request: Request) {
       (isChallenger || isAdmin) &&
       (isAdmin || cancelWindowOpen)
 
-    const canResult =
-      (entry.normalizedStatus === "accepted" ||
-        (entry.normalizedStatus === "scheduled" &&
-          (isAdmin || !cancelWindowOpen))) &&
-      (isChallenger || isChallenged || isAdmin)
-    const canEditResult =
-      entry.normalizedStatus === "completed" &&
-      (isChallenger || isChallenged || isAdmin)
+    const resultButtons = resultButtonsForViewer({
+      canResult:
+        (entry.normalizedStatus === "accepted" ||
+          (entry.normalizedStatus === "scheduled" &&
+            (isAdmin || !cancelWindowOpen))) &&
+        (isChallenger || isChallenged || isAdmin),
+      canEditResult:
+        entry.normalizedStatus === "completed" &&
+        (isChallenger || isChallenged || isAdmin),
+      isAdmin,
+      monthSaved: savedMonths.has(
+        savedMonthKey(challenge.ranking_id, appMonthOf(challenge.scheduled_for))
+      ),
+    })
+    const { canResult, canEditResult } = resultButtons
 
     return {
       id: challenge.id,
@@ -968,7 +1013,7 @@ const handleCreateChallenge = async (request: Request) => {
       {
         ok: false,
         message:
-          "Este confronto ja esta registrado nesta rodada. Aguarde a proxima rodada.",
+          "Este confronto já está registrado nesta rodada. Aguarde a próxima rodada.",
       },
       { status: 422 }
     )
@@ -1061,7 +1106,7 @@ const handleCreateChallenge = async (request: Request) => {
         ok: false as const,
         status: 422,
         message:
-          "Este confronto ja esta registrado nesta rodada. Aguarde a proxima rodada.",
+          "Este confronto já está registrado nesta rodada. Aguarde a próxima rodada.",
       }
     }
 
