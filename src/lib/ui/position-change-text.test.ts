@@ -11,7 +11,7 @@ import { describePositionChange, playerFullName, ruleHref } from "./position-cha
 const names: Record<number, string> = { 1: "Ana Souza", 2: "Bia Lima", 3: "Carla Dias", 4: "Duda Reis" }
 const nameOf = (userId: number) => names[userId] ?? `J${userId}`
 type Context = Parameters<typeof describePositionChange>[1]
-const context: Context = { nameOf, penaltyReasons: [], month: "2026-11", lastPosition: 40 }
+const context: Context = { nameOf, penaltyReasons: [], month: "2026-11", lastPosition: 40, maxPositionsUp: 10 }
 const change = (overrides: Partial<PositionChange> = {}): PositionChange => ({
   userId: 9,
   startPosition: 15,
@@ -28,6 +28,7 @@ const game = (overrides: Partial<OwnGame> = {}): OwnGame => ({
   opponentStart: 12,
   outcome: "lost",
   retired: false,
+  access: null,
   ...overrides,
 })
 const own = (overrides: Partial<PositionChange>, extra: Partial<Context> = {}) =>
@@ -128,6 +129,44 @@ test("exceções: 1 abaixo do limite (7.4), acesso (7.1) e subiu junto com a fil
       rules: ["7.4"],
     },
     { text: "Perdeu 10 posições pela penalidade de W.O. (2 seguidos).", rules: ["7.8"] },
+  ])
+})
+
+test("desafio de acesso perdido: pela marca gravada no desafio; sem marca, pela distância acima do limite normal", () => {
+  const accessLine = (who: string) => ({
+    text: `Desafiou ${who} num desafio de acesso e perdeu: foi para o último lugar.`,
+    rules: ["7.1"],
+  })
+  // jogador novo no fim da lista: início + distância passa do último lugar
+  assert.deepEqual(
+    own({ startPosition: 44, endPosition: 46, ownGames: [game({ opponentStart: 30, access: true })] }, { lastPosition: 46 }),
+    [accessLine("Ana Souza (30º)")]
+  )
+  // desafio antigo, sem a marca: 14 posições acima só no acesso
+  assert.deepEqual(
+    own({ startPosition: 44, endPosition: 46, ownGames: [game({ opponentStart: 30 })] }, { lastPosition: 46 }),
+    [accessLine("Ana Souza (30º)")]
+  )
+  // licenciados no fim da foto: o último ativo não é a maior posição
+  assert.deepEqual(own({ ownGames: [game({ access: true })], endPosition: 40 }, { lastPosition: 42 }), [
+    accessLine("Ana Souza (12º)"),
+  ])
+  // marca gravada dizendo que não era acesso: nada de "último lugar"
+  assert.match(own({ ownGames: [game({ access: false })], endPosition: 40 })[0].text, /podia cair até o 18º/)
+  // W.O. no desafio de acesso
+  assert.deepEqual(own({ ownGames: [game({ outcome: "walkover_given", access: true })], endPosition: 40 }), [
+    {
+      text: "Não compareceu contra Ana Souza (12º) num desafio de acesso (W.O.): foi para o último lugar.",
+      rules: ["7.1"],
+    },
+  ])
+  // entrou no meio do mês e perdeu o acesso
+  assert.deepEqual(own({ startPosition: null, endPosition: 40, ownGames: [game({ access: true })] }), [
+    accessLine("Ana Souza (12º)"),
+  ])
+  // entrou no meio do mês, sem limite de queda: só o fato, sem link da 7.4
+  assert.deepEqual(own({ startPosition: null, endPosition: 40, ownGames: [game({ access: false })] }), [
+    { text: "Desafiou Ana Souza (12º) e perdeu.", rules: [] },
   ])
 })
 

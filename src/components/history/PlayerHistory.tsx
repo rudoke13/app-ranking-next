@@ -20,6 +20,7 @@ import type {
   HistoryMonthView,
   PlayerHistoryPayload,
 } from "@/lib/domain/player-history-loader"
+import { headToHeadRoleLabel, monthPositionLabel } from "@/lib/domain/player-history"
 import { cn } from "@/lib/utils"
 
 // Histórico do jogador (itens 2.1 e 2.2): a mesma tela em "Meu histórico" e no
@@ -80,7 +81,7 @@ function MonthPositions({ month }: { month: HistoryMonthView }) {
   return (
     <span className="flex flex-wrap items-center gap-x-2 text-sm">
       <span className="font-semibold text-foreground">
-        {start === null ? "Entrou" : `${start}º`} → {end === null ? "—" : `${end}º`}
+        {monthPositionLabel(start, end)}
       </span>
       {delta !== null && delta !== 0 ? (
         <span className={cn("font-medium", delta > 0 ? "text-success" : "text-destructive")}>
@@ -183,7 +184,7 @@ function HeadToHeadCard({ data }: { data: PlayerHistoryPayload }) {
               return (
                 <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-foreground">
-                    {monthShort(item.month)} · {item.viewerRole === "challenger" ? "você desafiou" : "ele desafiou"}
+                    {monthShort(item.month)} · {headToHeadRoleLabel(item.viewerRole, data.player.name)}
                     {score ? ` · ${score}` : ""}
                     {item.rankingName && item.rankingName !== data.ranking.name ? (
                       <span className="text-muted-foreground"> · {item.rankingName}</span>

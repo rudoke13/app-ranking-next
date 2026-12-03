@@ -9,6 +9,8 @@ import {
   defaultYear,
   gameOutcomeFor,
   headToHead,
+  headToHeadRoleLabel,
+  monthPositionLabel,
   monthRange,
   summarizeYear,
   type GameRow,
@@ -236,8 +238,21 @@ test("quem pode ver o histórico", () => {
   assert.equal(canViewHistory({ ...base, onlyEnrolled: true, viewerIsMember: true }), "ok")
   assert.equal(canViewHistory({ ...base, targetIsMember: false }), "not_found")
   assert.equal(canViewHistory({ ...base, rankingActive: false }), "not_found")
+  // categoria só para inscritos: quem não é inscrito recebe 403 com ou sem o jogador lá (não revela quem está inscrito)
+  assert.equal(canViewHistory({ ...base, onlyEnrolled: true, targetIsMember: false }), "forbidden")
+  assert.equal(canViewHistory({ ...base, onlyEnrolled: true, viewerIsMember: true, targetIsMember: false }), "not_found")
   // admin ou colaborador da categoria
   assert.equal(canViewHistory({ ...base, canManage: true, onlyEnrolled: true, rankingActive: false }), "ok")
   assert.equal(canViewHistory({ ...base, canManage: true, targetIsMember: false }), "ok")
   assert.equal(canViewHistory({ ...base, canManage: true, targetIsMember: false, hasHistory: false }), "not_found")
+})
+
+test("textos da tela: quem desafiou no confronto (sem ele/ela) e a posição do mês", () => {
+  assert.equal(headToHeadRoleLabel("challenger", "Ana Souza"), "você desafiou")
+  // categorias femininas: o primeiro nome no lugar de "ele"
+  assert.equal(headToHeadRoleLabel("challenged", "Ana Souza"), "Ana desafiou")
+  assert.equal(headToHeadRoleLabel("challenged", "Jogador 12"), "Jogador 12 desafiou")
+  assert.equal(monthPositionLabel(19, 18), "19º → 18º")
+  assert.equal(monthPositionLabel(null, 30), "Entrou no ranking → 30º")
+  assert.equal(monthPositionLabel(19, null), "19º → —")
 })

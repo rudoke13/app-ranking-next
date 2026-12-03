@@ -210,6 +210,19 @@ export function headToHead(viewerId: number, rows: Array<GameRow & { month: stri
   }
 }
 
+// Confronto direto: "você desafiou" ou o primeiro nome do adversário (há
+// categorias femininas; "ele desafiou" ficaria errado).
+export function headToHeadRoleLabel(viewerRole: HeadToHeadItem["viewerRole"], opponentName: string): string {
+  if (viewerRole === "challenger") return "você desafiou"
+  const firstName = /^Jogador \d+$/.test(opponentName) ? opponentName : opponentName.split(" ")[0]
+  return `${firstName} desafiou`
+}
+
+// Posição do mês no cabeçalho do cartão: "19º → 18º"; sem início, entrou no mês.
+export function monthPositionLabel(start: number | null, end: number | null): string {
+  return `${start === null ? "Entrou no ranking" : `${start}º`} → ${end === null ? "—" : `${end}º`}`
+}
+
 const yearOf = (month: string) => Number(month.slice(0, 4))
 
 // Anos do seletor: os que têm mês fechado (o mês em andamento fica fora do ano).
@@ -240,7 +253,9 @@ export function canViewHistory(input: {
   const visibleTarget = input.targetIsMember || input.hasHistory
   if (input.isSelf) return visibleTarget ? "ok" : "not_found"
   if (input.canManage) return visibleTarget ? "ok" : "not_found"
-  if (!input.rankingActive || !input.targetIsMember) return "not_found"
+  // Na ordem da rota antiga: categoria inativa, só para inscritos, jogador fora.
+  if (!input.rankingActive) return "not_found"
   if (input.onlyEnrolled && !input.viewerIsMember) return "forbidden"
+  if (!input.targetIsMember) return "not_found"
   return "ok"
 }

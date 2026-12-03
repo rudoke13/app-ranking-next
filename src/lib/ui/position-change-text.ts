@@ -60,6 +60,8 @@ type Context = {
   month: string
   // Maior posição de fim do mês (o último lugar)
   lastPosition: number
+  // Limite do desafio normal (regulamento 3): acima disso, só desafio de acesso
+  maxPositionsUp: number
 }
 
 const isChallengerLoss = (game: OwnGame) =>
@@ -71,6 +73,24 @@ const fallLimit = (game: OwnGame, start: number | null) => {
   if (game.outcome === "double_walkover") return start + 1
   if (!isChallengerLoss(game) || game.opponentStart === null) return null
   return start + (start - game.opponentStart)
+}
+
+// Desafio de acesso perdido (regulamento 7.1): pela marca gravada no desafio.
+// Desafio antigo, sem a marca: distância acima do limite normal só no acesso;
+// ou terminou no último lugar, além do limite de queda, sem penalidade.
+const lostAccess = (game: OwnGame, change: PositionChange, context: Context, limit: number | null) => {
+  if (!isChallengerLoss(game)) return false
+  if (game.access !== null) return game.access
+  const start = change.startPosition
+  if (start !== null && game.opponentStart !== null && start - game.opponentStart > context.maxPositionsUp) {
+    return true
+  }
+  return (
+    limit !== null &&
+    context.penaltyReasons.length === 0 &&
+    change.endPosition === context.lastPosition &&
+    change.endPosition > limit + 1
+  )
 }
 
 const legacyLine = (game: OwnGame, nameOf: (userId: number) => string): string => {
@@ -125,13 +145,17 @@ const ownLines = (
         : `Defendeu a posição contra ${who} e ${game.retired ? "perdeu por desistência" : "perdeu"}: fica atrás de quem o venceu.`
     return [{ text, rules: ["7.7"] }]
   }
-  if (limit === null || start === null) {
-    return [{ text: legacyLine(game, nameOf), rules: ["7.4"] }]
-  }
-
   // Desafio de acesso perdido: vai para o último lugar (regulamento 7.1).
-  if (game.outcome !== "double_walkover" && !penalized && end === context.lastPosition && end > limit + 1) {
-    return [{ text: `Desafiou ${who} num desafio de acesso e perdeu: foi para o último lugar.`, rules: ["7.1"] }]
+  if (lostAccess(game, change, context, limit)) {
+    const text =
+      game.outcome === "walkover_given"
+        ? `Não compareceu contra ${who} num desafio de acesso (W.O.): foi para o último lugar.`
+        : `Desafiou ${who} num desafio de acesso e ${game.retired ? "perdeu por desistência" : "perdeu"}: foi para o último lugar.`
+    return [{ text, rules: ["7.1"] }]
+  }
+  // Sem posição de início (entrou no meio do mês): sem limite de queda, só o fato.
+  if (limit === null || start === null) {
+    return [{ text: legacyLine(game, nameOf), rules: [] }]
   }
 
   const fellLess = !penalized && end < limit && end > start

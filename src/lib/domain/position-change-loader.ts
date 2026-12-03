@@ -1,8 +1,9 @@
 import { db } from "@/lib/db"
 import { monthKeyFromValue, shiftMonthValue } from "@/lib/date"
 import { challengesInPeriod } from "@/lib/domain/challenge-month"
-import { buildMonthEvents } from "@/lib/domain/month-flow"
+import { accessFromCreatedEvent, buildMonthEvents } from "@/lib/domain/month-flow"
 import { explainPositionChange, type MonthGame, type PositionChange } from "@/lib/domain/position-change"
+import { maxPositionsUp } from "@/lib/domain/ranking"
 import { resolveChallengeMonthValue } from "@/lib/domain/walkover-penalty"
 import type { WalkoverPenaltyReason } from "@/lib/domain/walkover-rules"
 import {
@@ -14,7 +15,8 @@ import {
 // Explicação da mudança de posição de um jogador em alguns meses (item 4).
 // Só lê o que já está gravado: as posições de início e de fim de cada mês e os
 // desafios concluídos do mês (mês do agendamento, regulamento 2.2). Quem venceu
-// é lido como no cálculo do mês (buildMonthEvents). Três consultas no total.
+// é lido como no cálculo do mês (buildMonthEvents), e o desafio de acesso pela
+// marca gravada ao criar o desafio (challenge_events). Quatro consultas no total.
 
 export type MonthPositionChange = {
   // true = o admin já salvou o ranking do mês (existe a posição de fim)
@@ -83,6 +85,19 @@ export async function loadPositionChanges(input: {
     }),
   ])
 
+  // Desafio de acesso: o que o desafio gravou ao ser criado (como no cálculo).
+  const createdEvents = challenges.length
+    ? await db.challenge_events.findMany({
+        where: { challenge_id: { in: challenges.map((challenge) => challenge.id) }, event_type: "created" },
+        select: { challenge_id: true, payload: true },
+      })
+    : []
+  const accessByChallenge = new Map<number, boolean>()
+  for (const event of createdEvents) {
+    const access = accessFromCreatedEvent(event.payload)
+    if (access !== null) accessByChallenge.set(event.challenge_id, access)
+  }
+
   const changes = new Map<string, PositionChange | null>()
   // Último lugar de cada mês: maior posição de fim (desafio de acesso perdido).
   const lastPositionByMonth = new Map<string, number>()
@@ -116,6 +131,7 @@ export async function loadPositionChanges(input: {
         challengedWalkover: Boolean(row?.challenged_walkover),
         challengerRetired: Boolean(row?.challenger_retired),
         challengedRetired: Boolean(row?.challenged_retired),
+        access: accessByChallenge.get(event.challengeId ?? -1) ?? null,
       }
     })
     changes.set(month, explainPositionChange({ userId: input.userId, start, end, games }))
@@ -144,6 +160,7 @@ export async function loadPositionChanges(input: {
               penaltyReasons: input.penaltyReasonsByMonth.get(month) ?? [],
               month,
               lastPosition: lastPositionByMonth.get(month) ?? 0,
+              maxPositionsUp: maxPositionsUp(),
             })
           : null,
     })

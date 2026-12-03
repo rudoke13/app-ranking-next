@@ -44,7 +44,7 @@ test("quem venceu não lista quem passou; lista quem caiu por conta própria", (
   })
   assert.ok(change)
   assert.deepEqual(change.ownGames, [
-    { role: "challenger", opponentId: 3, opponentStart: 3, outcome: "won", retired: false },
+    { role: "challenger", opponentId: 3, opponentStart: 3, outcome: "won", retired: false, access: null },
   ])
   assert.deepEqual(change.fellBehind, [
     { userId: 2, startPosition: 2, reason: { kind: "lost_challenge", opponentId: 1 } },
@@ -81,7 +81,7 @@ test("W.O. duplo e W.O. de um lado", () => {
 
   const four = explainPositionChange({ ...input, userId: 4 })
   assert.deepEqual(four?.ownGames, [
-    { role: "challenged", opponentId: 6, opponentStart: 6, outcome: "walkover_given", retired: false },
+    { role: "challenged", opponentId: 6, opponentStart: 6, outcome: "walkover_given", retired: false, access: false },
   ])
   assert.deepEqual(four?.fellBehind, [
     { userId: 3, startPosition: 3, reason: { kind: "double_walkover", opponentId: 1 } },
@@ -190,4 +190,19 @@ test("desistência: só quem desistiu fica com retired", () => {
   const challenged = explainPositionChange({ userId: 2, start: ids(4), end: positions({ 1: 1, 2: 2, 4: 3, 3: 4 }), games })
   assert.equal(challenger?.ownGames[0].retired, true)
   assert.equal(challenged?.ownGames[0].retired, false)
+})
+
+test("desafio de acesso: a marca gravada no desafio vai para o jogo do desafiante", () => {
+  const input = { start: ids(6), end: positions({ 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 }) }
+  const access = { ...game(6, 2, "challenger_loss"), access: true }
+  assert.equal(explainPositionChange({ ...input, userId: 6, games: [access] })?.ownGames[0].access, true)
+  // o desafiado não estava em desafio de acesso
+  assert.equal(explainPositionChange({ ...input, userId: 2, games: [access] })?.ownGames[0].access, false)
+  // marca gravada como desafio normal
+  assert.equal(
+    explainPositionChange({ ...input, userId: 6, games: [{ ...access, access: false }] })?.ownGames[0].access,
+    false
+  )
+  // desafio antigo, sem a marca
+  assert.equal(explainPositionChange({ ...input, userId: 6, games: [game(6, 2, "challenger_loss")] })?.ownGames[0].access, null)
 })
