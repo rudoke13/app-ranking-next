@@ -11,7 +11,11 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
-import { formatDateTimeInAppTz, toDateTimeInputInAppTz } from "@/lib/timezone-client"
+import {
+  formatDateTimeInAppTz,
+  formatDayTimeInAppTz,
+  toDateTimeInputInAppTz,
+} from "@/lib/timezone-client"
 import {
   Select,
   SelectContent,
@@ -27,7 +31,7 @@ const statusLabel = {
   scheduled: "Pendente",
   accepted: "Aceito",
   declined: "Recusado",
-  completed: "Jogo concluido",
+  completed: "Jogo concluído",
   cancelled: "Cancelado",
 } as const
 
@@ -120,14 +124,12 @@ function ChallengeCardComponent({
   const [internalNow, setInternalNow] = useState(() => Date.now())
   const now = internalNow
 
-  const scheduledLabel = formatDateTimeInAppTz(challenge.scheduledFor, {
-    second: "2-digit",
-  })
+  const scheduledLabel = formatDayTimeInAppTz(challenge.scheduledFor)
   const createdLabel = formatDateTimeInAppTz(challenge.createdAt, {
     second: "2-digit",
   })
   const playedLabel = challenge.playedAt
-    ? formatDateTimeInAppTz(challenge.playedAt, { second: "2-digit" })
+    ? formatDayTimeInAppTz(challenge.playedAt)
     : null
   const cancelDeadline = useMemo(() => {
     if (!challenge.cancelWindowClosesAt) return null
@@ -168,7 +170,7 @@ function ChallengeCardComponent({
   const statusDisplay: { label: string; tone: StatPillTone } =
     challenge.status === "scheduled"
       ? {
-          label: cancelWindowOpen ? "Pendente" : "Valido",
+          label: cancelWindowOpen ? "Pendente" : "Válido",
           tone: cancelWindowOpen ? "warning" : "success",
         }
       : {
@@ -214,10 +216,10 @@ function ChallengeCardComponent({
       return `W.O. ${compactWoName(challenge.challenger.name)}`
     }
     if (challenge.challengerRetired) {
-      return `Desistencia ${compactWoName(challenge.challenger.name)}`
+      return `Desistência ${compactWoName(challenge.challenger.name)}`
     }
     if (challenge.challengedRetired) {
-      return `Desistencia ${compactWoName(challenge.challenged.name)}`
+      return `Desistência ${compactWoName(challenge.challenged.name)}`
     }
     if (
       challenge.challengerGames === null ||
@@ -249,10 +251,10 @@ function ChallengeCardComponent({
         challenge.challengedRetired
       ? "warning"
       : "success"
-  const woChallengerOptionLabel = `Vitoria de W.O. para ${challenge.challenger.name}`
-  const woChallengedOptionLabel = `Vitoria de W.O. para ${challenge.challenged.name}`
-  const retiredChallengerOptionLabel = `Desistencia para ${challenge.challenger.name}`
-  const retiredChallengedOptionLabel = `Desistencia para ${challenge.challenged.name}`
+  const woChallengerOptionLabel = `Vitória de W.O. para ${challenge.challenger.name}`
+  const woChallengedOptionLabel = `Vitória de W.O. para ${challenge.challenged.name}`
+  const retiredChallengerOptionLabel = `Desistência para ${challenge.challenger.name}`
+  const retiredChallengedOptionLabel = `Desistência para ${challenge.challenged.name}`
   const doubleWoOptionLabel = "W.O. duplo (sem vencedor)"
 
   const formatGames = (games: number | null, tiebreak: number | null) => {
@@ -361,7 +363,7 @@ function ChallengeCardComponent({
     }
     return buildWhatsAppUrl(
       opponent.phone,
-      `Ola ${opponent.name}, vamos combinar nosso desafio no ${challenge.ranking.name}?`
+      `Olá ${opponent.name}, vamos combinar nosso desafio no ${challenge.ranking.name}?`
     )
   }, [challenge.ranking.name, challenge.status, opponent])
   const canContactOpponent = !isAdmin && challenge.isViewerChallenge && Boolean(whatsappUrl)
@@ -429,7 +431,7 @@ function ChallengeCardComponent({
     const confirmed = await dialog.confirm({
       title: "Apagar desafio?",
       description:
-        "Tem certeza que deseja apagar este desafio definitivamente? Essa acao nao pode ser desfeita.",
+        "Tem certeza que deseja apagar este desafio definitivamente? Essa ação não pode ser desfeita.",
       confirmLabel: "Apagar",
       destructive: true,
     })
@@ -518,7 +520,7 @@ function ChallengeCardComponent({
           return
         }
         if (challengerGames === challengedGames) {
-          setError("O placar nao pode ser empate.")
+          setError("O placar não pode ser empate.")
           return
         }
         const challengerTiebreak = editChallengerTiebreak.trim()
@@ -615,7 +617,7 @@ function ChallengeCardComponent({
       }
 
       if (challengerGames === challengedGames) {
-        setError("O placar nao pode ser empate.")
+        setError("O placar não pode ser empate.")
         return
       }
 
@@ -768,7 +770,7 @@ function ChallengeCardComponent({
             {playedLabel ? (
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays className="size-3" />
-                Jogo concluido: {playedLabel}
+                Jogo concluído: {playedLabel}
               </span>
             ) : null}
             <span className="ml-auto inline-flex w-full min-w-0 items-center justify-between gap-1.5 text-foreground/80 sm:w-auto sm:justify-end">
@@ -792,7 +794,7 @@ function ChallengeCardComponent({
         {actionMode === "schedule" ? (
           <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
             <p className="text-xs text-muted-foreground">
-              Informe apenas o horario do jogo.
+              Informe apenas o horário do jogo.
             </p>
             <div className="space-y-2">
               <Label htmlFor={`schedule-date-${challenge.id}`}>
@@ -813,7 +815,7 @@ function ChallengeCardComponent({
                 disabled={loading === "schedule"}
                 className="bg-sky-100 text-sky-900 hover:bg-sky-200"
               >
-                {loading === "schedule" ? "Salvando..." : "Salvar horario"}
+                {loading === "schedule" ? "Salvando..." : "Salvar horário"}
               </Button>
               <Button
                 size="sm"
@@ -830,7 +832,7 @@ function ChallengeCardComponent({
         {actionMode === "result" ? (
           <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
             <p className="text-xs text-muted-foreground">
-              Informe o horario do jogo e o resultado.
+              Informe o horário do jogo e o resultado.
             </p>
             <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-2 md:col-span-2">
@@ -1081,7 +1083,7 @@ function ChallengeCardComponent({
                 {loading === "edit"
                   ? "Salvando..."
                   : isAdmin
-                  ? "Salvar alteracoes"
+                  ? "Salvar alterações"
                   : "Salvar resultado"}
               </Button>
               <Button
