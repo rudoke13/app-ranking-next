@@ -7,7 +7,8 @@ import type { Role } from "@/lib/auth/types"
 
 export type InlinePart = { text: string; bold?: boolean; code?: boolean }
 export type ListItem = { text: string; children: ListBlock[] }
-export type ListBlock = { type: "list"; ordered: boolean; items: ListItem[] }
+// start: número do primeiro item de uma lista numerada, como está no documento.
+export type ListBlock = { type: "list"; ordered: boolean; start?: number; items: ListItem[] }
 export type Block =
   | { type: "paragraph"; text: string }
   | ListBlock
@@ -50,7 +51,8 @@ export function parseInline(text: string): InlinePart[] {
 }
 
 const parseList = (lines: string[], start: number, indent: number): [ListBlock, number] => {
-  const ordered = Boolean(LIST_ITEM.exec(lines[start])?.[2])
+  const firstNumber = LIST_ITEM.exec(lines[start])?.[2]
+  const ordered = Boolean(firstNumber)
   const items: ListItem[] = []
   let index = start
   while (index < lines.length) {
@@ -88,7 +90,9 @@ const parseList = (lines: string[], start: number, indent: number): [ListBlock, 
     items.push({ text: match[3].trim(), children: [] })
     index += 1
   }
-  return [{ type: "list", ordered, items }, index]
+  const list: ListBlock = { type: "list", ordered, items }
+  if (ordered) list.start = Number(firstNumber)
+  return [list, index]
 }
 
 const cellsOf = (line: string) =>
@@ -126,7 +130,8 @@ export function parseRegulamento(markdown: string): Regulamento {
     const h2 = /^##\s+(.+)$/.exec(line)
     if (h2) {
       const raw = h2[1].trim()
-      const numbered = /^(\d+)\.\s+(.*)$/.exec(raw)
+      // "## 8. Título" ou "## 8 Título": o número decide quem vê a seção.
+      const numbered = /^(\d+)\.?\s+(.*)$/.exec(raw)
       const number = numbered ? Number(numbered[1]) : null
       const section: Section = {
         number,

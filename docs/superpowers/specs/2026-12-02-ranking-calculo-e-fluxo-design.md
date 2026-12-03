@@ -59,7 +59,7 @@ Aplicada depois dos jogos e antes de R4. O jogador é penalizado no mês se acon
   - Começa a contar em janeiro de 2027 (decidido em 02/12/2026): em 2026 a regra não existia e 4 jogadores chegaram a 3 W.O. sem penalidade; os W.O. de 2026 não contam para ela.
 - As duas no mesmo mês: perde 10, uma vez só (e a conta do ano zera).
 - *Decisão do construtor (a confirmar):* a penalidade dos 2 seguidos não zera a conta do ano; as regras são independentes. Ex.: W.O. em fev e mar (penalidade em mar) e outro em mai → 3º do ano → nova penalidade em mai.
-- Em 2026 ninguém chegou a 3 W.O. (máximo 2), então a regra nova não muda novembro/2026.
+- Como a regra dos 3 no ano só vale a partir de 2027, ela não muda nenhum mês de 2026 (nem novembro/2026).
 - W.O. duplo conta W.O. para os dois.
 - W.O. justificado (atestado aprovado) não conta em nenhuma das duas regras — ver Parte 2.
 - Ordem de aplicação entre vários penalizados: de cima para baixo (comportamento atual).

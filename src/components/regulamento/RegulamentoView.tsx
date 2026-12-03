@@ -31,6 +31,7 @@ function List({ list }: { list: ListBlock }) {
   const Tag = list.ordered ? "ol" : "ul"
   return (
     <Tag
+      start={list.ordered ? list.start : undefined}
       className={
         list.ordered
           ? "list-decimal space-y-1.5 pl-5 marker:text-muted-foreground"

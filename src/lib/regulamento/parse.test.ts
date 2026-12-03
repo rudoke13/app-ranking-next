@@ -72,3 +72,26 @@ test("negrito e código no meio do texto", () => {
     { text: "d", code: true },
   ])
 })
+
+// Revisão de 03/12/2026: quem editar o .md não pode, sem perceber, mostrar ao
+// jogador a parte do admin nem mudar os números dos itens.
+test("as seções só do admin são mesmo a 8 e a 10", () => {
+  assert.equal(section(8).title, "Como o admin fecha o mês")
+  assert.equal(section(10).title, "Pontos a confirmar")
+})
+
+test("seção sem ponto depois do número continua com o número", () => {
+  const parsed = parseRegulamento("# T\n\n## 8 Como o admin fecha o mês\n\nTexto.\n")
+  assert.equal(parsed.sections[0].number, 8)
+  assert.equal(parsed.sections[0].title, "Como o admin fecha o mês")
+  assert.deepEqual(sectionsForRole(parsed.sections, "player"), [])
+})
+
+test("lista numerada mantém o número do primeiro item", () => {
+  const parsed = parseRegulamento("# T\n\n## 1. A\n\n5. cinco\n6. seis\n\nTexto no meio.\n\n7. sete\n\n- solto\n")
+  const lists = parsed.sections[0].blocks.filter((block): block is ListBlock => block.type === "list")
+  assert.deepEqual(
+    lists.map((list) => list.start),
+    [5, 7, undefined]
+  )
+})
