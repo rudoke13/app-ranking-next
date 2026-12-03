@@ -41,6 +41,7 @@ import { apiGet, apiPatch, apiPost, type ApiResult } from "@/lib/http"
 import { prefetchApiGet } from "@/lib/http-prefetch"
 import { formatMonthYearPt, shiftMonthValue } from "@/lib/date"
 import { accessApplies } from "@/lib/domain/access-rules"
+import { pickInitialRankingId } from "@/lib/domain/dashboard-categories"
 import { splitPreviewRows } from "@/lib/domain/month-flow"
 import type { MonthPreview } from "@/lib/domain/round-actions"
 import { cn } from "@/lib/utils"
@@ -304,6 +305,12 @@ type RankingsCacheEntry = {
 }
 
 let rankingsCache: RankingsCacheEntry | null = null
+
+// Item 1.1: o Dashboard do admin abre o Ranking já na categoria (?categoria=<id>).
+const categoryFromLink = () =>
+  typeof window === "undefined"
+    ? null
+    : new URLSearchParams(window.location.search).get("categoria")
 const playersCacheStore = new Map<string, PlayersCacheEntry>()
 const playersInFlightStore = new Map<string, Promise<ApiResult<PlayersResponse>>>()
 
@@ -865,13 +872,14 @@ export default function RankingList() {
       const now = nowInAppTimeZone().getTime()
       if (rankingsCache && now - rankingsCache.cachedAt <= RANKINGS_CACHE_TTL_MS) {
         const ordered = rankingsCache.data
-        const firstRankingId = ordered[0] ? String(ordered[0].id) : ""
         primeTopRankingsCache(ordered)
         setRankings(ordered)
         setSelectedId((current) =>
-          current && ordered.some((ranking) => String(ranking.id) === current)
-            ? current
-            : firstRankingId
+          pickInitialRankingId({
+            current,
+            fromLink: categoryFromLink(),
+            available: ordered.map((ranking) => String(ranking.id)),
+          })
         )
         setLoadingRankings(false)
         return
@@ -893,7 +901,6 @@ export default function RankingList() {
       }
 
       const ordered = [...response.data].sort(sortRankingsByMembership)
-      const firstRankingId = ordered[0] ? String(ordered[0].id) : ""
       primeTopRankingsCache(ordered)
       rankingsCache = {
         data: ordered,
@@ -901,9 +908,11 @@ export default function RankingList() {
       }
       setRankings(ordered)
       setSelectedId((current) =>
-        current && ordered.some((ranking) => String(ranking.id) === current)
-          ? current
-          : firstRankingId
+        pickInitialRankingId({
+          current,
+          fromLink: categoryFromLink(),
+          available: ordered.map((ranking) => String(ranking.id)),
+        })
       )
       setLoadingRankings(false)
     }

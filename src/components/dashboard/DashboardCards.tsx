@@ -11,6 +11,7 @@ import {
 import Link from "next/link"
 import {
   CalendarDays,
+  ChevronRight,
   CircleCheck,
   MessageCircle,
   Sparkles,
@@ -66,6 +67,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { buildWhatsAppUrl } from "@/lib/whatsapp"
+import { scheduledDateLabel } from "@/lib/domain/challenge-schedule"
+import { categorySummaryText, type CategorySummary } from "@/lib/domain/dashboard-categories"
 
 const statusTone = {
   scheduled: "warning",
@@ -101,6 +104,8 @@ const monthKeyFromValue = (value: string | null) => {
 type DashboardData = {
   viewerId: number
   isAdmin: boolean
+  // Item 1.1: só para quem não tem categoria (o admin).
+  categories?: CategorySummary[] | null
   defaultRanking: {
     id: number
     name: string
@@ -142,12 +147,14 @@ type DashboardData = {
     id: number
     status: keyof typeof statusLabel
     scheduledFor: string
+    dateToBeAgreed?: boolean
     opponent: string
   }[]
   myChallenges: {
     id: number
     status: keyof typeof statusLabel
     scheduledFor: string
+    dateToBeAgreed?: boolean
     ranking: string
     isChallenger: boolean
     challenger: { id: number; name: string; avatarUrl: string | null; phone: string | null }
@@ -401,7 +408,11 @@ export default function DashboardCards() {
   const receivedChallenges = useMemo(() => {
     return deferredReceivedChallenges.map((challenge) => ({
       ...challenge,
-      scheduledLabel: formatDate(challenge.scheduledFor),
+      scheduledLabel: scheduledDateLabel({
+        status: challenge.status,
+        dateToBeAgreed: challenge.dateToBeAgreed,
+        formatted: formatDate(challenge.scheduledFor),
+      }),
     }))
   }, [deferredReceivedChallenges])
   // Só os do mês da rodada atual e os que ainda estão sem resultado.
@@ -687,105 +698,135 @@ export default function DashboardCards() {
 
       <Separator />
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1">
-              <CardTitle>Rodada do mês</CardTitle>
-              <CardDescription>{monthLabel}</CardDescription>
-            </div>
-            <Badge variant="secondary" className="gap-1">
-              <CalendarDays className="size-3" />
-              {roundStatusLabel(data.round, openedAt)}
-            </Badge>
-          </div>
-          {data.round ? (
-            <div className="flex flex-wrap gap-2 pt-1">
-              <StatPill
-                tone="info"
-                label={`Ponto azul: ${formatDate(data.round.bluePointOpensAt)}`}
-              />
-              <StatPill
-                tone="neutral"
-                label={`Livres: ${formatDate(data.round.openChallengesAt)}`}
-              />
-              <StatPill
-                tone="warning"
-                label={`Prazo dos jogos: ${formatDate(data.round.matchesDeadline)}`}
-              />
-            </div>
-          ) : null}
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-lg border bg-muted/50 p-4">
-            <p className="text-sm text-muted-foreground">Jogadores ativos</p>
-            <p className="text-2xl font-semibold">{data.stats.activePlayers}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <StatPill tone="info" label={`${data.stats.bluePoints} ponto azul`} />
-            </div>
-          </div>
-          <div className="rounded-lg border bg-muted/50 p-4">
-            <p className="text-sm text-muted-foreground">Desafios do mês</p>
-            <p className="text-2xl font-semibold">
-              {data.stats.challengeMonthCount}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <StatPill
-                tone="warning"
-                label={`${data.stats.pendingMonthCount} pendentes no ranking`}
-              />
-              <StatPill
-                tone="neutral"
-                label={`${data.stats.myPendingCount} seus pendentes`}
-              />
-            </div>
-          </div>
-          <div className="rounded-lg border bg-muted/50 p-4">
-            <p className="text-sm text-muted-foreground">Sua posição</p>
-            <p className="text-2xl font-semibold">
-              {data.stats.myPosition ? `#${data.stats.myPosition}` : "-"}
-            </p>
-            {lastChange || data.stats.rankingUpdatedAt ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {lastChange ? (
-                  <StatPill tone={lastChange.tone} label={lastChange.text} />
-                ) : null}
-                {data.stats.rankingUpdatedAt ? (
-                  <StatPill
-                    tone="neutral"
-                    label={`Atualizado em ${formatDateInAppTz(data.stats.rankingUpdatedAt, { year: "numeric" })}`}
-                  />
-                ) : null}
-              </div>
-            ) : null}
-            {lastChange?.canExplain ? (
-              <div className="mt-2">
-                <button
-                  type="button"
-                  onClick={togglePositionExplanation}
-                  aria-expanded={explanationOpen}
-                  className="text-xs font-medium text-primary hover:underline"
+      {data.categories ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Categorias</CardTitle>
+            <CardDescription>Rodada atual de cada categoria</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {data.categories.length ? (
+              data.categories.map((category) => (
+                <Link
+                  key={category.id}
+                  href={`/ranking?categoria=${category.id}`}
+                  className="flex items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3 transition-colors hover:bg-muted"
                 >
-                  {explanationOpen ? "Fechar explicação" : "Ver por quê"}
-                </button>
-                {explanationOpen ? (
-                  <div className="mt-2">
-                    {explanation.loading ? (
-                      <p className="text-xs text-muted-foreground">Carregando…</p>
-                    ) : explanation.change ? (
-                      <PositionChangeExplanation change={explanation.change} />
-                    ) : (
-                      <p className="text-xs text-destructive">
-                        {explanation.error ?? "Não foi possível carregar a explicação."}
-                      </p>
-                    )}
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-semibold text-foreground">{category.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {categorySummaryText(category)}
+                    </p>
                   </div>
-                ) : null}
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground">Nenhuma categoria ativa.</p>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader>
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <CardTitle>Rodada do mês</CardTitle>
+                <CardDescription>{monthLabel}</CardDescription>
+              </div>
+              <Badge variant="secondary" className="gap-1">
+                <CalendarDays className="size-3" />
+                {roundStatusLabel(data.round, openedAt)}
+              </Badge>
+            </div>
+            {data.round ? (
+              <div className="flex flex-wrap gap-2 pt-1">
+                <StatPill
+                  tone="info"
+                  label={`Ponto azul: ${formatDate(data.round.bluePointOpensAt)}`}
+                />
+                <StatPill
+                  tone="neutral"
+                  label={`Livres: ${formatDate(data.round.openChallengesAt)}`}
+                />
+                <StatPill
+                  tone="warning"
+                  label={`Prazo dos jogos: ${formatDate(data.round.matchesDeadline)}`}
+                />
               </div>
             ) : null}
-          </div>
-        </CardContent>
-      </Card>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="rounded-lg border bg-muted/50 p-4">
+              <p className="text-sm text-muted-foreground">Jogadores ativos</p>
+              <p className="text-2xl font-semibold">{data.stats.activePlayers}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <StatPill tone="info" label={`${data.stats.bluePoints} ponto azul`} />
+              </div>
+            </div>
+            <div className="rounded-lg border bg-muted/50 p-4">
+              <p className="text-sm text-muted-foreground">Desafios do mês</p>
+              <p className="text-2xl font-semibold">
+                {data.stats.challengeMonthCount}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <StatPill
+                  tone="warning"
+                  label={`${data.stats.pendingMonthCount} pendentes no ranking`}
+                />
+                <StatPill
+                  tone="neutral"
+                  label={`${data.stats.myPendingCount} seus pendentes`}
+                />
+              </div>
+            </div>
+            <div className="rounded-lg border bg-muted/50 p-4">
+              <p className="text-sm text-muted-foreground">Sua posição</p>
+              <p className="text-2xl font-semibold">
+                {data.stats.myPosition ? `#${data.stats.myPosition}` : "-"}
+              </p>
+              {lastChange || data.stats.rankingUpdatedAt ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {lastChange ? (
+                    <StatPill tone={lastChange.tone} label={lastChange.text} />
+                  ) : null}
+                  {data.stats.rankingUpdatedAt ? (
+                    <StatPill
+                      tone="neutral"
+                      label={`Atualizado em ${formatDateInAppTz(data.stats.rankingUpdatedAt, { year: "numeric" })}`}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+              {lastChange?.canExplain ? (
+                <div className="mt-2">
+                  <button
+                    type="button"
+                    onClick={togglePositionExplanation}
+                    aria-expanded={explanationOpen}
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    {explanationOpen ? "Fechar explicação" : "Ver por quê"}
+                  </button>
+                  {explanationOpen ? (
+                    <div className="mt-2">
+                      {explanation.loading ? (
+                        <p className="text-xs text-muted-foreground">Carregando…</p>
+                      ) : explanation.change ? (
+                        <PositionChangeExplanation change={explanation.change} />
+                      ) : (
+                        <p className="text-xs text-destructive">
+                          {explanation.error ?? "Não foi possível carregar a explicação."}
+                        </p>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <SectionTitle
         title="Jogadores em licença"
@@ -879,10 +920,12 @@ export default function DashboardCards() {
                     label={statusLabel[challenge.status]}
                   />
                 </div>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <CalendarDays className="size-3" />
-                  {challenge.scheduledLabel}
-                </div>
+                {challenge.scheduledLabel ? (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <CalendarDays className="size-3" />
+                    {challenge.scheduledLabel}
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
           ))}
@@ -939,7 +982,14 @@ export default function DashboardCards() {
                         </p>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                           <Badge variant="secondary">{challenge.ranking}</Badge>
-                          <span>{formatDate(challenge.scheduledFor)}</span>
+                          {(() => {
+                            const label = scheduledDateLabel({
+                              status: challenge.status,
+                              dateToBeAgreed: challenge.dateToBeAgreed,
+                              formatted: formatDate(challenge.scheduledFor),
+                            })
+                            return label ? <span>{label}</span> : null
+                          })()}
                           <StatPill
                             tone={statusTone[challenge.status]}
                             label={statusLabel[challenge.status]}

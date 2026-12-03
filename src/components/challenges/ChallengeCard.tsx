@@ -26,6 +26,7 @@ import {
 import { apiDelete, apiPatch, apiPost } from "@/lib/http"
 import { markChallengesUpdated } from "@/lib/preferences/challenge-refresh-client"
 import { buildWhatsAppUrl } from "@/lib/whatsapp"
+import { scheduledDateLabel } from "@/lib/domain/challenge-schedule"
 
 const statusLabel = {
   scheduled: "Pendente",
@@ -70,6 +71,8 @@ export type ChallengeItem = {
   viewerRole: "challenger" | "challenged" | null
   createdAt: string
   scheduledFor: string
+  // Item 1.3: data do jogo ainda não agendada pelos jogadores.
+  dateToBeAgreed?: boolean
   playedAt: string | null
   challengerGames: number | null
   challengedGames: number | null
@@ -124,7 +127,11 @@ function ChallengeCardComponent({
   const [internalNow, setInternalNow] = useState(() => Date.now())
   const now = internalNow
 
-  const scheduledLabel = formatDayTimeInAppTz(challenge.scheduledFor)
+  const scheduledLabel = scheduledDateLabel({
+    status: challenge.status,
+    dateToBeAgreed: challenge.dateToBeAgreed,
+    formatted: formatDayTimeInAppTz(challenge.scheduledFor),
+  })
   const createdLabel = formatDateTimeInAppTz(challenge.createdAt, {
     second: "2-digit",
   })
@@ -763,10 +770,12 @@ function ChallengeCardComponent({
               <CalendarDays className="size-3" />
               Desafiado em: {createdLabel}
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="size-3" />
-              Jogo marcado: {scheduledLabel}
-            </span>
+            {scheduledLabel ? (
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays className="size-3" />
+                Jogo marcado: {scheduledLabel}
+              </span>
+            ) : null}
             {playedLabel ? (
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays className="size-3" />

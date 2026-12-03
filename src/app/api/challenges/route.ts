@@ -22,6 +22,7 @@ import {
   savedMonthKey,
 } from "@/lib/domain/challenge-month"
 import { appMonthOf } from "@/lib/app-month"
+import { isDateToBeAgreed } from "@/lib/domain/challenge-schedule"
 import { isMonthSaved } from "@/lib/domain/round-actions"
 import {
   readShowOtherRankingsFromCookieHeader,
@@ -596,6 +597,10 @@ export async function GET(request: Request) {
       viewerRole: isChallenger ? "challenger" : isChallenged ? "challenged" : null,
       createdAt: challenge.created_at?.toISOString() ?? scheduledFor.toISOString(),
       scheduledFor: scheduledFor.toISOString(),
+      dateToBeAgreed: isDateToBeAgreed({
+        createdAt: challenge.created_at ?? null,
+        scheduledFor: challenge.scheduled_for,
+      }),
       playedAt: challenge.played_at?.toISOString() ?? null,
       challengerGames: challenge.challenger_games ?? null,
       challengedGames: challenge.challenged_games ?? null,

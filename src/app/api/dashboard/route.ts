@@ -7,6 +7,8 @@ import {
   resolveChallengeWinner,
 } from "@/lib/challenges/result"
 import { dashboardMonthRange, openRoundQuery } from "@/lib/domain/dashboard-round"
+import { isDateToBeAgreed } from "@/lib/domain/challenge-schedule"
+import { loadCategorySummaries } from "@/lib/domain/dashboard-categories-loader"
 import { db } from "@/lib/db"
 import { rankingUpdatedAtQuery } from "@/lib/domain/ranking-updated-at"
 import {
@@ -211,6 +213,7 @@ export async function GET(request: Request) {
       id: true,
       status: true,
       scheduled_for: true,
+      created_at: true,
       winner: true,
       played_at: true,
       challenger_games: true,
@@ -240,6 +243,7 @@ export async function GET(request: Request) {
       challenger_walkover: true,
       challenged_walkover: true,
       scheduled_for: true,
+      created_at: true,
       challenger_id: true,
       challenged_id: true,
       rankings: { select: { name: true } },
@@ -317,6 +321,10 @@ export async function GET(request: Request) {
   })
 
   const membership = await membershipPromise
+  // Item 1.1: sem categoria (o admin), uma linha por categoria.
+  const categoriesPromise = membership
+    ? Promise.resolve(null)
+    : loadCategorySummaries(now)
 
   const roundQueryStartedAt = performance.now()
   const openRankingRoundPromise = membership
@@ -496,10 +504,12 @@ export async function GET(request: Request) {
   const receivedChallenges = receivedChallengesRaw
 
   const recentResults = recentResultsRaw
+  const categories = await categoriesPromise
 
   const dataPayload = {
     viewerId: userId,
     isAdmin,
+    categories,
     defaultRanking: membership
       ? {
           id: membership.rankings.id,
@@ -560,6 +570,10 @@ export async function GET(request: Request) {
         challenged_walkover: challenge.challenged_walkover,
       }),
       scheduledFor: challenge.scheduled_for.toISOString(),
+      dateToBeAgreed: isDateToBeAgreed({
+        createdAt: challenge.created_at,
+        scheduledFor: challenge.scheduled_for,
+      }),
       opponent: formatName(
         challenge.users_challenges_challenger_idTousers.first_name,
         challenge.users_challenges_challenger_idTousers.last_name,
@@ -578,6 +592,10 @@ export async function GET(request: Request) {
         challenged_walkover: challenge.challenged_walkover,
       }),
       scheduledFor: challenge.scheduled_for.toISOString(),
+      dateToBeAgreed: isDateToBeAgreed({
+        createdAt: challenge.created_at,
+        scheduledFor: challenge.scheduled_for,
+      }),
       ranking: challenge.rankings.name,
       isChallenger: challenge.challenger_id === userId,
       challenger: {
