@@ -133,9 +133,9 @@ export default function NotificationBell() {
       return
     }
     setOpen(true)
-    const shouldMark = hasUnread(state)
-    dispatch({ type: "opened" })
-    if (shouldMark) send("/api/notifications/read-all")
+    const sending = hasUnread(state)
+    dispatch({ type: "opened", sending })
+    if (sending) send("/api/notifications/read-all")
   }
 
   const markRead = (id: number) => {

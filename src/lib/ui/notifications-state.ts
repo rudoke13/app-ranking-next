@@ -18,7 +18,10 @@ export type NotificationsState<T extends BaseItem = BaseItem> = {
 
 export type NotificationsAction<T extends BaseItem = BaseItem> =
   | { type: "loaded"; startedAt: number; unreadCount: number; items: T[] }
-  | { type: "opened" }
+  // `sending`: a tela enviou a marcação ao servidor. "markedRead" só é usado
+  // quando a tela envia. O que conta como pendente segue o que foi enviado, não
+  // o estado mais novo (uma atualização pode chegar entre o desenho e o clique).
+  | { type: "opened"; sending: boolean }
   | { type: "markedRead"; id: number }
   | { type: "settled" }
 
@@ -42,7 +45,7 @@ export function notificationsReducer<T extends BaseItem>(
       if (state.pending > 0 || action.startedAt !== state.version) return state
       return { ...state, unreadCount: action.unreadCount, items: action.items }
     case "opened": {
-      if (!hasUnread(state)) return { ...state, highlighted: [] }
+      if (!action.sending) return { ...state, highlighted: [] }
       return {
         ...state,
         version: state.version + 1,
@@ -54,12 +57,12 @@ export function notificationsReducer<T extends BaseItem>(
     }
     case "markedRead": {
       const target = state.items.find((entry) => entry.id === action.id)
-      if (!target || target.isRead) return state
+      const wasUnread = Boolean(target && !target.isRead)
       return {
         ...state,
         version: state.version + 1,
         pending: state.pending + 1,
-        unreadCount: Math.max(0, state.unreadCount - 1),
+        unreadCount: wasUnread ? Math.max(0, state.unreadCount - 1) : state.unreadCount,
         items: state.items.map((entry) => (entry.id === action.id ? { ...entry, isRead: true } : entry)),
       }
     }
