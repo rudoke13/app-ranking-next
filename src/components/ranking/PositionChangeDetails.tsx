@@ -56,6 +56,7 @@ const CrossedList = ({
 }
 
 export function PositionChangeExplanation({ change }: { change: PositionChangeText }) {
+  const fellLess = change.fellBehind.title !== "Caíram para trás:"
   return (
     <div className="space-y-2 text-xs text-muted-foreground">
       <div className="space-y-0.5">
@@ -66,8 +67,10 @@ export function PositionChangeExplanation({ change }: { change: PositionChangeTe
           </p>
         ))}
       </div>
+      {/* "Caiu menos que o limite" vem logo depois do jogo, que é o que ela explica. */}
+      {fellLess ? <CrossedList title={change.fellBehind.title} list={change.fellBehind} /> : null}
       <CrossedList title="Passaram à frente:" list={change.passedAhead} rule={change.passedRule} />
-      <CrossedList title={change.fellBehind.title} list={change.fellBehind} />
+      {fellLess ? null : <CrossedList title={change.fellBehind.title} list={change.fellBehind} />}
       {change.legacy ? <p className="italic">Mês calculado pela regra anterior.</p> : null}
     </div>
   )

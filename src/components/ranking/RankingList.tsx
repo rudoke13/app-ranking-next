@@ -956,17 +956,6 @@ export default function RankingList() {
     [draftPlayers, editing, playersData?.players]
   )
   const deferredActivePlayers = useDeferredValue(activePlayers)
-  const listedPlayers = useMemo(
-    () => playersData?.players ?? [],
-    [playersData?.players]
-  )
-  const selectedPlayer = useMemo(() => {
-    if (!selectedPlayerId) return null
-    return (
-      listedPlayers.find((player) => player.userId === selectedPlayerId) ?? null
-    )
-  }, [listedPlayers, selectedPlayerId])
-
   const viewerEntry = useMemo(() => {
     if (!playersData) return null
     return (
@@ -2316,18 +2305,7 @@ export default function RankingList() {
               />
               <Card className="relative z-10 w-full max-w-3xl shadow-lg">
                 <CardHeader className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <CardTitle className="text-lg">Histórico</CardTitle>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {selectedPlayer
-                        ? formatName(
-                            selectedPlayer.firstName,
-                            selectedPlayer.lastName,
-                            selectedPlayer.nickname
-                          )
-                        : "Jogador selecionado"}
-                    </p>
-                  </div>
+                  <CardTitle className="text-lg">Histórico</CardTitle>
                   <Button
                     size="icon"
                     variant="ghost"
