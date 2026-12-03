@@ -2542,7 +2542,7 @@ export default function RankingList() {
                                   className="text-xs"
                                 />
                               </div>
-                              <div className="mt-2">
+                              <div className="mt-2 empty:hidden">
                                 <PositionChangeSummary
                                   monthSaved={monthBlock.monthSaved}
                                   positionChange={monthBlock.positionChange}

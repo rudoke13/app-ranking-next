@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client"
 
 import { db } from "@/lib/db"
+import { readAllWhere } from "@/lib/domain/notifications-read"
 
 export type NotificationType =
   | "challenge_received"
@@ -60,9 +61,9 @@ export async function markNotificationRead(userId: number, id: number) {
   })
 }
 
-export async function markAllNotificationsRead(userId: number) {
+export async function markAllNotificationsRead(userId: number, upToId: number | null = null) {
   return db.notifications.updateMany({
-    where: { user_id: userId, is_read: false },
+    where: readAllWhere(userId, upToId),
     data: { is_read: true, read_at: new Date() },
   })
 }

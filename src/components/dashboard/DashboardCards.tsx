@@ -476,13 +476,14 @@ export default function DashboardCards() {
       ? response.data.months.find((month) => month.month.value === lastChangeMonth)
       : undefined
     if (!mountedRef.current) return
-    setExplanation({
+    // Se fecharam enquanto carregava, guarda a resposta e continua fechado.
+    setExplanation((current) => ({
       month: lastChangeMonth,
-      open: true,
+      open: current.month === lastChangeMonth && current.open,
       loading: false,
       error: block?.positionChange ? null : "Não foi possível carregar a explicação.",
       change: block?.positionChange ?? null,
-    })
+    }))
   }
 
   const openResultFor = (challenge: DashboardData["myChallenges"][number]) => {

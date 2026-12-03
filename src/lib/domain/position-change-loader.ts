@@ -81,6 +81,7 @@ export async function loadPositionChanges(input: {
 
   const changes = new Map<string, PositionChange | null>()
   const savedMonths = new Set<string>()
+  const startedMonths = new Set<string>()
   for (const month of months) {
     const start = new Map<number, number>()
     const end = new Map<number, number>()
@@ -89,6 +90,7 @@ export async function loadPositionChanges(input: {
       ;(row.snapshot_type === "end" ? end : start).set(row.user_id, row.position)
     }
     if (end.size) savedMonths.add(month)
+    if (start.size) startedMonths.add(month)
 
     const rows = challenges.filter((challenge) => resolveChallengeMonthValue(challenge) === month)
     const rowById = new Map(rows.map((row) => [row.id, row]))
@@ -121,6 +123,8 @@ export async function loadPositionChanges(input: {
   const nameOf = (userId: number) => shortPlayerName(userById.get(userId), userId)
 
   for (const month of months) {
+    // Mês sem ranking gravado (recesso, sem rodada): nada aparece (spec).
+    if (!savedMonths.has(month) && !startedMonths.has(month)) continue
     const change = changes.get(month) ?? null
     result.set(month, {
       monthSaved: savedMonths.has(month),

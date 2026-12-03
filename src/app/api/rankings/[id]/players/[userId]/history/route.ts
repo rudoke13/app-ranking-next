@@ -199,6 +199,8 @@ export async function GET(
   const monthsSet = new Set(
     roundRows.map((row) => monthValueFromDate(row.reference_month))
   )
+  // O mês pedido (o "Ver por quê" do Dashboard) entra mesmo sem rodada cadastrada.
+  if (monthParam.data) monthsSet.add(baseMonth)
 
   if (monthsSet.size < 3) {
     const playedMonthRows = await db.$queryRaw<PlayedMonthRow[]>`
@@ -452,7 +454,8 @@ export async function GET(
     return {
       month: { value, label: formatMonthYearPt(value) },
       wasBluePoint,
-      monthSaved: positionChange?.monthSaved ?? false,
+      // Mês sem ranking gravado: sem os campos, a tela não mostra nada.
+      monthSaved: positionChange?.monthSaved,
       positionChange: positionChange?.positionChange ?? null,
       stats: {
         total: items.length,

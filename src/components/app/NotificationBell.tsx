@@ -119,8 +119,8 @@ export default function NotificationBell() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [open])
 
-  const send = (url: string) => {
-    void apiPost(url)
+  const send = (url: string, body?: unknown) => {
+    void apiPost(url, body)
       .catch(() => undefined)
       .finally(() => dispatch({ type: "settled" }))
   }
@@ -135,7 +135,9 @@ export default function NotificationBell() {
     setOpen(true)
     const sending = hasUnread(state)
     dispatch({ type: "opened", sending })
-    if (sending) send("/api/notifications/read-all")
+    // Só até a última que está na tela: a que chegou depois continua nova.
+    const upToId = items.length ? Math.max(...items.map((item) => item.id)) : undefined
+    if (sending) send("/api/notifications/read-all", upToId ? { upToId } : undefined)
   }
 
   const markRead = (id: number) => {
