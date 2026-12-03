@@ -25,7 +25,7 @@ import {
 import EmptyState from "@/components/app/EmptyState"
 import StatPill, { type StatPillTone } from "@/components/app/StatPill"
 import UserAvatar from "@/components/app/UserAvatar"
-import { PositionChangeSummary } from "@/components/ranking/PositionChangeDetails"
+import PlayerHistory from "@/components/history/PlayerHistory"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
@@ -48,7 +48,6 @@ import { cn } from "@/lib/utils"
 import { savedMonthBlockReason } from "@/lib/domain/challenge-month"
 import { challengeStatusLine } from "@/lib/ui/challenge-reason"
 import { windowOpensLabel } from "@/lib/ui/window-label"
-import type { PositionChangeText } from "@/lib/ui/position-change-text"
 import { useDialog } from "@/components/app/DialogProvider"
 import {
   consumeRankingVisibilityRefreshMarker,
@@ -147,54 +146,6 @@ type PlayersResponse = {
   suspended: PlayerItem[]
 }
 
-type ChallengeHistoryItem = {
-  id: number
-  status: "scheduled" | "accepted" | "declined" | "completed" | "cancelled"
-  winner: "challenger" | "challenged" | null
-  scheduledFor: string
-  playedAt: string | null
-  challengerGames: number | null
-  challengedGames: number | null
-  challengerWalkover: boolean
-  challengedWalkover: boolean
-  challengerRetired: boolean
-  challengedRetired: boolean
-  challenger: {
-    id: number
-    name: string
-    avatarUrl: string | null
-  }
-  challenged: {
-    id: number
-    name: string
-    avatarUrl: string | null
-  }
-}
-
-type PlayerHistoryMonth = {
-  month: { value: string; label: string }
-  wasBluePoint: boolean
-  // Item 4: por que a posição mudou (ausentes em resposta antiga da API).
-  monthSaved?: boolean
-  positionChange?: PositionChangeText | null
-  stats: {
-    total: number
-    wins: number
-    losses: number
-    pending: number
-  }
-  items: ChallengeHistoryItem[]
-}
-
-type PlayerHistoryResponse = {
-  player: {
-    userId: number
-    name: string
-    avatarUrl: string | null
-  }
-  months: PlayerHistoryMonth[]
-}
-
 const formatName = (first: string, last: string, nickname?: string | null) => {
   const full = `${first} ${last}`.trim()
   const nick = (nickname ?? "").trim()
@@ -229,65 +180,6 @@ const formatCategoryCardName = (name?: string | null, slug?: string) => {
 const getCountdownTickMs = (remainingMs: number) => {
   if (remainingMs > 0) return 1_000
   return 1_000
-}
-
-const formatChallengeDateTime = (value?: string | null) => {
-  if (!value) return "Sem data"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return "Sem data"
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(parsed)
-}
-
-const getChallengeScoreLabel = (challenge: ChallengeHistoryItem) => {
-  if (challenge.challengerWalkover) return "W.O. (desafiante)"
-  if (challenge.challengedWalkover) return "W.O. (desafiado)"
-  if (challenge.challengerRetired) return "Desistência (desafiante)"
-  if (challenge.challengedRetired) return "Desistência (desafiado)"
-  if (
-    challenge.challengerGames === null ||
-    challenge.challengedGames === null
-  ) {
-    return "-"
-  }
-  return `${challenge.challengerGames}/${challenge.challengedGames}`
-}
-
-const getPlayerChallengeTone = (
-  challenge: ChallengeHistoryItem,
-  playerId: number
-): StatPillTone => {
-  if (challenge.status === "completed") {
-    if (
-      (challenge.winner === "challenger" && challenge.challenger.id === playerId) ||
-      (challenge.winner === "challenged" && challenge.challenged.id === playerId)
-    ) {
-      return "success"
-    }
-    if (challenge.winner) return "danger"
-  }
-  return statusTone[challenge.status]
-}
-
-const getPlayerChallengeLabel = (
-  challenge: ChallengeHistoryItem,
-  playerId: number
-) => {
-  if (challenge.status === "completed") {
-    if (
-      (challenge.winner === "challenger" && challenge.challenger.id === playerId) ||
-      (challenge.winner === "challenged" && challenge.challenged.id === playerId)
-    ) {
-      return "Vitória"
-    }
-    if (challenge.winner) return "Derrota"
-    return "Concluído"
-  }
-  return statusLabelMap[challenge.status]
 }
 
 const PLAYERS_CACHE_TTL_MS = 30_000
@@ -697,10 +589,6 @@ export default function RankingList() {
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null)
   const [playersData, setPlayersData] = useState<PlayersResponse | null>(null)
   const [historyModalOpen, setHistoryModalOpen] = useState(false)
-  const [historyModalData, setHistoryModalData] =
-    useState<PlayerHistoryResponse | null>(null)
-  const [historyModalLoading, setHistoryModalLoading] = useState(false)
-  const [historyModalError, setHistoryModalError] = useState<string | null>(null)
   const [loadingRankings, setLoadingRankings] = useState(true)
   const [loadingPlayers, setLoadingPlayers] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -756,9 +644,6 @@ export default function RankingList() {
     setRolloverAll(false)
     setSelectedPlayerId(null)
     setHistoryModalOpen(false)
-    setHistoryModalData(null)
-    setHistoryModalLoading(false)
-    setHistoryModalError(null)
     setEditingPlayer(null)
     setEditSaving(false)
     setEditError(null)
@@ -861,8 +746,6 @@ export default function RankingList() {
 
   const closeHistoryModal = useCallback(() => {
     setHistoryModalOpen(false)
-    setHistoryModalLoading(false)
-    setHistoryModalError(null)
   }, [])
 
   useEffect(() => {
@@ -1040,51 +923,6 @@ export default function RankingList() {
       return (viewer ?? players[0]).userId
     })
   }, [playersData])
-
-  useEffect(() => {
-    let mounted = true
-
-    const loadPlayerHistory = async () => {
-      if (!historyModalOpen || !playersData || !selectedPlayerId) return
-
-      const rankingId = playersData.ranking.id
-      const monthValue = playersData.month?.value
-
-      setHistoryModalLoading(true)
-      setHistoryModalError(null)
-      setHistoryModalData(null)
-      const params = new URLSearchParams()
-      if (monthValue) {
-        params.set("month", monthValue)
-      }
-      const response = await apiGet<PlayerHistoryResponse>(
-        `/api/rankings/${rankingId}/players/${selectedPlayerId}/history${
-          params.toString() ? `?${params.toString()}` : ""
-        }`
-      )
-
-      if (!mounted) return
-      if (!response.ok) {
-        if (isUnauthorizedMessage(response.message)) {
-          redirectToLogin()
-          return
-        }
-        setHistoryModalError(response.message)
-        setHistoryModalLoading(false)
-        return
-      }
-
-      setHistoryModalData(response.data)
-      setHistoryModalError(null)
-      setHistoryModalLoading(false)
-    }
-
-    loadPlayerHistory()
-
-    return () => {
-      mounted = false
-    }
-  }, [historyModalOpen, playersData, redirectToLogin, selectedPlayerId])
 
   const openMonthValue = playersData?.currentMonth ?? ""
   const requestedMonthValue = playersData?.month?.value ?? ""
@@ -2479,18 +2317,15 @@ export default function RankingList() {
               <Card className="relative z-10 w-full max-w-3xl shadow-lg">
                 <CardHeader className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <CardTitle className="text-lg">
-                      Histórico de confrontos
-                    </CardTitle>
+                    <CardTitle className="text-lg">Histórico</CardTitle>
                     <p className="truncate text-xs text-muted-foreground">
-                      {historyModalData?.player.name ??
-                        (selectedPlayer
-                          ? formatName(
-                              selectedPlayer.firstName,
-                              selectedPlayer.lastName,
-                              selectedPlayer.nickname
-                            )
-                          : "Jogador selecionado")}
+                      {selectedPlayer
+                        ? formatName(
+                            selectedPlayer.firstName,
+                            selectedPlayer.lastName,
+                            selectedPlayer.nickname
+                          )
+                        : "Jogador selecionado"}
                     </p>
                   </div>
                   <Button
@@ -2502,144 +2337,16 @@ export default function RankingList() {
                     <X className="size-4" />
                   </Button>
                 </CardHeader>
-                <CardContent className="max-h-[75vh] space-y-4 overflow-y-auto">
-                  {historyModalLoading ? (
-                    <div className="space-y-2">
-                      <Skeleton className="h-16 w-full" />
-                      <Skeleton className="h-28 w-full" />
-                      <Skeleton className="h-28 w-full" />
-                    </div>
-                  ) : historyModalError ? (
-                    <p className="text-sm text-destructive">{historyModalError}</p>
-                  ) : historyModalData ? (
-                    <>
-                      <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/30 px-3 py-2">
-                        <UserAvatar
-                          name={historyModalData.player.name}
-                          src={historyModalData.player.avatarUrl}
-                          size="36px"
-                          sizes="36px"
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {historyModalData.player.name}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            Posição atual:{" "}
-                            {selectedPlayer && selectedPlayer.position > 0
-                              ? `#${selectedPlayer.position}`
-                              : "-"}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="space-y-3">
-                        {historyModalData.months.map((monthBlock) => (
-                          <Card key={monthBlock.month.value} className="shadow-none">
-                            <CardHeader className="pb-2">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <CardTitle className="text-sm">
-                                  {monthBlock.month.label}
-                                </CardTitle>
-                                <StatPill
-                                  label={
-                                    monthBlock.wasBluePoint
-                                      ? "Foi ponto azul"
-                                      : "Não foi ponto azul"
-                                  }
-                                  tone={monthBlock.wasBluePoint ? "info" : "neutral"}
-                                  className="text-xs"
-                                />
-                              </div>
-                              <div className="mt-2 empty:hidden">
-                                <PositionChangeSummary
-                                  monthSaved={monthBlock.monthSaved}
-                                  positionChange={monthBlock.positionChange}
-                                />
-                              </div>
-                            </CardHeader>
-                            <CardContent className="space-y-2">
-                              <div className="flex flex-wrap gap-2">
-                                <StatPill
-                                  label={`${monthBlock.stats.total} jogos`}
-                                  tone="neutral"
-                                  className="text-xs"
-                                />
-                                <StatPill
-                                  label={`${monthBlock.stats.wins} vitorias`}
-                                  tone="success"
-                                  className="text-xs"
-                                />
-                                <StatPill
-                                  label={`${monthBlock.stats.losses} derrotas`}
-                                  tone="danger"
-                                  className="text-xs"
-                                />
-                                <StatPill
-                                  label={`${monthBlock.stats.pending} pendentes`}
-                                  tone="warning"
-                                  className="text-xs"
-                                />
-                              </div>
-
-                              {monthBlock.items.length ? (
-                                <div className="space-y-2">
-                                  {monthBlock.items.map((challenge) => {
-                                    const selectedIsChallenger =
-                                      challenge.challenger.id ===
-                                      historyModalData.player.userId
-                                    const opponent = selectedIsChallenger
-                                      ? challenge.challenged
-                                      : challenge.challenger
-                                    const challengeDate =
-                                      challenge.playedAt ?? challenge.scheduledFor
-                                    return (
-                                      <div
-                                        key={`history-${monthBlock.month.value}-${challenge.id}`}
-                                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2"
-                                      >
-                                        <div className="min-w-0">
-                                          <p className="truncate text-sm font-medium text-foreground">
-                                            {selectedIsChallenger
-                                              ? "vs "
-                                              : "Desafiado por "}
-                                            {opponent.name}
-                                          </p>
-                                          <p className="text-xs text-muted-foreground">
-                                            {getChallengeScoreLabel(challenge)} ·{" "}
-                                            {formatChallengeDateTime(challengeDate)}
-                                          </p>
-                                        </div>
-                                        <StatPill
-                                          label={getPlayerChallengeLabel(
-                                            challenge,
-                                            historyModalData.player.userId
-                                          )}
-                                          tone={getPlayerChallengeTone(
-                                            challenge,
-                                            historyModalData.player.userId
-                                          )}
-                                          className="text-xs"
-                                        />
-                                      </div>
-                                    )
-                                  })}
-                                </div>
-                              ) : (
-                                <p className="text-sm text-muted-foreground">
-                                  Sem confrontos neste mês.
-                                </p>
-                              )}
-                            </CardContent>
-                          </Card>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      Sem dados de histórico para este jogador.
-                    </p>
-                  )}
+                <CardContent className="max-h-[75vh] overflow-y-auto">
+                  {/* Item 2.2: a mesma tela do "Meu histórico", com o confronto direto. */}
+                  {playersData && selectedPlayerId ? (
+                    <PlayerHistory
+                      key={`${playersData.ranking.id}-${selectedPlayerId}`}
+                      userId={selectedPlayerId}
+                      rankingId={playersData.ranking.id}
+                      isSelf={selectedPlayerId === playersData.viewerId}
+                    />
+                  ) : null}
                 </CardContent>
               </Card>
             </div>
