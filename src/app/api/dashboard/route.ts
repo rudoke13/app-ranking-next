@@ -6,7 +6,7 @@ import {
   resolveChallengeStatus,
   resolveChallengeWinner,
 } from "@/lib/challenges/result"
-import { monthKeyFromDate } from "@/lib/date"
+import { dashboardMonthRange, openRoundQuery } from "@/lib/domain/dashboard-round"
 import { db } from "@/lib/db"
 import { rankingUpdatedAtQuery } from "@/lib/domain/ranking-updated-at"
 
@@ -182,17 +182,7 @@ export async function GET(request: Request) {
 
   try {
   const now = new Date()
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
-  const monthKey = monthKeyFromDate(monthStart)
-  const nextMonth = new Date(monthStart)
-  nextMonth.setMonth(nextMonth.getMonth() + 1)
-  const openGlobalRoundPromise = db.rounds.findFirst({
-    where: {
-      status: "open",
-      ranking_id: null,
-      reference_month: monthKey,
-    },
-  })
+  const openGlobalRoundPromise = db.rounds.findFirst(openRoundQuery(null))
 
   const baseQueryStartedAt = performance.now()
   const membershipPromise = db.ranking_memberships.findFirst({
@@ -325,14 +315,18 @@ export async function GET(request: Request) {
 
   const roundQueryStartedAt = performance.now()
   const openRankingRoundPromise = membership
-    ? db.rounds.findFirst({
-        where: {
-          status: "open",
-          ranking_id: membership.ranking_id,
-          reference_month: monthKey,
-        },
-      })
+    ? db.rounds.findFirst(openRoundQuery(membership.ranking_id))
     : Promise.resolve(null)
+  const [openRankingRound, openGlobalRound] = await Promise.all([
+    openRankingRoundPromise,
+    openGlobalRoundPromise,
+  ])
+  const currentRound = openRankingRound ?? openGlobalRound ?? null
+  // Números do mês = mês da rodada aberta (sem rodada aberta, o do calendário).
+  const { start: monthStart, end: nextMonth } = dashboardMonthRange(
+    currentRound?.reference_month ?? null,
+    now
+  )
 
   type DashboardStatsRow = {
     active_players: unknown
@@ -412,19 +406,15 @@ export async function GET(request: Request) {
       ])
     : Promise.resolve(null)
 
-  const [receivedChallengesRaw, myChallenges, recentResultsRaw, openRankingRound, openGlobalRound, statsPayload] =
+  const [receivedChallengesRaw, myChallenges, recentResultsRaw, statsPayload] =
     await Promise.all([
       receivedChallengesPromise,
       myChallengesPromise,
       recentResultsPromise,
-      openRankingRoundPromise,
-      openGlobalRoundPromise,
       statsPromise,
     ])
   const baseQueryMs = performance.now() - baseQueryStartedAt
   const roundQueryMs = performance.now() - roundQueryStartedAt
-
-  const currentRound = openRankingRound ?? openGlobalRound ?? null
 
   let activePlayers = 0
   let bluePoints = 0
