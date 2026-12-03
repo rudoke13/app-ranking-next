@@ -48,6 +48,7 @@ import {
 } from "@/lib/timezone-client"
 import { isCurrentOrPending } from "@/lib/ui/my-challenges"
 import { roundMonthLabel } from "@/lib/ui/round-month-label"
+import { roundStatusLabel } from "@/lib/ui/round-status"
 import {
   Select,
   SelectContent,
@@ -209,6 +210,8 @@ export default function DashboardCards() {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [resultOpenId, setResultOpenId] = useState<number | null>(null)
+  // Hora em que a tela abriu: decide se a rodada aberta já começou.
+  const [openedAt] = useState(() => Date.now())
   const [resultType, setResultType] = useState("score")
   const [resultPlayedAt, setResultPlayedAt] = useState("")
   const [resultChallengerGames, setResultChallengerGames] = useState("")
@@ -644,7 +647,7 @@ export default function DashboardCards() {
             </div>
             <Badge variant="secondary" className="gap-1">
               <CalendarDays className="size-3" />
-              {data.round?.status === "open" ? "Em andamento" : "Fechada"}
+              {roundStatusLabel(data.round, openedAt)}
             </Badge>
           </div>
           {data.round ? (

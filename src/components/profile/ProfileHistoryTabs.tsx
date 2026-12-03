@@ -247,7 +247,7 @@ export default function ProfileHistoryTabs({
       <CardHeader className="space-y-2">
         <CardTitle>Meu histórico nas categorias</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Acompanhe seus confrontos, ponto azul e a regra automatica de W.O. por
+          Acompanhe seus confrontos, ponto azul e a regra automática de W.O. por
           categoria.
         </p>
       </CardHeader>

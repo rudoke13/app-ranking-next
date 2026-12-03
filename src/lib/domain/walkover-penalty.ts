@@ -125,6 +125,15 @@ export async function listRankingReferenceMonths(
     .slice(0, take)
 }
 
+// Rodada anterior do ranking para a regra dos 2 W.O. seguidos (meses sem rodada
+// não quebram a sequência). Uma busca só, usada pelo cálculo do mês e pelo Perfil,
+// para os dois nunca discordarem.
+async function previousRoundMonthFor(rankingId: number, month: string) {
+  const months = await listRankingReferenceMonths(rankingId, month, 3)
+  const index = months.indexOf(month)
+  return index >= 0 ? months[index + 1] ?? null : months[1] ?? null
+}
+
 export async function getPlayerWalkoverPenaltyHistory(
   rankingId: number,
   userId: number,
@@ -133,14 +142,9 @@ export async function getPlayerWalkoverPenaltyHistory(
 ): Promise<WalkoverPenaltyHistory> {
   const listed = await listRankingReferenceMonths(rankingId, baseMonth, take)
   const orderedMonths = listed.length ? listed : [baseMonth]
-  // Rodada anterior de cada mês, procurada do mesmo jeito que no cálculo do mês
-  // (getAutomaticWalkoverPenaltiesForRound).
+  // Rodada anterior de cada mês, pela mesma busca do cálculo do mês.
   const previousRoundMonths = await Promise.all(
-    orderedMonths.map(async (month) => {
-      const months = await listRankingReferenceMonths(rankingId, month, 3)
-      const index = months.indexOf(month)
-      return index >= 0 ? months[index + 1] ?? null : months[1] ?? null
-    })
+    orderedMonths.map((month) => previousRoundMonthFor(rankingId, month))
   )
 
   const empty: WalkoverPenaltyHistory = {
@@ -246,10 +250,7 @@ export async function getAutomaticWalkoverPenaltiesForRound(
   candidateUserIds: number[],
   extraWalkovers: WalkoverEntry[] = []
 ): Promise<AutomaticWalkoverPenalty[]> {
-  const months = await listRankingReferenceMonths(rankingId, referenceMonth, 3)
-  const currentIndex = months.indexOf(referenceMonth)
-  const previousMonth =
-    currentIndex >= 0 ? months[currentIndex + 1] ?? null : months[1] ?? null
+  const previousMonth = await previousRoundMonthFor(rankingId, referenceMonth)
 
   // Busca desde o começo do ano civil (regra dos 3 no ano) ou desde a rodada
   // anterior (regra dos 2 seguidos), o que vier antes.

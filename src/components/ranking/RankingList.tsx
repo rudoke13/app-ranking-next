@@ -42,6 +42,7 @@ import { formatMonthYearPt, shiftMonthValue } from "@/lib/date"
 import { splitPreviewRows } from "@/lib/domain/month-flow"
 import type { MonthPreview } from "@/lib/domain/round-actions"
 import { cn } from "@/lib/utils"
+import { savedMonthBlockReason } from "@/lib/domain/challenge-month"
 import { challengeStatusLine } from "@/lib/ui/challenge-reason"
 import { windowOpensLabel } from "@/lib/ui/window-label"
 import { useDialog } from "@/components/app/DialogProvider"
@@ -1078,6 +1079,10 @@ export default function RankingList() {
   const canCloseMonth = Boolean(selectedAdminMonth) && isOpenMonthSelected
   // Fluxo do mês: Atualizar (prévia) → Salvar → ajustes manuais → Fechar mes.
   const monthSaved = Boolean(playersData?.month?.saved)
+  // Mesma trava do servidor: com o mês salvo, só o admin ainda cria desafio.
+  const viewerMonthLocked = Boolean(
+    savedMonthBlockReason({ isAdmin: canManageAll, monthSaved })
+  )
   const visiblePreview =
     monthPreview &&
     playersData &&
@@ -1859,6 +1864,7 @@ export default function RankingList() {
       const canChallenge =
         showChallengeButton &&
         viewerCanChallengeNow &&
+        !viewerMonthLocked &&
         !viewerHasChallenge &&
         !targetHasChallenge
       const challengeDisabled = showChallengeButton && !canChallenge
@@ -1910,6 +1916,7 @@ export default function RankingList() {
     viewerBlueCanChallengeInOpen,
     viewerIsSuspended,
     viewerChallengeTargetId,
+    viewerMonthLocked,
     viewerPosition,
   ])
 
@@ -1965,7 +1972,7 @@ export default function RankingList() {
           inCategory: viewerInActiveList,
           suspended: viewerIsSuspended,
           hasChallenge: viewerHasChallenge,
-          monthSaved,
+          monthSaved: viewerMonthLocked,
           phase: effectivePhase,
           isBlue: viewerIsBlue,
           blueCanChallengeInOpen: viewerBlueCanChallengeInOpen,
