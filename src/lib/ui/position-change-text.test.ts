@@ -46,7 +46,7 @@ test("jogos próprios: um texto por caso, inclusive dois jogos no mês", () => {
       { role: "challenged", opponentId: 3, opponentStart: 19, outcome: "won" },
       { role: "challenged", opponentId: 4, opponentStart: 20, outcome: "walkover_received" },
     ]),
-    ["Defendeu a posição contra Carla (19º) e venceu.", "Duda não compareceu (vitória por W.O.)."]
+    ["Defendeu a posição contra Carla (19º) e venceu.", "Duda (20º) não compareceu (vitória por W.O.)."]
   )
   assert.deepEqual(own([{ role: "challenger", opponentId: 2, opponentStart: 14, outcome: "won" }]), [
     "Desafiou Bia (14º) e venceu.",
@@ -68,6 +68,11 @@ test("jogos próprios: um texto por caso, inclusive dois jogos no mês", () => {
   assert.deepEqual(own([{ role: "challenger", opponentId: 2, opponentStart: null, outcome: "won" }]), [
     "Desafiou Bia e venceu.",
   ])
+  // Pedido do usuário em 03/12/2026: a vitória por W.O. mostra a posição do adversário.
+  assert.deepEqual(
+    own([{ role: "challenger", opponentId: 2, opponentStart: 7, outcome: "walkover_received" }]),
+    ["Bia (7º) não compareceu (vitória por W.O.)."]
+  )
 })
 
 test("penalidade: 2 seguidos, 3 no ano e as duas", () => {

@@ -211,7 +211,7 @@ export function describePositionChange(
 | desafiado | `won` | `Defendeu a posição contra X (19º) e venceu.` |
 | desafiado | `lost` | `Defendeu a posição contra X (19º) e perdeu.` |
 | qualquer | `walkover_given` | `Não compareceu contra X (W.O.).` |
-| qualquer | `walkover_received` | `X não compareceu (vitória por W.O.).` |
+| qualquer | `walkover_received` | `X (7º) não compareceu (vitória por W.O.).` |
 | qualquer | `double_walkover` | `W.O. duplo com X.` |
 
 - Sem jogos e sem penalidade: `["Não jogou neste mês."]`.

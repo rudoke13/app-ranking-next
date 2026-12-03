@@ -61,7 +61,7 @@ Os jogos do próprio jogador:
 - "Desafiou X (Nº) e venceu." / "e perdeu."
 - "Defendeu a posição contra X (Nº) e venceu." / "e perdeu."
 - "Não compareceu contra X (W.O.)."
-- "X não compareceu (vitória por W.O.)."
+- "X (Nº) não compareceu (vitória por W.O.)." A posição entrou a pedido do usuário em 03/12/2026, porque explica saltos grandes, como do 17º para o 7º.
 - "W.O. duplo com X."
 
 Penalidade: "Perdeu 10 posições pela penalidade de W.O. (2 seguidos)." Ou "(3 no ano)". Ela vem do mesmo cálculo que o card de W.O. do Perfil já usa.

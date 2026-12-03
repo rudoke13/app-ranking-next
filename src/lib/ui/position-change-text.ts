@@ -45,7 +45,7 @@ const ownLine = (game: OwnGame, nameOf: (userId: number) => string) => {
     case "walkover_given":
       return `Não compareceu contra ${opponent} (W.O.).`
     case "walkover_received":
-      return `${opponent} não compareceu (vitória por W.O.).`
+      return `${withPosition(opponent, game.opponentStart)} não compareceu (vitória por W.O.).`
     case "double_walkover":
       return `W.O. duplo com ${opponent}.`
     default: {
