@@ -9,6 +9,7 @@ import {
 import { dashboardMonthRange, openRoundQuery } from "@/lib/domain/dashboard-round"
 import { db } from "@/lib/db"
 import { rankingUpdatedAtQuery } from "@/lib/domain/ranking-updated-at"
+import type { LastMonthChange } from "@/lib/ui/position-change-label"
 
 const formatName = (first?: string | null, last?: string | null, nickname?: string | null) => {
   const full = `${first ?? ""} ${last ?? ""}`.trim()
@@ -336,6 +337,13 @@ export async function GET(request: Request) {
     my_pending_month_count: unknown
   }
 
+  // Item 4: início e fim do jogador no último mês salvo da categoria.
+  type LastMonthChangeRow = {
+    month: string | null
+    start_position: unknown
+    end_position: unknown
+  }
+
   const statsQueryStartedAt = performance.now()
   const statsPromise = membership
     ? Promise.all([
@@ -403,6 +411,29 @@ export async function GET(request: Request) {
         db.ranking_snapshots.aggregate(
           rankingUpdatedAtQuery(membership.ranking_id)
         ),
+        db.$queryRaw<LastMonthChangeRow[]>`
+          WITH last AS (
+            SELECT MAX(round_month) AS month_key
+            FROM ranking_snapshots
+            WHERE ranking_id = ${membership.ranking_id}
+              AND snapshot_type = 'end'
+          )
+          SELECT
+            to_char(last.month_key, 'YYYY-MM') AS month,
+            s.position AS start_position,
+            e.position AS end_position
+          FROM last
+          LEFT JOIN ranking_snapshots e
+            ON e.ranking_id = ${membership.ranking_id}
+            AND e.round_month = last.month_key
+            AND e.snapshot_type = 'end'
+            AND e.user_id = ${userId}
+          LEFT JOIN ranking_snapshots s
+            ON s.ranking_id = ${membership.ranking_id}
+            AND s.round_month = last.month_key
+            AND s.snapshot_type = 'start'
+            AND s.user_id = ${userId}
+        `,
       ])
     : Promise.resolve(null)
 
@@ -422,6 +453,7 @@ export async function GET(request: Request) {
   let pendingMonthCount = 0
   let myPendingMonthCount = 0
   let rankingUpdatedAt: Date | null = null
+  let lastMonthChange: LastMonthChange | null = null
   let suspendedMembers: Array<{
     user_id: number
     license_position: number | null
@@ -436,8 +468,17 @@ export async function GET(request: Request) {
   const statsQueryMs = membership ? performance.now() - statsQueryStartedAt : 0
 
   if (membership && statsPayload) {
-    const [statsRows, suspendedRows, lastSnapshot] = statsPayload
+    const [statsRows, suspendedRows, lastSnapshot, lastChangeRows] = statsPayload
     rankingUpdatedAt = lastSnapshot._max.created_at ?? null
+    const lastChange = lastChangeRows[0]
+    if (lastChange?.month && lastChange.end_position !== null) {
+      lastMonthChange = {
+        month: lastChange.month,
+        startPosition:
+          lastChange.start_position === null ? null : Number(lastChange.start_position),
+        endPosition: Number(lastChange.end_position),
+      }
+    }
     const stats = statsRows[0]
 
     activePlayers = toCount(stats?.active_players)
@@ -490,6 +531,7 @@ export async function GET(request: Request) {
       myPendingCount: myPendingMonthCount,
       myPosition: membership?.position ?? null,
       rankingUpdatedAt: rankingUpdatedAt?.toISOString() ?? null,
+      lastMonthChange,
     },
     licensePlayers: licensePlayers.map((membership) => ({
       id: membership.user_id,

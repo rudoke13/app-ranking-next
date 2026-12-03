@@ -22,6 +22,7 @@ import EmptyState from "@/components/app/EmptyState"
 import SectionTitle from "@/components/app/SectionTitle"
 import StatPill from "@/components/app/StatPill"
 import UserAvatar from "@/components/app/UserAvatar"
+import { PositionChangeExplanation } from "@/components/ranking/PositionChangeDetails"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -47,6 +48,11 @@ import {
   toDateTimeInputInAppTz,
 } from "@/lib/timezone-client"
 import { isCurrentOrPending } from "@/lib/ui/my-challenges"
+import {
+  lastMonthChangeLabel,
+  type LastMonthChange,
+} from "@/lib/ui/position-change-label"
+import type { PositionChangeText } from "@/lib/ui/position-change-text"
 import { roundMonthLabel } from "@/lib/ui/round-month-label"
 import { roundStatusLabel } from "@/lib/ui/round-status"
 import {
@@ -118,6 +124,8 @@ type DashboardData = {
     myPendingCount: number
     myPosition: number | null
     rankingUpdatedAt?: string | null
+    // Item 4: variação no último mês salvo (ausente em resposta antiga da API).
+    lastMonthChange?: LastMonthChange | null
   }
   licensePlayers: {
     id: number
@@ -212,6 +220,14 @@ export default function DashboardCards() {
   const [resultOpenId, setResultOpenId] = useState<number | null>(null)
   // Hora em que a tela abriu: decide se a rodada aberta já começou.
   const [openedAt] = useState(() => Date.now())
+  // "Ver por quê" do quadro "Sua posição": busca a explicação só no clique.
+  const [explanation, setExplanation] = useState<{
+    month: string | null
+    open: boolean
+    loading: boolean
+    error: string | null
+    change: PositionChangeText | null
+  }>({ month: null, open: false, loading: false, error: null, change: null })
   const [resultType, setResultType] = useState("score")
   const [resultPlayedAt, setResultPlayedAt] = useState("")
   const [resultChallengerGames, setResultChallengerGames] = useState("")
@@ -437,6 +453,37 @@ export default function DashboardCards() {
     )
   }
   const isAdmin = data.isAdmin
+  const lastChange = lastMonthChangeLabel(data.stats.lastMonthChange ?? null)
+  const lastChangeMonth = data.stats.lastMonthChange?.month ?? null
+  const explanationOpen = explanation.open && explanation.month === lastChangeMonth
+
+  const togglePositionExplanation = async () => {
+    if (explanationOpen) {
+      setExplanation((current) => ({ ...current, open: false }))
+      return
+    }
+    if (explanation.month === lastChangeMonth && explanation.change) {
+      setExplanation((current) => ({ ...current, open: true }))
+      return
+    }
+    const rankingId = data.defaultRanking?.id
+    if (!lastChangeMonth || !rankingId) return
+    setExplanation({ month: lastChangeMonth, open: true, loading: true, error: null, change: null })
+    const response = await apiGet<{
+      months: Array<{ month: { value: string }; positionChange?: PositionChangeText | null }>
+    }>(`/api/rankings/${rankingId}/players/${data.viewerId}/history?month=${lastChangeMonth}`)
+    const block = response.ok
+      ? response.data.months.find((month) => month.month.value === lastChangeMonth)
+      : undefined
+    if (!mountedRef.current) return
+    setExplanation({
+      month: lastChangeMonth,
+      open: true,
+      loading: false,
+      error: block?.positionChange ? null : "Não foi possível carregar a explicação.",
+      change: block?.positionChange ?? null,
+    })
+  }
 
   const openResultFor = (challenge: DashboardData["myChallenges"][number]) => {
     setResultOpenId(challenge.id)
@@ -696,12 +743,42 @@ export default function DashboardCards() {
             <p className="text-2xl font-semibold">
               {data.stats.myPosition ? `#${data.stats.myPosition}` : "-"}
             </p>
-            {data.stats.rankingUpdatedAt ? (
+            {lastChange || data.stats.rankingUpdatedAt ? (
               <div className="mt-3 flex flex-wrap gap-2">
-                <StatPill
-                  tone="neutral"
-                  label={`Atualizado em ${formatDateInAppTz(data.stats.rankingUpdatedAt, { year: "numeric" })}`}
-                />
+                {lastChange ? (
+                  <StatPill tone={lastChange.tone} label={lastChange.text} />
+                ) : null}
+                {data.stats.rankingUpdatedAt ? (
+                  <StatPill
+                    tone="neutral"
+                    label={`Atualizado em ${formatDateInAppTz(data.stats.rankingUpdatedAt, { year: "numeric" })}`}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+            {lastChange?.canExplain ? (
+              <div className="mt-2">
+                <button
+                  type="button"
+                  onClick={togglePositionExplanation}
+                  aria-expanded={explanationOpen}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  {explanationOpen ? "Fechar explicação" : "Ver por quê"}
+                </button>
+                {explanationOpen ? (
+                  <div className="mt-2">
+                    {explanation.loading ? (
+                      <p className="text-xs text-muted-foreground">Carregando…</p>
+                    ) : explanation.change ? (
+                      <PositionChangeExplanation change={explanation.change} />
+                    ) : (
+                      <p className="text-xs text-destructive">
+                        {explanation.error ?? "Não foi possível carregar a explicação."}
+                      </p>
+                    )}
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>
