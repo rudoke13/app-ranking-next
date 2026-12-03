@@ -2,6 +2,7 @@ import { redirect } from "next/navigation"
 
 import CreatePasswordForm from "@/components/auth/CreatePasswordForm"
 import { getSessionFromCookies } from "@/lib/auth/session"
+import { getAppBranding } from "@/lib/branding"
 
 export const dynamic = "force-dynamic"
 
@@ -15,5 +16,6 @@ export default async function CreatePasswordPage() {
     redirect("/dashboard")
   }
 
-  return <CreatePasswordForm />
+  const branding = await getAppBranding()
+  return <CreatePasswordForm appName={branding.appName} logoUrl={branding.logoUrl} />
 }

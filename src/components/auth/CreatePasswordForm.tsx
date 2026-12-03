@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Eye, EyeOff } from "lucide-react"
 
+import UserAvatar from "@/components/app/UserAvatar"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -17,7 +18,12 @@ import { Label } from "@/components/ui/label"
 
 const MIN_LENGTH = 6
 
-export default function CreatePasswordForm() {
+type CreatePasswordFormProps = {
+  appName: string
+  logoUrl?: string | null
+}
+
+export default function CreatePasswordForm({ appName, logoUrl }: CreatePasswordFormProps) {
   const router = useRouter()
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
@@ -110,7 +116,16 @@ export default function CreatePasswordForm() {
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-12">
       <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
+        <CardHeader className="items-center text-center">
+          <div className="mx-auto">
+            <UserAvatar
+              name={appName}
+              src={logoUrl}
+              fallbackLabel="TCC"
+              size={64}
+              className="text-base"
+            />
+          </div>
           <CardTitle className="text-2xl">Crie sua senha</CardTitle>
           <CardDescription>
             Você entrou com uma senha provisória. Para continuar, crie a sua
