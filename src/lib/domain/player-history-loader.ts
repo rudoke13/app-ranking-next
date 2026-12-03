@@ -16,6 +16,7 @@ import {
   type GameOutcome,
   type GameRow,
   type HeadToHead,
+  type HeadToHeadItem,
   type HistoryMonthPositions,
   type YearSummary,
 } from "@/lib/domain/player-history"
@@ -72,7 +73,7 @@ export type PlayerHistoryPayload = {
   chart: Array<{ month: string; position: number }>
   // Do ano, mais novo primeiro, sem o currentMonth
   months: HistoryMonthView[]
-  headToHead: (HeadToHead & { items: Array<HeadToHead["items"][number] & { rankingName: string }> }) | null
+  headToHead: (Omit<HeadToHead, "items"> & { items: Array<HeadToHeadItem & { rankingName: string }> }) | null
 }
 
 const monthValueOf = (date: Date) =>

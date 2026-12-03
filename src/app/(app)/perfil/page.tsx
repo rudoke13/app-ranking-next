@@ -2,9 +2,11 @@ import SectionTitle from "@/components/app/SectionTitle"
 import AvatarUploader from "@/components/profile/AvatarUploader"
 import LinkedRankingsManager from "@/components/profile/LinkedRankingsManager"
 import ProfileForm from "@/components/profile/ProfileForm"
-import ProfileHistoryTabs from "@/components/profile/ProfileHistoryTabs"
 import RankingVisibilityToggle from "@/components/profile/RankingVisibilityToggle"
 import { listUserPendingRemovalRankingIds } from "@/lib/domain/removal-requests"
+import Link from "next/link"
+
+import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { getSessionFromCookies } from "@/lib/auth/session"
@@ -184,11 +186,21 @@ export default async function PerfilPage() {
         }}
       />
 
+      {/* Item 2.1: o histórico saiu do Perfil e virou a tela "Meu histórico". */}
       {hasValidUserId && linkedRankingBadges.length ? (
-        <ProfileHistoryTabs
-          userId={userId}
-          rankings={linkedRankingBadges}
-        />
+        <Card>
+          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <p className="font-semibold text-foreground">Meu histórico</p>
+              <p className="text-sm text-muted-foreground">
+                Jogos, posições mês a mês, ponto azul e W.O.
+              </p>
+            </div>
+            <Button asChild>
+              <Link href="/historico">Ver meu histórico</Link>
+            </Button>
+          </CardContent>
+        </Card>
       ) : null}
     </div>
   )
