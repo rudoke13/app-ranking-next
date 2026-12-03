@@ -26,6 +26,16 @@ export const POSITION_RULE_TEXT =
 
 const MAX_ITEMS = 5
 
+// Como no "Como foi calculado" do admin: apelido, senão nome e sobrenome.
+export const shortPlayerName = (
+  user: { first_name: string | null; last_name: string | null; nickname: string | null } | undefined,
+  userId: number
+) => {
+  const nickname = user?.nickname?.trim() ?? ""
+  const fullName = `${user?.first_name ?? ""} ${user?.last_name ?? ""}`.replace(/\s+/g, " ").trim()
+  return nickname || fullName || `Jogador ${userId}`
+}
+
 const withPosition = (name: string, position: number | null) =>
   position === null ? name : `${name} (${position}º)`
 

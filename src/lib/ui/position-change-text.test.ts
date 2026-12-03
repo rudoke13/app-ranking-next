@@ -3,7 +3,7 @@ import { test } from "node:test"
 
 import type { CrossedPlayer, OwnGame, PositionChange } from "@/lib/domain/position-change"
 
-import { describePositionChange } from "./position-change-text"
+import { describePositionChange, shortPlayerName } from "./position-change-text"
 
 // Textos aprovados em 03/12/2026 (docs/superpowers/specs/2026-12-03-explicacao-posicao-design.md).
 // Sem "você": a janela do Ranking mostra a explicação de outros jogadores.
@@ -137,4 +137,10 @@ test("regra só quando alguém passou à frente vencendo", () => {
     context
   )
   assert.equal(withoutWin.showRule, false)
+})
+
+test("nome curto: apelido, senão nome e sobrenome, sem espaço duplo", () => {
+  assert.equal(shortPlayerName({ first_name: "Ana", last_name: "Souza", nickname: " Aninha " }, 1), "Aninha")
+  assert.equal(shortPlayerName({ first_name: "Maiara ", last_name: " Menezes", nickname: null }, 2), "Maiara Menezes")
+  assert.equal(shortPlayerName(undefined, 3), "Jogador 3")
 })

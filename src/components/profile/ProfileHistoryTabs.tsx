@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from "react"
 
 import StatPill, { type StatPillTone } from "@/components/app/StatPill"
 import UserAvatar from "@/components/app/UserAvatar"
+import { PositionChangeSummary } from "@/components/ranking/PositionChangeDetails"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiGet } from "@/lib/http"
+import type { PositionChangeText } from "@/lib/ui/position-change-text"
 import { penaltyHeaderPill, penaltyMonthPill } from "@/lib/ui/walkover-penalty-label"
 
 type RankingSummary = {
@@ -43,6 +45,9 @@ type ChallengeHistoryItem = {
 type PlayerHistoryMonth = {
   month: { value: string; label: string }
   wasBluePoint: boolean
+  // Item 4: por que a posição mudou (ausentes em resposta antiga da API).
+  monthSaved?: boolean
+  positionChange?: PositionChangeText | null
   stats: {
     total: number
     wins: number
@@ -498,6 +503,10 @@ export default function ProfileHistoryTabs({
                                 />
                               </div>
                             </div>
+                            <PositionChangeSummary
+                              monthSaved={monthBlock.monthSaved}
+                              positionChange={monthBlock.positionChange}
+                            />
                             <div className="flex flex-wrap gap-2">
                               <StatPill
                                 label={`${monthBlock.stats.total} jogos`}

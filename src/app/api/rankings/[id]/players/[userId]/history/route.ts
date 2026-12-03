@@ -12,6 +12,7 @@ import {
   resolveChallengeWinner,
 } from "@/lib/challenges/result"
 import { canManageRanking } from "@/lib/domain/collaborator-access"
+import { loadPositionChanges } from "@/lib/domain/position-change-loader"
 import {
   getPlayerWalkoverPenaltyHistory,
   resolveChallengeMonthValue,
@@ -310,6 +311,18 @@ export async function GET(
     blueHistory.map((entry) => monthValueFromDate(entry.month_key))
   )
 
+  // Item 4: por que a posição mudou em cada mês salvo.
+  const positionChanges = await loadPositionChanges({
+    rankingId,
+    userId: targetUserId,
+    months,
+    penaltyReasonsByMonth: new Map(
+      walkoverPenalty.months
+        .filter((month) => month.penaltyStatus === "applied")
+        .map((month) => [month.month.value, month.penaltyReasons])
+    ),
+  })
+
   const itemsByMonth = new Map<
     string,
     Array<{
@@ -435,9 +448,12 @@ export async function GET(
         ? Boolean(targetMembership.is_blue_point) || bluePointMonths.has(value)
         : bluePointMonths.has(value)
 
+    const positionChange = positionChanges.get(value)
     return {
       month: { value, label: formatMonthYearPt(value) },
       wasBluePoint,
+      monthSaved: positionChange?.monthSaved ?? false,
+      positionChange: positionChange?.positionChange ?? null,
       stats: {
         total: items.length,
         wins,

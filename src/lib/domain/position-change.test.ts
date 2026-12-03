@@ -126,3 +126,22 @@ test("sem posição de início no mês, ou jogador fora do fim: null", () => {
     null
   )
 })
+
+test("vencedor não lista quem passou ao vencer, mesmo que tenha perdido o próprio jogo", () => {
+  // O 7 venceu o 3. O 5, entre os dois, também perdeu o jogo dele: foi passado
+  // pela vitória do 7 e fica de fora. O 2, acima do 3, perdeu e caiu para trás do
+  // 7 (por isso o 7 subiu mais): entra.
+  const change = explainPositionChange({
+    userId: 7,
+    start: ids(8),
+    end: positions({ 1: 1, 7: 2, 2: 3, 3: 4, 4: 5, 6: 6, 5: 7, 8: 8 }),
+    games: [
+      game(7, 3, "challenger_win"),
+      game(5, 4, "challenger_loss"),
+      game(2, 1, "challenger_loss"),
+    ],
+  })
+  assert.deepEqual(change?.fellBehind, [
+    { userId: 2, startPosition: 2, reason: { kind: "lost_challenge", opponentId: 1 } },
+  ])
+})

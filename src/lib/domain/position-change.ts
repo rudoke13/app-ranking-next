@@ -113,6 +113,14 @@ export function explainPositionChange(input: {
   const opponents = new Set(myGames.map((game) => opponentOf(game, userId)))
   const iRose = myGames.some((game) => wonAsChallenger(game, userId))
   const iFell = myGames.some((game) => lostGame(game, userId))
+  // Quem o jogador passou ao vencer: começou entre o desafiado e ele. O jogo dele
+  // já explica; quem estava acima do desafiado e caiu para trás entra (7.3).
+  const beatenStarts = myGames
+    .filter((game) => wonAsChallenger(game, userId))
+    .map((game) => start.get(game.challengedId))
+    .filter((position): position is number => position !== undefined)
+  const passedByWinning = (otherStart: number) =>
+    beatenStarts.some((beatenStart) => otherStart > beatenStart)
   const passedAhead: CrossedPlayer[] = []
   const fellBehind: CrossedPlayer[] = []
 
@@ -148,7 +156,7 @@ export function explainPositionChange(input: {
       fellBehind.push({ userId: otherId, startPosition: otherStart, reason: { kind: "left" } })
       continue
     }
-    if (otherEnd <= endPosition) continue
+    if (otherEnd <= endPosition || passedByWinning(otherStart)) continue
     const loss = games.find((game) => involves(game, otherId) && lostGame(game, otherId))
     if (loss) {
       fellBehind.push({ userId: otherId, startPosition: otherStart, reason: lossReason(loss, otherId) })

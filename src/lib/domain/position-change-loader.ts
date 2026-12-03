@@ -1,0 +1,137 @@
+import { db } from "@/lib/db"
+import { monthKeyFromValue, shiftMonthValue } from "@/lib/date"
+import { buildMonthEvents } from "@/lib/domain/month-flow"
+import { explainPositionChange, type MonthGame, type PositionChange } from "@/lib/domain/position-change"
+import { resolveChallengeMonthValue } from "@/lib/domain/walkover-penalty"
+import type { WalkoverPenaltyReason } from "@/lib/domain/walkover-rules"
+import {
+  describePositionChange,
+  shortPlayerName,
+  type PositionChangeText,
+} from "@/lib/ui/position-change-text"
+
+// Explicação da mudança de posição de um jogador em alguns meses (item 4).
+// Só lê o que já está gravado: as posições de início e de fim de cada mês e os
+// desafios concluídos do mês (mês do agendamento, regulamento 2.2). Quem venceu
+// é lido como no cálculo do mês (buildMonthEvents). Três consultas no total.
+
+export type MonthPositionChange = {
+  // true = o admin já salvou o ranking do mês (existe a posição de fim)
+  monthSaved: boolean
+  positionChange: PositionChangeText | null
+}
+
+const monthValueOf = (date: Date) =>
+  `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`
+
+const idsIn = (change: PositionChange) => [
+  change.userId,
+  ...change.ownGames.map((game) => game.opponentId),
+  ...[...change.passedAhead, ...change.fellBehind].flatMap((player) => [
+    player.userId,
+    ...("opponentId" in player.reason ? [player.reason.opponentId] : []),
+  ]),
+]
+
+export async function loadPositionChanges(input: {
+  rankingId: number
+  userId: number
+  months: string[]
+  penaltyReasonsByMonth: Map<string, WalkoverPenaltyReason[]>
+}): Promise<Map<string, MonthPositionChange>> {
+  const result = new Map<string, MonthPositionChange>()
+  const months = [...new Set(input.months)].sort()
+  if (!months.length) return result
+
+  const [snapshots, challenges] = await Promise.all([
+    db.ranking_snapshots.findMany({
+      where: {
+        ranking_id: input.rankingId,
+        round_month: { in: months.map((month) => monthKeyFromValue(month)) },
+      },
+      select: { round_month: true, snapshot_type: true, user_id: true, position: true },
+    }),
+    db.challenges.findMany({
+      where: {
+        ranking_id: input.rankingId,
+        status: "completed",
+        scheduled_for: {
+          gte: monthKeyFromValue(months[0]),
+          lt: monthKeyFromValue(shiftMonthValue(months[months.length - 1], 1)),
+        },
+      },
+      orderBy: [{ played_at: "asc" }, { scheduled_for: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        status: true,
+        winner: true,
+        challenger_id: true,
+        challenged_id: true,
+        challenger_games: true,
+        challenged_games: true,
+        challenger_walkover: true,
+        challenged_walkover: true,
+        challenger_position_at_challenge: true,
+        challenged_position_at_challenge: true,
+        played_at: true,
+        scheduled_for: true,
+      },
+    }),
+  ])
+
+  const changes = new Map<string, PositionChange | null>()
+  const savedMonths = new Set<string>()
+  for (const month of months) {
+    const start = new Map<number, number>()
+    const end = new Map<number, number>()
+    for (const row of snapshots) {
+      if (monthValueOf(row.round_month) !== month) continue
+      ;(row.snapshot_type === "end" ? end : start).set(row.user_id, row.position)
+    }
+    if (end.size) savedMonths.add(month)
+
+    const rows = challenges.filter((challenge) => resolveChallengeMonthValue(challenge) === month)
+    const rowById = new Map(rows.map((row) => [row.id, row]))
+    const { events } = buildMonthEvents(rows, {
+      accessByUser: new Map(),
+      accessLimit: null,
+      adminCreatedIds: new Set(),
+    })
+    const games: MonthGame[] = events.map((event) => {
+      const row = rowById.get(event.challengeId ?? -1)
+      return {
+        challengerId: event.challengerId,
+        challengedId: event.challengedId,
+        result: event.result,
+        challengerWalkover: Boolean(row?.challenger_walkover),
+        challengedWalkover: Boolean(row?.challenged_walkover),
+      }
+    })
+    changes.set(month, explainPositionChange({ userId: input.userId, start, end, games }))
+  }
+
+  const ids = [...new Set([...changes.values()].flatMap((change) => (change ? idsIn(change) : [])))]
+  const users = ids.length
+    ? await db.users.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, first_name: true, last_name: true, nickname: true },
+      })
+    : []
+  const userById = new Map(users.map((user) => [user.id, user]))
+  const nameOf = (userId: number) => shortPlayerName(userById.get(userId), userId)
+
+  for (const month of months) {
+    const change = changes.get(month) ?? null
+    result.set(month, {
+      monthSaved: savedMonths.has(month),
+      positionChange:
+        change && savedMonths.has(month)
+          ? describePositionChange(change, {
+              nameOf,
+              penaltyReasons: input.penaltyReasonsByMonth.get(month) ?? [],
+            })
+          : null,
+    })
+  }
+  return result
+}

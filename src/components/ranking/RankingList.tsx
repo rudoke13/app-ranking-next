@@ -25,6 +25,7 @@ import {
 import EmptyState from "@/components/app/EmptyState"
 import StatPill, { type StatPillTone } from "@/components/app/StatPill"
 import UserAvatar from "@/components/app/UserAvatar"
+import { PositionChangeSummary } from "@/components/ranking/PositionChangeDetails"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
@@ -45,6 +46,7 @@ import { cn } from "@/lib/utils"
 import { savedMonthBlockReason } from "@/lib/domain/challenge-month"
 import { challengeStatusLine } from "@/lib/ui/challenge-reason"
 import { windowOpensLabel } from "@/lib/ui/window-label"
+import type { PositionChangeText } from "@/lib/ui/position-change-text"
 import { useDialog } from "@/components/app/DialogProvider"
 import {
   consumeRankingVisibilityRefreshMarker,
@@ -170,6 +172,9 @@ type ChallengeHistoryItem = {
 type PlayerHistoryMonth = {
   month: { value: string; label: string }
   wasBluePoint: boolean
+  // Item 4: por que a posição mudou (ausentes em resposta antiga da API).
+  monthSaved?: boolean
+  positionChange?: PositionChangeText | null
   stats: {
     total: number
     wins: number
@@ -2530,6 +2535,12 @@ export default function RankingList() {
                                   }
                                   tone={monthBlock.wasBluePoint ? "info" : "neutral"}
                                   className="text-xs"
+                                />
+                              </div>
+                              <div className="mt-2">
+                                <PositionChangeSummary
+                                  monthSaved={monthBlock.monthSaved}
+                                  positionChange={monthBlock.positionChange}
                                 />
                               </div>
                             </CardHeader>
