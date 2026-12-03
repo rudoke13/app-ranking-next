@@ -17,6 +17,12 @@ import { db } from "@/lib/db"
 import { canManageRanking } from "@/lib/domain/collaborator-access"
 import { isMonthSaved } from "@/lib/domain/round-actions"
 import {
+  bluePointUsersOfMonth,
+  estimatedSourceMonth,
+  listPastMonths,
+  pastMonthRows,
+} from "@/lib/domain/ranking-past-months"
+import {
   resolveChallengeWinner,
 } from "@/lib/challenges/result"
 
@@ -399,6 +405,7 @@ export async function GET(
     snapshotRows,
     challengeWindow,
     monthSaved,
+    snapshotMonthRows,
   ] = await Promise.all([
     db.ranking_memberships.findMany({
       where: { ranking_id: rankingId },
@@ -448,7 +455,51 @@ export async function GET(
     challengeWindowPromise,
     // Mês salvo = já tem a foto de fim (fluxo Atualizar → Salvar → Fechar mês).
     isMonthSaved(rankingId, monthStart),
+    // Meses com foto de início e de fim (item 2.3: meses anteriores).
+    db.ranking_snapshots.groupBy({
+      by: ["round_month", "snapshot_type"],
+      where: { ranking_id: rankingId, snapshot_type: { in: ["start", "end"] } },
+    }),
   ])
+
+  // Item 2.3: mês passado é só consulta, com as posições do fechamento.
+  const isPastMonth = Boolean(openMonthValue) && requestedMonthValue !== openMonthValue
+  const endMonthValues = snapshotMonthRows
+    .filter((row) => row.snapshot_type === "end")
+    .map((row) => monthValueUtc(row.round_month))
+  const startMonthValues = snapshotMonthRows
+    .filter((row) => row.snapshot_type === "start")
+    .map((row) => monthValueUtc(row.round_month))
+  const pastMonthOptions = listPastMonths({
+    endMonths: endMonthValues,
+    startMonths: startMonthValues,
+    openMonth: openMonthValue,
+  })
+  // Sem foto de fim (set a nov/2025): início do próximo mês com foto de início.
+  const estimatedFrom =
+    isPastMonth && !endMonthValues.includes(requestedMonthValue)
+      ? estimatedSourceMonth(requestedMonthValue, startMonthValues)
+      : null
+  const [estimatedRows, pastBlueRows] = await Promise.all([
+    estimatedFrom
+      ? db.ranking_snapshots.findMany({
+          where: {
+            ranking_id: rankingId,
+            round_month: monthKeyFromValue(estimatedFrom),
+            snapshot_type: "start",
+          },
+          select: { user_id: true, position: true },
+          orderBy: { position: "asc" },
+        })
+      : Promise.resolve([] as Array<{ user_id: number; position: number }>),
+    isPastMonth
+      ? db.blue_point_history.findMany({
+          where: { ranking_id: rankingId, month_key: monthKey },
+          select: { user_id: true, month_key: true },
+        })
+      : Promise.resolve([] as Array<{ user_id: number; month_key: Date }>),
+  ])
+  const pastBlueUsers = bluePointUsersOfMonth(pastBlueRows, requestedMonthValue)
 
   const bluePhaseEnd = challengeWindow.blueEnd ?? challengeWindow.openStart
   const isBluePhaseOpen = now < bluePhaseEnd
@@ -541,7 +592,9 @@ export async function GET(
   }
 
   let snapshotPositions: Map<number, number> | null = null
-  if (shouldUseSnapshot && snapshotRows.length) {
+  if (estimatedRows.length) {
+    snapshotPositions = new Map(estimatedRows.map((row) => [row.user_id, row.position]))
+  } else if (shouldUseSnapshot && snapshotRows.length) {
     const endRows = snapshotRows.filter((row) => row.snapshot_type === "end")
     const baseRows =
       endRows.length > 0
@@ -557,9 +610,32 @@ export async function GET(
     }
   }
 
+  // Seta do mês passado: posição de início → posição do fechamento.
+  const monthChangeByUser = new Map(
+    isPastMonth && snapshotPositions
+      ? pastMonthRows({
+          start: new Map(
+            snapshotRows
+              .filter((row) => row.snapshot_type === "start")
+              .map((row) => [row.user_id, row.position])
+          ),
+          end: snapshotPositions,
+        }).map((row) => [
+          row.userId,
+          { startPosition: row.startPosition, delta: row.delta, isNew: row.isNew },
+        ])
+      : []
+  )
+
   const months = (() => {
     if (!canManage) {
-      return [requestedMonthValue]
+      // Item 2.3: o jogador escolhe o mês atual ou um mês anterior.
+      return Array.from(
+        new Set([
+          openMonthValue ?? requestedMonthValue,
+          ...pastMonthOptions.map((option) => option.value),
+        ])
+      )
     }
     const monthSet = new Set<string>()
     roundMonths.forEach((row) => {
@@ -692,10 +768,14 @@ export async function GET(
         lastName: user.last_name,
         nickname: user.nickname ?? null,
         avatarUrl: user.avatarUrl ?? null,
-        isBluePoint: hasEffectiveBluePoint(membership ?? null),
-        isAccessChallenge: Boolean(membership?.is_access_challenge),
+        // Mês passado: o ponto azul daquele mês; o acesso de hoje não vale lá.
+        isBluePoint: isPastMonth
+          ? pastBlueUsers.has(userId)
+          : hasEffectiveBluePoint(membership ?? null),
+        isAccessChallenge: isPastMonth ? false : Boolean(membership?.is_access_challenge),
         isSuspended: false,
         summary: summaries.get(userId) ?? null,
+        monthChange: monthChangeByUser.get(userId) ?? null,
       })
     })
   } else {
@@ -712,10 +792,13 @@ export async function GET(
         lastName: user.last_name,
         nickname: user.nickname,
         avatarUrl: user.avatarUrl ?? null,
-        isBluePoint: hasEffectiveBluePoint(membership),
-        isAccessChallenge: Boolean(membership.is_access_challenge),
+        isBluePoint: isPastMonth
+          ? pastBlueUsers.has(membership.user_id)
+          : hasEffectiveBluePoint(membership),
+        isAccessChallenge: isPastMonth ? false : Boolean(membership.is_access_challenge),
         isSuspended: Boolean(membership.is_suspended),
         summary: summaries.get(membership.user_id) ?? null,
+        monthChange: null,
       }
 
       if (membership.is_suspended) {
@@ -772,9 +855,14 @@ export async function GET(
         value: requestedMonthValue,
         label: monthLabel(monthStart),
         saved: monthSaved,
+        isPast: isPastMonth,
+        estimated: estimatedRows.length > 0,
       },
       currentMonth: openMonthValue ?? requestedMonthValue,
       months,
+      estimatedMonths: pastMonthOptions
+        .filter((option) => option.estimated)
+        .map((option) => option.value),
       accessThreshold,
       maxPositionsUp: maxPositionsUp(),
       challengeWindow: {
