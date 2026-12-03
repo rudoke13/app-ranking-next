@@ -1,0 +1,74 @@
+import assert from "node:assert/strict"
+import fs from "node:fs"
+import path from "node:path"
+import { test } from "node:test"
+
+import { parseInline, parseRegulamento, sectionsForRole, type ListBlock } from "./parse"
+
+// O regulamento de verdade, o mesmo que a página mostra.
+const markdown = fs.readFileSync(path.join(process.cwd(), "docs", "REGULAMENTO-RANKING.md"), "utf8")
+const regulamento = parseRegulamento(markdown)
+const section = (number: number) => regulamento.sections.find((item) => item.number === number)!
+
+test("lê as 10 seções do regulamento, com número e título", () => {
+  assert.equal(regulamento.title, "Regulamento do Ranking TCC")
+  assert.deepEqual(
+    regulamento.sections.map((item) => item.number),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  )
+  assert.equal(section(1).title, "Categorias e limites")
+  assert.equal(section(1).id, "secao-1")
+})
+
+test("tabela de categorias com 4 linhas", () => {
+  const table = section(1).blocks[0]
+  assert.equal(table.type, "table")
+  if (table.type !== "table") return
+  assert.equal(table.header[0], "Categoria")
+  assert.equal(table.rows.length, 4)
+  assert.equal(table.rows[3][0], "Feminino B")
+})
+
+test("item numerado com sub-itens não quebra a lista", () => {
+  const list = section(2).blocks[0] as ListBlock
+  assert.equal(list.type, "list")
+  assert.equal(list.ordered, true)
+  assert.equal(list.items.length, 3)
+  assert.equal(list.items[0].children.length, 1)
+  assert.equal(list.items[0].children[0].items.length, 3)
+  assert.equal(list.items[0].children[0].ordered, false)
+  assert.equal(list.items[1].children.length, 0)
+})
+
+test("subitens 7.1 a 7.9 viram subtítulos", () => {
+  const subheadings = section(7).blocks.filter((block) => block.type === "subheading")
+  assert.deepEqual(
+    subheadings.map((block) => (block.type === "subheading" ? block.id : "")),
+    Array.from({ length: 9 }, (_, index) => `item-7-${index + 1}`)
+  )
+})
+
+test("jogador não vê as seções 8 e 10; admin e colaborador veem tudo", () => {
+  const numbers = (role: Parameters<typeof sectionsForRole>[1]) =>
+    sectionsForRole(regulamento.sections, role).map((item) => item.number)
+  assert.deepEqual(numbers("player"), [1, 2, 3, 4, 5, 6, 7, 9])
+  assert.deepEqual(numbers("member"), [1, 2, 3, 4, 5, 6, 7, 9])
+  assert.deepEqual(numbers("admin"), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  assert.deepEqual(numbers("collaborator"), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+})
+
+test("linha fora do formato vira parágrafo, sem sumir", () => {
+  const parsed = parseRegulamento("# T\n\n## 1. A\n\nTexto com *itálico* e [link](x).\n")
+  assert.deepEqual(parsed.sections[0].blocks, [
+    { type: "paragraph", text: "Texto com *itálico* e [link](x)." },
+  ])
+})
+
+test("negrito e código no meio do texto", () => {
+  assert.deepEqual(parseInline("a **b** c `d`"), [
+    { text: "a " },
+    { text: "b", bold: true },
+    { text: " c " },
+    { text: "d", code: true },
+  ])
+})
