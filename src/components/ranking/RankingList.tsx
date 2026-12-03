@@ -42,6 +42,8 @@ import { formatMonthYearPt, shiftMonthValue } from "@/lib/date"
 import { splitPreviewRows } from "@/lib/domain/month-flow"
 import type { MonthPreview } from "@/lib/domain/round-actions"
 import { cn } from "@/lib/utils"
+import { challengeStatusLine } from "@/lib/ui/challenge-reason"
+import { windowOpensLabel } from "@/lib/ui/window-label"
 import { useDialog } from "@/components/app/DialogProvider"
 import {
   consumeRankingVisibilityRefreshMarker,
@@ -77,7 +79,7 @@ const statusLabelMap: Record<PlayerSummary["status"], string> = {
   scheduled: "Pendente",
   accepted: "Aceito",
   declined: "Recusado",
-  completed: "Concluido",
+  completed: "Concluído",
   cancelled: "Cancelado",
 }
 
@@ -221,17 +223,6 @@ const getCountdownTickMs = (remainingMs: number) => {
   return 1_000
 }
 
-const formatCountdownLabel = (remainingMs: number) => {
-  const totalSeconds = Math.ceil(remainingMs / 1000)
-  const hours = Math.floor(totalSeconds / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
-  const hh = String(hours).padStart(2, "0")
-  const mm = String(minutes).padStart(2, "0")
-  const ss = String(seconds).padStart(2, "0")
-  return hours > 0 ? `${hh}:${mm}:${ss}` : `${mm}:${ss}`
-}
-
 const formatChallengeDateTime = (value?: string | null) => {
   if (!value) return "Sem data"
   const parsed = new Date(value)
@@ -247,8 +238,8 @@ const formatChallengeDateTime = (value?: string | null) => {
 const getChallengeScoreLabel = (challenge: ChallengeHistoryItem) => {
   if (challenge.challengerWalkover) return "W.O. (desafiante)"
   if (challenge.challengedWalkover) return "W.O. (desafiado)"
-  if (challenge.challengerRetired) return "Desistencia (desafiante)"
-  if (challenge.challengedRetired) return "Desistencia (desafiado)"
+  if (challenge.challengerRetired) return "Desistência (desafiante)"
+  if (challenge.challengedRetired) return "Desistência (desafiado)"
   if (
     challenge.challengerGames === null ||
     challenge.challengedGames === null
@@ -283,10 +274,10 @@ const getPlayerChallengeLabel = (
       (challenge.winner === "challenger" && challenge.challenger.id === playerId) ||
       (challenge.winner === "challenged" && challenge.challenged.id === playerId)
     ) {
-      return "Vitoria"
+      return "Vitória"
     }
     if (challenge.winner) return "Derrota"
-    return "Concluido"
+    return "Concluído"
   }
   return statusLabelMap[challenge.status]
 }
@@ -524,6 +515,7 @@ const RankingPlayerCard = memo(
         onDrop={(event) => onDrop(event, row.player.userId)}
         onDragEnd={onDragEnd}
         aria-grabbed={editing && isDragging}
+        data-ranking-user={row.player.userId}
       >
         <CardContent className="flex items-start justify-between gap-2 px-3 sm:items-center sm:gap-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-4">
@@ -584,8 +576,8 @@ const RankingPlayerCard = memo(
                     ? "ring-2 ring-primary/40"
                     : "ring-1 ring-primary/20 hover:ring-primary/40"
                 }`}
-                title="Abrir historico de confrontos"
-                aria-label={`Abrir historico de confrontos de ${row.name}`}
+                title="Abrir histórico de confrontos"
+                aria-label={`Abrir histórico de confrontos de ${row.name}`}
               >
                 <UserAvatar
                   name={row.name}
@@ -647,7 +639,7 @@ const RankingPlayerCard = memo(
                     event.stopPropagation()
                     onChallenge(row.player.userId)
                   }}
-                  aria-label={row.challengeClaimed ? "Jogador ja desafiado" : "Desafiar"}
+                  aria-label={row.challengeClaimed ? "Jogador já desafiado" : "Desafiar"}
                 >
                   <Swords className="size-4 sm:hidden" />
                   <span className="hidden sm:inline">
@@ -1151,30 +1143,33 @@ export default function RankingList() {
   // relogio do cliente (phaseNow), e nao da fase calculada no servidor — que
   // fica estagnada ate um novo fetch. O alvo do cronometro e o proximo momento
   // em que ESTE jogador podera desafiar (varia se ele tem ou nao ponto azul).
-  const countdownInfo = useMemo(() => {
-    if (!playersData) return { deadline: null as number | null, label: "" }
+  const countdownInfo = useMemo((): {
+    deadline: number | null
+    label: "Ponto azul" | "Desafios livres" | ""
+  } => {
+    if (!playersData) return { deadline: null, label: "" }
     const now = phaseNow
     if (viewerIsBlue) {
       // Antes da janela de ponto azul: conta para a abertura do ponto azul.
       if (blueStartAt && now < blueStartAt) {
-        return { deadline: blueStartAt, label: "Ponto azul em" }
+        return { deadline: blueStartAt, label: "Ponto azul" }
       }
       // Dentro da janela de ponto azul: ja pode desafiar, sem cronometro.
       const blueEnd = blueEndAt ?? openStartAt
       if (blueEnd && now < blueEnd) {
-        return { deadline: null as number | null, label: "" }
+        return { deadline: null, label: "" }
       }
       // Intervalo entre o fim do azul e a abertura dos desafios livres.
       if (openStartAt && now < openStartAt) {
-        return { deadline: openStartAt, label: "Desafios livres em" }
+        return { deadline: openStartAt, label: "Desafios livres" }
       }
-      return { deadline: null as number | null, label: "" }
+      return { deadline: null, label: "" }
     }
     // Sem ponto azul: so desafia a partir da abertura dos desafios livres.
     if (openStartAt && now < openStartAt) {
-      return { deadline: openStartAt, label: "Desafios livres em" }
+      return { deadline: openStartAt, label: "Desafios livres" }
     }
-    return { deadline: null as number | null, label: "" }
+    return { deadline: null, label: "" }
   }, [playersData, phaseNow, viewerIsBlue, blueStartAt, blueEndAt, openStartAt])
 
   const shouldTrackCountdown =
@@ -1194,16 +1189,17 @@ export default function RankingList() {
     let timeout: ReturnType<typeof setTimeout> | null = null
 
     const tick = () => {
-      const remaining = deadline - (Date.now() + serverOffsetMs)
-      if (remaining <= 0) {
+      const now = Date.now() + serverOffsetMs
+      // Mais de 24 h: data e hora; nas últimas 24 h, a contagem.
+      const nextLabel = windowOpensLabel(label, deadline, now)
+      if (!nextLabel) {
         setCountdownText((previous) => (previous ? "" : previous))
         return
       }
-      const nextLabel = `${label} ${formatCountdownLabel(remaining)}`
       setCountdownText((previous) =>
         previous === nextLabel ? previous : nextLabel
       )
-      timeout = setTimeout(tick, getCountdownTickMs(remaining))
+      timeout = setTimeout(tick, getCountdownTickMs(deadline - now))
     }
 
     tick()
@@ -1812,7 +1808,7 @@ export default function RankingList() {
       if (player.summary) {
         if (player.summary.result !== "pending") {
           statusBadges.push({
-            label: player.summary.result === "win" ? "Vitoria" : "Derrota",
+            label: player.summary.result === "win" ? "Vitória" : "Derrota",
             tone: resultTone[player.summary.result],
             className: badgeClassName,
           })
@@ -1958,6 +1954,36 @@ export default function RankingList() {
     ]
   )
 
+  // Linha no topo da lista: por que o jogador não vê "Desafiar" (ou até onde
+  // pode desafiar). Só no mês aberto e fora do modo edição.
+  const viewerInActiveList = Boolean(
+    playersData?.players.some((player) => player.userId === playersData.viewerId)
+  )
+  const challengeStatus =
+    playersData && !editing && isOpenMonthSelected
+      ? challengeStatusLine({
+          inCategory: viewerInActiveList,
+          suspended: viewerIsSuspended,
+          hasChallenge: viewerHasChallenge,
+          monthSaved,
+          phase: effectivePhase,
+          isBlue: viewerIsBlue,
+          blueCanChallengeInOpen: viewerBlueCanChallengeInOpen,
+          isAccess: viewerIsAccess,
+          accessThreshold: playersData.accessThreshold,
+          position: viewerPosition,
+          maxUp,
+          windowLabel: countdownText || null,
+        })
+      : null
+  const viewerId = playersData?.viewerId ?? null
+  const scrollToViewer = useCallback(() => {
+    if (!viewerId) return
+    document
+      .querySelector(`[data-ranking-user="${viewerId}"]`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" })
+  }, [viewerId])
+
   if (loadingRankings) {
     return (
       <div className="space-y-6">
@@ -1985,7 +2011,7 @@ export default function RankingList() {
   if (loadError) {
     return (
       <EmptyState
-        title="Nao foi possivel carregar o ranking"
+        title="Não foi possível carregar o ranking"
         description={loadError}
       />
     )
@@ -2387,6 +2413,26 @@ export default function RankingList() {
               </div>
             ) : null}
 
+            {challengeStatus || (viewerInActiveList && !editing) ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2">
+                {challengeStatus ? (
+                  <p className="min-w-0 flex-1 text-xs text-muted-foreground sm:text-sm">
+                    {challengeStatus}
+                  </p>
+                ) : null}
+                {viewerInActiveList && !editing ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="ml-auto"
+                    onClick={scrollToViewer}
+                  >
+                    Ir para minha posição
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+
             <div className="space-y-1.5 sm:space-y-3">
               {activePlayers.length ? (
                 activePlayerCards
@@ -2408,7 +2454,7 @@ export default function RankingList() {
                 <CardHeader className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <CardTitle className="text-lg">
-                      Historico de confrontos
+                      Histórico de confrontos
                     </CardTitle>
                     <p className="truncate text-xs text-muted-foreground">
                       {historyModalData?.player.name ??
@@ -2453,7 +2499,7 @@ export default function RankingList() {
                             {historyModalData.player.name}
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            Posicao atual:{" "}
+                            Posição atual:{" "}
                             {selectedPlayer && selectedPlayer.position > 0
                               ? `#${selectedPlayer.position}`
                               : "-"}
@@ -2473,7 +2519,7 @@ export default function RankingList() {
                                   label={
                                     monthBlock.wasBluePoint
                                       ? "Foi ponto azul"
-                                      : "Nao foi ponto azul"
+                                      : "Não foi ponto azul"
                                   }
                                   tone={monthBlock.wasBluePoint ? "info" : "neutral"}
                                   className="text-xs"
@@ -2549,7 +2595,7 @@ export default function RankingList() {
                                 </div>
                               ) : (
                                 <p className="text-sm text-muted-foreground">
-                                  Sem confrontos neste mes.
+                                  Sem confrontos neste mês.
                                 </p>
                               )}
                             </CardContent>
@@ -2559,7 +2605,7 @@ export default function RankingList() {
                     </>
                   ) : (
                     <p className="text-sm text-muted-foreground">
-                      Sem dados de historico para este jogador.
+                      Sem dados de histórico para este jogador.
                     </p>
                   )}
                 </CardContent>
