@@ -111,7 +111,7 @@ const statusLabelMap: Record<ChallengeHistoryItem["status"], string> = {
   scheduled: "Pendente",
   accepted: "Aceito",
   declined: "Recusado",
-  completed: "Concluido",
+  completed: "Concluído",
   cancelled: "Cancelado",
 }
 
@@ -130,8 +130,8 @@ const formatChallengeDateTime = (value?: string | null) => {
 const getChallengeScoreLabel = (challenge: ChallengeHistoryItem) => {
   if (challenge.challengerWalkover) return "W.O. (desafiante)"
   if (challenge.challengedWalkover) return "W.O. (desafiado)"
-  if (challenge.challengerRetired) return "Desistencia (desafiante)"
-  if (challenge.challengedRetired) return "Desistencia (desafiado)"
+  if (challenge.challengerRetired) return "Desistência (desafiante)"
+  if (challenge.challengedRetired) return "Desistência (desafiado)"
   if (
     challenge.challengerGames === null ||
     challenge.challengedGames === null
@@ -166,10 +166,10 @@ const getPlayerChallengeLabel = (
       (challenge.winner === "challenger" && challenge.challenger.id === playerId) ||
       (challenge.winner === "challenged" && challenge.challenged.id === playerId)
     ) {
-      return "Vitoria"
+      return "Vitória"
     }
     if (challenge.winner) return "Derrota"
-    return "Concluido"
+    return "Concluído"
   }
   return statusLabelMap[challenge.status]
 }
@@ -221,7 +221,7 @@ export default function ProfileHistoryTabs({
           [rankingId]: response.ok
             ? { loading: false, error: null, data: response.data }
             : emptyHistoryState(
-                response.message ?? "Nao foi possivel carregar seu historico."
+                response.message ?? "Não foi possível carregar seu histórico."
               ),
         }))
       })
@@ -229,7 +229,7 @@ export default function ProfileHistoryTabs({
         if (cancelled) return
         setHistoryByRanking((current) => ({
           ...current,
-          [rankingId]: emptyHistoryState("Nao foi possivel carregar seu historico."),
+          [rankingId]: emptyHistoryState("Não foi possível carregar seu histórico."),
         }))
       })
 
@@ -245,7 +245,7 @@ export default function ProfileHistoryTabs({
   return (
     <Card>
       <CardHeader className="space-y-2">
-        <CardTitle>Meu historico nas categorias</CardTitle>
+        <CardTitle>Meu histórico nas categorias</CardTitle>
         <p className="text-sm text-muted-foreground">
           Acompanhe seus confrontos, ponto azul e a regra automatica de W.O. por
           categoria.
@@ -301,7 +301,7 @@ export default function ProfileHistoryTabs({
                           {data.player.name}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {ranking.name} · Posicao atual:{" "}
+                          {ranking.name} · Posição atual:{" "}
                           {ranking.position ? `#${ranking.position}` : "-"}
                         </p>
                       </div>
@@ -343,7 +343,7 @@ export default function ProfileHistoryTabs({
                           Regra de ponto azul
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Acompanhe em quais meses voce foi ponto azul e quantas
+                          Acompanhe em quais meses você foi ponto azul e quantas
                           vezes foi desafiado em cada rodada.
                         </p>
                       </div>
@@ -351,8 +351,8 @@ export default function ProfileHistoryTabs({
                         <StatPill
                           label={
                             data.bluePoint.currentBluePoint
-                              ? "Foi ponto azul neste mes"
-                              : "Nao foi ponto azul neste mes"
+                              ? "Foi ponto azul neste mês"
+                              : "Não foi ponto azul neste mês"
                           }
                           tone={
                             data.bluePoint.currentBluePoint ? "info" : "neutral"
@@ -363,7 +363,7 @@ export default function ProfileHistoryTabs({
                           tone={data.bluePoint.bluePointMonthsCount > 0 ? "info" : "neutral"}
                         />
                         <StatPill
-                          label={`Desafiado no mes: ${data.bluePoint.challengedCountInMonth}x`}
+                          label={`Desafiado no mês: ${data.bluePoint.challengedCountInMonth}x`}
                           tone={
                             data.bluePoint.challengedCountInMonth > 0
                               ? "warning"
@@ -371,7 +371,7 @@ export default function ProfileHistoryTabs({
                           }
                         />
                         <StatPill
-                          label={`Jogos no mes: ${data.bluePoint.totalMatchesInMonth}`}
+                          label={`Jogos no mês: ${data.bluePoint.totalMatchesInMonth}`}
                           tone="neutral"
                         />
                       </div>
@@ -402,7 +402,7 @@ export default function ProfileHistoryTabs({
                                   label={
                                     month.wasBluePoint
                                       ? "Foi ponto azul"
-                                      : "Nao foi ponto azul"
+                                      : "Não foi ponto azul"
                                   }
                                   tone={month.wasBluePoint ? "info" : "neutral"}
                                   className="text-xs"
@@ -469,10 +469,10 @@ export default function ProfileHistoryTabs({
                     <div className="space-y-3">
                       <div>
                         <p className="text-sm font-semibold text-foreground">
-                          Historico de confrontos
+                          Histórico de confrontos
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Ultimos meses desta categoria, com ponto azul e status
+                          Últimos meses desta categoria, com ponto azul e status
                           de cada jogo.
                         </p>
                       </div>
@@ -489,7 +489,7 @@ export default function ProfileHistoryTabs({
                                   label={
                                     monthBlock.wasBluePoint
                                       ? "Foi ponto azul"
-                                      : "Nao foi ponto azul"
+                                      : "Não foi ponto azul"
                                   }
                                   tone={
                                     monthBlock.wasBluePoint ? "info" : "neutral"
@@ -505,7 +505,7 @@ export default function ProfileHistoryTabs({
                                 className="text-xs"
                               />
                               <StatPill
-                                label={`${monthBlock.stats.wins} vitorias`}
+                                label={`${monthBlock.stats.wins} vitórias`}
                                 tone="success"
                                 className="text-xs"
                               />
@@ -567,7 +567,7 @@ export default function ProfileHistoryTabs({
                               </div>
                             ) : (
                               <p className="text-sm text-muted-foreground">
-                                Sem confrontos neste mes.
+                                Sem confrontos neste mês.
                               </p>
                             )}
                           </CardContent>
@@ -577,7 +577,7 @@ export default function ProfileHistoryTabs({
                   </>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    Sem dados de historico para esta categoria.
+                    Sem dados de histórico para esta categoria.
                   </p>
                 )}
               </TabsContent>

@@ -44,10 +44,10 @@ import {
 import {
   formatDateInAppTz,
   formatDayTimeInAppTz,
-  formatMonthYearInAppTz,
   toDateTimeInputInAppTz,
 } from "@/lib/timezone-client"
 import { isCurrentOrPending } from "@/lib/ui/my-challenges"
+import { roundMonthLabel } from "@/lib/ui/round-month-label"
 import {
   Select,
   SelectContent,
@@ -364,7 +364,7 @@ export default function DashboardCards() {
   const monthLabel = useMemo(
     () =>
       data?.round
-        ? formatMonthYearInAppTz(data.round.referenceMonth, "Rodada")
+        ? roundMonthLabel(data.round.referenceMonth, "Rodada")
         : "Rodada",
     [data]
   )
