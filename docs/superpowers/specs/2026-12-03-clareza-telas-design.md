@@ -32,6 +32,9 @@ A análise das telas, feita pelo usuário, apontou informação confusa: contage
 **Notificações**
 
 8. O painel ganha o botão "Fechar" e fecha também com Esc e na troca de tela. Antes de corrigir, investigar por que as notificações antigas não ficam como lidas.
+   - Investigado em 03/12. Não deu para reproduzir, mas havia duas falhas: uma marcação que falhava no servidor passava em silêncio, e uma atualização automática (a cada 45 s) que começou antes da marcação trazia de volta como "nova" uma notificação já lida.
+   - Decisão (recomendação aceita pelo usuário): abrir o painel conta como ver. Todas ficam como lidas, e as que eram novas continuam destacadas até fechar. O botão "Marcar todas como lidas" sai.
+   - Enquanto o servidor não confirma, a tela ignora as atualizações automáticas. Depois que ele responde, a tela busca de novo e mostra o que ficou gravado.
 
 **Textos**
 

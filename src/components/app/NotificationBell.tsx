@@ -1,11 +1,16 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useReducer, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Bell, MessageCircle, Swords, X } from "lucide-react"
 
 import { apiGet, apiPost } from "@/lib/http"
+import {
+  hasUnread,
+  initialNotificationsState,
+  notificationsReducer,
+} from "@/lib/ui/notifications-state"
 import { buildWhatsAppUrl } from "@/lib/whatsapp"
 import { cn } from "@/lib/utils"
 
@@ -52,18 +57,31 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
   const [openedAt, setOpenedAt] = useState(pathname)
-  const [items, setItems] = useState<NotificationItem[]>([])
-  const [unreadCount, setUnreadCount] = useState(0)
+  const [state, dispatch] = useReducer(
+    notificationsReducer<NotificationItem>,
+    initialNotificationsState
+  )
+  const { items, unreadCount, highlighted } = state
   const mountedRef = useRef(true)
+  const versionRef = useRef(state.version)
+
+  useEffect(() => {
+    versionRef.current = state.version
+  }, [state.version])
 
   const load = useCallback(async () => {
+    const startedAt = versionRef.current
     const response = await apiGet<NotificationsResponse>("/api/notifications", {
       fresh: true,
     })
     if (!mountedRef.current) return
     if (response.ok) {
-      setItems(response.data.items)
-      setUnreadCount(response.data.unreadCount)
+      dispatch({
+        type: "loaded",
+        startedAt,
+        unreadCount: response.data.unreadCount,
+        items: response.data.items,
+      })
     }
   }, [])
 
@@ -76,6 +94,12 @@ export default function NotificationBell() {
       clearInterval(interval)
     }
   }, [load])
+
+  // Depois que o servidor responde a todas as marcações, busca de novo para
+  // mostrar o que ficou gravado (se a marcação falhou, a notificação volta).
+  useEffect(() => {
+    if (state.version > 0 && state.pending === 0) void load()
+  }, [state.version, state.pending, load])
 
   // Fecha ao trocar de tela (o menu de baixo fica por cima do fundo que fecha o
   // painel) e com a tecla Esc.
@@ -95,27 +119,37 @@ export default function NotificationBell() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [open])
 
-  const markRead = useCallback(async (id: number) => {
-    setItems((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, isRead: true } : item
-      )
-    )
-    setUnreadCount((current) => Math.max(0, current - 1))
-    await apiPost(`/api/notifications/${id}/read`).catch(() => undefined)
-  }, [])
+  const send = (url: string) => {
+    void apiPost(url)
+      .catch(() => undefined)
+      .finally(() => dispatch({ type: "settled" }))
+  }
 
-  const markAllRead = useCallback(async () => {
-    setItems((current) => current.map((item) => ({ ...item, isRead: true })))
-    setUnreadCount(0)
-    await apiPost("/api/notifications/read-all").catch(() => undefined)
-  }, [])
+  // Abrir o painel conta como ver: as notificações novas ficam como lidas e
+  // continuam destacadas até fechar.
+  const toggle = () => {
+    if (open) {
+      setOpen(false)
+      return
+    }
+    setOpen(true)
+    const shouldMark = hasUnread(state)
+    dispatch({ type: "opened" })
+    if (shouldMark) send("/api/notifications/read-all")
+  }
+
+  const markRead = (id: number) => {
+    const target = items.find((item) => item.id === id)
+    if (!target || target.isRead) return
+    dispatch({ type: "markedRead", id })
+    send(`/api/notifications/${id}/read`)
+  }
 
   return (
     <div className="relative">
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={toggle}
         className="relative flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
         aria-label="Notificações"
         aria-expanded={open}
@@ -141,15 +175,6 @@ export default function NotificationBell() {
                 Notificações
               </p>
               <div className="flex items-center gap-3">
-                {unreadCount > 0 ? (
-                  <button
-                    type="button"
-                    onClick={markAllRead}
-                    className="text-xs font-medium text-primary hover:underline"
-                  >
-                    Marcar todas como lidas
-                  </button>
-                ) : null}
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
@@ -169,6 +194,8 @@ export default function NotificationBell() {
               ) : (
                 <ul className="divide-y">
                   {items.map((item) => {
+                    const isNew =
+                      !item.isRead || highlighted.includes(item.id)
                     const data = item.data ?? {}
                     const phone = asString(data.challengerPhone)
                     const challengerName =
@@ -190,11 +217,11 @@ export default function NotificationBell() {
                         key={item.id}
                         className={cn(
                           "px-4 py-3",
-                          item.isRead ? "bg-transparent" : "bg-primary/5"
+                          isNew ? "bg-primary/5" : "bg-transparent"
                         )}
                       >
                         <div className="flex items-start gap-2">
-                          {!item.isRead ? (
+                          {isNew ? (
                             <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
                           ) : (
                             <span className="mt-1.5 size-2 shrink-0" />
