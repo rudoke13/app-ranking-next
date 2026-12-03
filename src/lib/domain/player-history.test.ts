@@ -3,6 +3,7 @@ import { test } from "node:test"
 
 import {
   availableYears,
+  canViewHistory,
   chartPoints,
   classifyHistoryMonths,
   defaultYear,
@@ -214,4 +215,29 @@ test("anos: os que têm mês fechado; padrão, o do último mês com posição f
   assert.equal(defaultYear(months, 2026), 2026)
   assert.equal(defaultYear(months.slice(2), 2026), 2027)
   assert.equal(defaultYear([], 2026), 2026)
+})
+
+test("quem pode ver o histórico", () => {
+  const base = {
+    isSelf: false,
+    canManage: false,
+    hasHistory: true,
+    targetIsMember: true,
+    onlyEnrolled: false,
+    viewerIsMember: false,
+    rankingActive: true,
+  }
+  // o próprio jogador: qualquer categoria em que tem histórico, mesmo que tenha saído
+  assert.equal(canViewHistory({ ...base, isSelf: true, targetIsMember: false, onlyEnrolled: true, rankingActive: false }), "ok")
+  assert.equal(canViewHistory({ ...base, isSelf: true, targetIsMember: false, hasHistory: false }), "not_found")
+  // outro jogador, pelo olhinho: como hoje
+  assert.equal(canViewHistory(base), "ok")
+  assert.equal(canViewHistory({ ...base, onlyEnrolled: true }), "forbidden")
+  assert.equal(canViewHistory({ ...base, onlyEnrolled: true, viewerIsMember: true }), "ok")
+  assert.equal(canViewHistory({ ...base, targetIsMember: false }), "not_found")
+  assert.equal(canViewHistory({ ...base, rankingActive: false }), "not_found")
+  // admin ou colaborador da categoria
+  assert.equal(canViewHistory({ ...base, canManage: true, onlyEnrolled: true, rankingActive: false }), "ok")
+  assert.equal(canViewHistory({ ...base, canManage: true, targetIsMember: false }), "ok")
+  assert.equal(canViewHistory({ ...base, canManage: true, targetIsMember: false, hasHistory: false }), "not_found")
 })

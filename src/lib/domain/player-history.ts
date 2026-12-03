@@ -58,6 +58,7 @@ export type YearSummary = {
 }
 
 export type HeadToHeadItem = {
+  id: number
   month: string
   viewerRole: "challenger" | "challenged"
   result: GameOutcome["result"]
@@ -194,6 +195,7 @@ export function headToHead(viewerId: number, rows: Array<GameRow & { month: stri
     .filter(({ outcome }) => outcome.result !== "pending")
     .sort((a, b) => b.row.month.localeCompare(a.row.month) || b.row.id - a.row.id)
     .map(({ row, outcome }) => ({
+      id: row.id,
       month: row.month,
       viewerRole: outcome.role,
       result: outcome.result,
@@ -221,4 +223,24 @@ export function defaultYear(months: HistoryMonthPositions[], todayYear: number):
   if (withEnd.length) return yearOf(withEnd[withEnd.length - 1].month)
   const visible = months.filter((item) => item.kind !== "recess").map((item) => item.month).sort()
   return visible.length ? yearOf(visible[visible.length - 1]) : todayYear
+}
+
+// Quem pode ver o histórico (spec, "Quem pode ver"): o próprio jogador vê
+// qualquer categoria em que tem histórico, mesmo que tenha saído dela ou que
+// ela seja só para inscritos. Pelo olhinho, as regras de hoje.
+export function canViewHistory(input: {
+  isSelf: boolean
+  canManage: boolean
+  hasHistory: boolean
+  targetIsMember: boolean
+  onlyEnrolled: boolean
+  viewerIsMember: boolean
+  rankingActive: boolean
+}): "ok" | "forbidden" | "not_found" {
+  const visibleTarget = input.targetIsMember || input.hasHistory
+  if (input.isSelf) return visibleTarget ? "ok" : "not_found"
+  if (input.canManage) return visibleTarget ? "ok" : "not_found"
+  if (!input.rankingActive || !input.targetIsMember) return "not_found"
+  if (input.onlyEnrolled && !input.viewerIsMember) return "forbidden"
+  return "ok"
 }
