@@ -1,0 +1,128 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { explainPositionChange, type MonthGame } from "./position-change"
+
+// Item 4 (aprovado em 03/12/2026): a mudança de posição do mês é explicada por
+// quem cruzou o jogador (começou abaixo e terminou acima, ou o contrário), com o
+// motivo tirado do jogo de cada um no mês.
+const ids = (n: number) => new Map(Array.from({ length: n }, (_, i) => [i + 1, i + 1]))
+const positions = (entries: Record<number, number>) =>
+  new Map(Object.entries(entries).map(([userId, position]) => [Number(userId), position]))
+const game = (
+  challengerId: number,
+  challengedId: number,
+  result: MonthGame["result"],
+  challengerWalkover = false,
+  challengedWalkover = false
+): MonthGame => ({ challengerId, challengedId, result, challengerWalkover, challengedWalkover })
+
+test("não jogou e caiu 2: lista quem passou à frente e quem venceu", () => {
+  const change = explainPositionChange({
+    userId: 4,
+    start: ids(8),
+    end: positions({ 1: 1, 7: 2, 2: 3, 8: 4, 3: 5, 4: 6, 5: 7, 6: 8 }),
+    games: [game(7, 2, "challenger_win"), game(8, 3, "challenger_win")],
+  })
+  assert.ok(change)
+  assert.equal(change.startPosition, 4)
+  assert.equal(change.endPosition, 6)
+  assert.deepEqual(change.ownGames, [])
+  assert.deepEqual(change.passedAhead, [
+    { userId: 7, startPosition: 7, reason: { kind: "won", opponentId: 2, opponentStart: 2 } },
+    { userId: 8, startPosition: 8, reason: { kind: "won", opponentId: 3, opponentStart: 3 } },
+  ])
+  assert.deepEqual(change.fellBehind, [])
+})
+
+test("quem venceu não lista quem passou; lista quem caiu por conta própria", () => {
+  const change = explainPositionChange({
+    userId: 6,
+    start: ids(8),
+    end: positions({ 1: 1, 6: 2, 3: 3, 2: 4, 4: 5, 5: 6, 7: 7, 8: 8 }),
+    games: [game(6, 3, "challenger_win"), game(2, 1, "challenger_loss")],
+  })
+  assert.ok(change)
+  assert.deepEqual(change.ownGames, [
+    { role: "challenger", opponentId: 3, opponentStart: 3, outcome: "won" },
+  ])
+  assert.deepEqual(change.fellBehind, [
+    { userId: 2, startPosition: 2, reason: { kind: "lost_challenge", opponentId: 1 } },
+  ])
+  assert.deepEqual(change.passedAhead, [])
+})
+
+test("desafiado que perdeu e caiu para trás aparece como lost_defense", () => {
+  const change = explainPositionChange({
+    userId: 2,
+    start: ids(4),
+    end: positions({ 4: 1, 2: 2, 1: 3, 3: 4 }),
+    games: [game(4, 1, "challenger_win")],
+  })
+  assert.ok(change)
+  assert.deepEqual(change.fellBehind, [
+    { userId: 1, startPosition: 1, reason: { kind: "lost_defense", opponentId: 4 } },
+  ])
+  assert.deepEqual(change.passedAhead, [
+    { userId: 4, startPosition: 4, reason: { kind: "won", opponentId: 1, opponentStart: 1 } },
+  ])
+})
+
+test("W.O. duplo e W.O. de um lado", () => {
+  const input = {
+    start: ids(6),
+    end: positions({ 2: 1, 1: 2, 6: 3, 4: 4, 3: 5, 5: 6 }),
+    games: [game(3, 1, "double_wo", true, true), game(6, 4, "challenger_win", false, true)],
+  }
+  const two = explainPositionChange({ ...input, userId: 2 })
+  assert.deepEqual(two?.fellBehind, [
+    { userId: 1, startPosition: 1, reason: { kind: "double_walkover", opponentId: 3 } },
+  ])
+
+  const four = explainPositionChange({ ...input, userId: 4 })
+  assert.deepEqual(four?.ownGames, [
+    { role: "challenged", opponentId: 6, opponentStart: 6, outcome: "walkover_given" },
+  ])
+  assert.deepEqual(four?.fellBehind, [
+    { userId: 3, startPosition: 3, reason: { kind: "double_walkover", opponentId: 1 } },
+  ])
+  assert.deepEqual(four?.passedAhead, [])
+
+  const five = explainPositionChange({ ...input, userId: 5 })
+  assert.deepEqual(five?.passedAhead, [
+    { userId: 6, startPosition: 6, reason: { kind: "won", opponentId: 4, opponentStart: 4 } },
+  ])
+  assert.deepEqual(five?.fellBehind, [])
+})
+
+test("entrou, saiu e mudança sem jogo", () => {
+  const start = positions({ 1: 1, 2: 2, 3: 3 })
+  const end = positions({ 9: 1, 2: 2, 3: 3, 1: 4 })
+  const three = explainPositionChange({ userId: 3, start, end, games: [] })
+  assert.deepEqual(three?.passedAhead, [
+    { userId: 9, startPosition: null, reason: { kind: "entered" } },
+  ])
+  assert.deepEqual(three?.fellBehind, [
+    { userId: 1, startPosition: 1, reason: { kind: "other" } },
+  ])
+
+  const left = explainPositionChange({ userId: 3, start, end: positions({ 2: 1, 3: 2 }), games: [] })
+  assert.deepEqual(left?.fellBehind, [{ userId: 1, startPosition: 1, reason: { kind: "left" } }])
+
+  const entered = explainPositionChange({ userId: 9, start, end, games: [] })
+  assert.equal(entered?.startPosition, null)
+  assert.equal(entered?.endPosition, 1)
+  assert.deepEqual(entered?.passedAhead, [])
+  assert.deepEqual(entered?.fellBehind, [])
+})
+
+test("sem posição de início no mês, ou jogador fora do fim: null", () => {
+  assert.equal(
+    explainPositionChange({ userId: 1, start: new Map(), end: ids(3), games: [] }),
+    null
+  )
+  assert.equal(
+    explainPositionChange({ userId: 4, start: ids(3), end: ids(3), games: [] }),
+    null
+  )
+})
