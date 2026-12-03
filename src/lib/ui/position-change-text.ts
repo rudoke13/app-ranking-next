@@ -8,49 +8,84 @@ import {
   type WalkoverPenaltyReason,
 } from "@/lib/domain/walkover-rules"
 
-// Texto da explicação da mudança de posição (item 4, aprovado em 03/12/2026).
+// Texto da explicação da mudança de posição (item 4, aprovado em 03/12/2026;
+// limite de queda, nome e sobrenome e links das regras no item 2.4, spec
+// 2026-12-03-historico-jogador-design.md).
 // Sem "você": a janela do Ranking mostra a explicação de outros jogadores.
+
+export type RuleRef = "7.1" | "7.3" | "7.4" | "7.6" | "7.7" | "7.8" | "7.9"
+export type ExplanationLine = { text: string; rules: RuleRef[] }
 
 export type PositionChangeText = {
   summary: string
   // > 0 subiu; < 0 caiu; 0 manteve; null entrou no mês
   delta: number | null
-  own: string[]
+  own: ExplanationLine[]
   passedAhead: { items: string[]; more: number }
-  fellBehind: { items: string[]; more: number }
-  showRule: boolean
+  fellBehind: { title: string; items: string[]; more: number }
+  // "7.1" quando alguém passou à frente vencendo
+  passedRule: RuleRef | null
+  // Mês calculado pela regra anterior: só os fatos, sem limite nem regra
+  legacy: boolean
 }
 
-export const POSITION_RULE_TEXT =
-  "Quem vence como desafiante fica com a posição do desafiado, e quem estava entre os dois desce uma."
+// Decisão do usuário (opção A, 03/12/2026): até out/2026 os meses foram
+// fechados pela regra antiga do app, e o gravado nem sempre segue a regra de
+// hoje (mar/2026: penalidades nunca aplicadas; out/2026: penalidade em dobro;
+// quedas além do limite). Novembro/2026 foi recalculado com a regra atual.
+export const CURRENT_RULES_FROM = "2026-11"
 
 const MAX_ITEMS = 5
 
-// Como no "Como foi calculado" do admin: apelido, senão nome e sobrenome.
-export const shortPlayerName = (
+// Nome e sobrenome (há "Marquinho" e "Marquinhos"); sem nome, o apelido.
+export const playerFullName = (
   user: { first_name: string | null; last_name: string | null; nickname: string | null } | undefined,
   userId: number
 ) => {
-  const nickname = user?.nickname?.trim() ?? ""
   const fullName = `${user?.first_name ?? ""} ${user?.last_name ?? ""}`.replace(/\s+/g, " ").trim()
-  return nickname || fullName || `Jogador ${userId}`
+  return fullName || user?.nickname?.trim() || `Jogador ${userId}`
 }
+
+export const ruleHref = (rule: RuleRef) => `/regulamento#item-${rule.replace(".", "-")}`
 
 const withPosition = (name: string, position: number | null) =>
   position === null ? name : `${name} (${position}º)`
 
-const ownLine = (game: OwnGame, nameOf: (userId: number) => string) => {
+const positionsLabel = (count: number) => `${count} ${count === 1 ? "posição" : "posições"}`
+
+type Context = {
+  nameOf: (userId: number) => string
+  penaltyReasons: WalkoverPenaltyReason[]
+  // "2026-11"
+  month: string
+  // Maior posição de fim do mês (o último lugar)
+  lastPosition: number
+}
+
+const isChallengerLoss = (game: OwnGame) =>
+  game.role === "challenger" && (game.outcome === "lost" || game.outcome === "walkover_given")
+
+// Limite de queda (regulamento 7.4): início + distância; no W.O. duplo, início + 1.
+const fallLimit = (game: OwnGame, start: number | null) => {
+  if (start === null) return null
+  if (game.outcome === "double_walkover") return start + 1
+  if (!isChallengerLoss(game) || game.opponentStart === null) return null
+  return start + (start - game.opponentStart)
+}
+
+const legacyLine = (game: OwnGame, nameOf: (userId: number) => string): string => {
   const opponent = nameOf(game.opponentId)
+  const who = withPosition(opponent, game.opponentStart)
+  const lost = game.retired ? "perdeu por desistência" : "perdeu"
   switch (game.outcome) {
     case "walkover_given":
       return `Não compareceu contra ${opponent} (W.O.).`
     case "walkover_received":
-      return `${withPosition(opponent, game.opponentStart)} não compareceu (vitória por W.O.).`
+      return `${who} não compareceu (vitória por W.O.).`
     case "double_walkover":
       return `W.O. duplo com ${opponent}.`
     default: {
-      const verb = game.outcome === "won" ? "venceu" : "perdeu"
-      const who = withPosition(opponent, game.opponentStart)
+      const verb = game.outcome === "won" ? "venceu" : lost
       return game.role === "challenger"
         ? `Desafiou ${who} e ${verb}.`
         : `Defendeu a posição contra ${who} e ${verb}.`
@@ -58,11 +93,81 @@ const ownLine = (game: OwnGame, nameOf: (userId: number) => string) => {
   }
 }
 
-const penaltyLine = (reasons: WalkoverPenaltyReason[]) => {
+const ownLines = (
+  game: OwnGame,
+  change: PositionChange,
+  context: Context
+): ExplanationLine[] => {
+  const { nameOf } = context
+  const opponent = nameOf(game.opponentId)
+  const who = withPosition(opponent, game.opponentStart)
+  const start = change.startPosition
+  const end = change.endPosition
+  const penalized = context.penaltyReasons.length > 0
+  const limit = fallLimit(game, start)
+
+  if (game.outcome === "won") {
+    return [
+      game.role === "challenger"
+        ? { text: `Desafiou ${who} e venceu.`, rules: ["7.1"] }
+        : { text: `Defendeu a posição contra ${who} e venceu.`, rules: [] },
+    ]
+  }
+  if (game.outcome === "walkover_received") {
+    return [
+      { text: `${who} não compareceu (vitória por W.O.).`, rules: game.role === "challenger" ? ["7.1"] : [] },
+    ]
+  }
+  if (game.role === "challenged" && game.outcome !== "double_walkover") {
+    const text =
+      game.outcome === "walkover_given"
+        ? `Não compareceu contra ${opponent} (W.O.): fica atrás de quem o venceu.`
+        : `Defendeu a posição contra ${who} e ${game.retired ? "perdeu por desistência" : "perdeu"}: fica atrás de quem o venceu.`
+    return [{ text, rules: ["7.7"] }]
+  }
+  if (limit === null || start === null) {
+    return [{ text: legacyLine(game, nameOf), rules: ["7.4"] }]
+  }
+
+  // Desafio de acesso perdido: vai para o último lugar (regulamento 7.1).
+  if (game.outcome !== "double_walkover" && !penalized && end === context.lastPosition && end > limit + 1) {
+    return [{ text: `Desafiou ${who} num desafio de acesso e perdeu: foi para o último lugar.`, rules: ["7.1"] }]
+  }
+
+  const fellLess = !penalized && end < limit && end > start
+  const main: ExplanationLine = {
+    text:
+      game.outcome === "double_walkover"
+        ? `W.O. duplo com ${opponent}: podia cair até o ${limit}º.`
+        : game.outcome === "walkover_given"
+          ? `Não compareceu contra ${who}, ${positionsLabel(start - (game.opponentStart ?? start))} acima (W.O.): podia cair até o ${limit}º (limite de queda).`
+          : `Desafiou ${who}, ${positionsLabel(start - (game.opponentStart ?? start))} acima, e ${game.retired ? "perdeu por desistência" : "perdeu"}: podia cair até o ${limit}º (limite de queda).`,
+    rules: fellLess ? ["7.4", "7.3"] : ["7.4"],
+  }
+  const lines = [main]
+  if (!penalized && end === limit + 1) {
+    lines.push({
+      text: "Terminou 1 abaixo do limite: outro jogador que perdeu tinha ranking melhor.",
+      rules: ["7.4"],
+    })
+  }
+  if (end < start) {
+    lines.push({
+      text: "Subiu junto com a fila: quem caiu para trás tinha ranking pior e quem venceu não podia passá-lo.",
+      rules: ["7.6"],
+    })
+  }
+  return lines
+}
+
+const penaltyLine = (reasons: WalkoverPenaltyReason[]): ExplanationLine => {
   const label = reasons
     .map((reason) => (reason === "consecutive" ? "2 seguidos" : "3 no ano"))
     .join(" e ")
-  return `Perdeu ${WALKOVER_PENALTY_POSITIONS} posições pela penalidade de W.O. (${label}).`
+  return {
+    text: `Perdeu ${WALKOVER_PENALTY_POSITIONS} posições pela penalidade de W.O. (${label}).`,
+    rules: ["7.8"],
+  }
 }
 
 const crossedLine = (player: CrossedPlayer, nameOf: (userId: number) => string) => {
@@ -105,22 +210,44 @@ const summaryOf = (change: PositionChange) => {
 
 export function describePositionChange(
   change: PositionChange,
-  context: { nameOf: (userId: number) => string; penaltyReasons: WalkoverPenaltyReason[] }
+  context: Context
 ): PositionChangeText {
-  const own = change.ownGames.map((game) => ownLine(game, context.nameOf))
-  if (context.penaltyReasons.length) own.push(penaltyLine(context.penaltyReasons))
+  const legacy = context.month < CURRENT_RULES_FROM
+  const own: ExplanationLine[] = legacy
+    ? change.ownGames.map((game) => ({ text: legacyLine(game, context.nameOf), rules: [] }))
+    : change.ownGames.flatMap((game) => ownLines(game, change, context))
+  if (!legacy && context.penaltyReasons.length) own.push(penaltyLine(context.penaltyReasons))
+
+  const start = change.startPosition
+  const fellLessThanLimit =
+    !legacy &&
+    !context.penaltyReasons.length &&
+    start !== null &&
+    change.ownGames.some((game) => {
+      const limit = fallLimit(game, start)
+      return limit !== null && change.endPosition < limit && change.endPosition > start
+    })
+
   return {
     summary: summaryOf(change),
-    delta: change.startPosition === null ? null : change.startPosition - change.endPosition,
+    delta: start === null ? null : start - change.endPosition,
     own: own.length
       ? own
       : [
           change.movedWithoutGame
-            ? "Mudança sem jogo no mês (licença ou ajuste da administração)."
-            : "Não jogou neste mês.",
+            ? {
+                text: "Mudança sem jogo no mês (licença ou ajuste da administração).",
+                rules: legacy ? [] : ["7.9"],
+              }
+            : { text: "Não jogou neste mês.", rules: [] },
         ],
     passedAhead: limited(change.passedAhead, context.nameOf),
-    fellBehind: limited(change.fellBehind, context.nameOf),
-    showRule: change.passedAhead.some((player) => player.reason.kind === "won"),
+    fellBehind: {
+      title: fellLessThanLimit ? "Caiu menos que o limite porque ficaram atrás:" : "Caíram para trás:",
+      ...limited(change.fellBehind, context.nameOf),
+    },
+    passedRule:
+      !legacy && change.passedAhead.some((player) => player.reason.kind === "won") ? "7.1" : null,
+    legacy,
   }
 }

@@ -44,7 +44,7 @@ test("quem venceu não lista quem passou; lista quem caiu por conta própria", (
   })
   assert.ok(change)
   assert.deepEqual(change.ownGames, [
-    { role: "challenger", opponentId: 3, opponentStart: 3, outcome: "won" },
+    { role: "challenger", opponentId: 3, opponentStart: 3, outcome: "won", retired: false },
   ])
   assert.deepEqual(change.fellBehind, [
     { userId: 2, startPosition: 2, reason: { kind: "lost_challenge", opponentId: 1 } },
@@ -81,7 +81,7 @@ test("W.O. duplo e W.O. de um lado", () => {
 
   const four = explainPositionChange({ ...input, userId: 4 })
   assert.deepEqual(four?.ownGames, [
-    { role: "challenged", opponentId: 6, opponentStart: 6, outcome: "walkover_given" },
+    { role: "challenged", opponentId: 6, opponentStart: 6, outcome: "walkover_given", retired: false },
   ])
   assert.deepEqual(four?.fellBehind, [
     { userId: 3, startPosition: 3, reason: { kind: "double_walkover", opponentId: 1 } },
@@ -179,4 +179,15 @@ test("vencedor não lista quem passou ao vencer, mesmo que tenha perdido o próp
   assert.deepEqual(change?.fellBehind, [
     { userId: 2, startPosition: 2, reason: { kind: "lost_challenge", opponentId: 1 } },
   ])
+})
+
+// Item 2.4: a desistência aparece no texto do jogo de quem desistiu.
+test("desistência: só quem desistiu fica com retired", () => {
+  const games: MonthGame[] = [
+    { ...game(3, 2, "challenger_loss"), challengerRetired: true, challengedRetired: false },
+  ]
+  const challenger = explainPositionChange({ userId: 3, start: ids(4), end: positions({ 1: 1, 2: 2, 4: 3, 3: 4 }), games })
+  const challenged = explainPositionChange({ userId: 2, start: ids(4), end: positions({ 1: 1, 2: 2, 4: 3, 3: 4 }), games })
+  assert.equal(challenger?.ownGames[0].retired, true)
+  assert.equal(challenged?.ownGames[0].retired, false)
 })

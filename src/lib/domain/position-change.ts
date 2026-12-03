@@ -12,6 +12,9 @@ export type MonthGame = {
   // true = aquele jogador não compareceu
   challengerWalkover: boolean
   challengedWalkover: boolean
+  // true = aquele jogador desistiu (item 2.4)
+  challengerRetired?: boolean
+  challengedRetired?: boolean
 }
 
 export type CrossReason =
@@ -35,6 +38,8 @@ export type OwnGame = {
   opponentId: number
   opponentStart: number | null
   outcome: "won" | "lost" | "walkover_given" | "walkover_received" | "double_walkover"
+  // O próprio jogador desistiu
+  retired: boolean
 }
 
 export type PositionChange = {
@@ -136,6 +141,7 @@ export function explainPositionChange(input: {
       opponentId,
       opponentStart: start.get(opponentId) ?? null,
       outcome: ownOutcome(game, userId),
+      retired: Boolean(game.challengerId === userId ? game.challengerRetired : game.challengedRetired),
     }
   })
 

@@ -7,7 +7,7 @@ import { resolveChallengeMonthValue } from "@/lib/domain/walkover-penalty"
 import type { WalkoverPenaltyReason } from "@/lib/domain/walkover-rules"
 import {
   describePositionChange,
-  shortPlayerName,
+  playerFullName,
   type PositionChangeText,
 } from "@/lib/ui/position-change-text"
 
@@ -73,6 +73,8 @@ export async function loadPositionChanges(input: {
         challenged_games: true,
         challenger_walkover: true,
         challenged_walkover: true,
+        challenger_retired: true,
+        challenged_retired: true,
         challenger_position_at_challenge: true,
         challenged_position_at_challenge: true,
         played_at: true,
@@ -82,6 +84,8 @@ export async function loadPositionChanges(input: {
   ])
 
   const changes = new Map<string, PositionChange | null>()
+  // Último lugar de cada mês: maior posição de fim (desafio de acesso perdido).
+  const lastPositionByMonth = new Map<string, number>()
   const savedMonths = new Set<string>()
   const startedMonths = new Set<string>()
   for (const month of months) {
@@ -92,6 +96,7 @@ export async function loadPositionChanges(input: {
       ;(row.snapshot_type === "end" ? end : start).set(row.user_id, row.position)
     }
     if (end.size) savedMonths.add(month)
+    lastPositionByMonth.set(month, Math.max(0, ...end.values()))
     if (start.size) startedMonths.add(month)
 
     const rows = challenges.filter((challenge) => resolveChallengeMonthValue(challenge) === month)
@@ -109,6 +114,8 @@ export async function loadPositionChanges(input: {
         result: event.result,
         challengerWalkover: Boolean(row?.challenger_walkover),
         challengedWalkover: Boolean(row?.challenged_walkover),
+        challengerRetired: Boolean(row?.challenger_retired),
+        challengedRetired: Boolean(row?.challenged_retired),
       }
     })
     changes.set(month, explainPositionChange({ userId: input.userId, start, end, games }))
@@ -122,7 +129,7 @@ export async function loadPositionChanges(input: {
       })
     : []
   const userById = new Map(users.map((user) => [user.id, user]))
-  const nameOf = (userId: number) => shortPlayerName(userById.get(userId), userId)
+  const nameOf = (userId: number) => playerFullName(userById.get(userId), userId)
 
   for (const month of months) {
     // Mês sem ranking gravado (recesso, sem rodada): nada aparece (spec).
@@ -135,6 +142,8 @@ export async function loadPositionChanges(input: {
           ? describePositionChange(change, {
               nameOf,
               penaltyReasons: input.penaltyReasonsByMonth.get(month) ?? [],
+              month,
+              lastPosition: lastPositionByMonth.get(month) ?? 0,
             })
           : null,
     })

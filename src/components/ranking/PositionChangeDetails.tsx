@@ -2,18 +2,39 @@
 
 import Link from "next/link"
 
-import { POSITION_RULE_TEXT, type PositionChangeText } from "@/lib/ui/position-change-text"
+import {
+  ruleHref,
+  type PositionChangeText,
+  type RuleRef,
+} from "@/lib/ui/position-change-text"
 import { cn } from "@/lib/utils"
 
-// Explicação da mudança de posição no mês (item 4). Usada no Perfil, na janela
-// do Ranking e no Dashboard.
+// Explicação da mudança de posição no mês (item 4; links das regras e limite de
+// queda no item 2.4). Usada no histórico, no olhinho do Ranking e no Dashboard.
+
+const RuleLinks = ({ rules }: { rules: RuleRef[] }) =>
+  rules.length ? (
+    <>
+      {rules.map((rule) => (
+        <Link
+          key={rule}
+          href={ruleHref(rule)}
+          className="ml-1 whitespace-nowrap font-medium text-primary hover:underline"
+        >
+          Regra {rule} →
+        </Link>
+      ))}
+    </>
+  ) : null
 
 const CrossedList = ({
   title,
   list,
+  rule = null,
 }: {
   title: string
   list: PositionChangeText["passedAhead"]
+  rule?: RuleRef | null
 }) => {
   if (!list.items.length) return null
   return (
@@ -25,6 +46,11 @@ const CrossedList = ({
         ))}
         {list.more > 0 ? <li>e mais {list.more}</li> : null}
       </ul>
+      {rule ? (
+        <p className="mt-0.5">
+          <RuleLinks rules={[rule]} />
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -34,19 +60,15 @@ export function PositionChangeExplanation({ change }: { change: PositionChangeTe
     <div className="space-y-2 text-xs text-muted-foreground">
       <div className="space-y-0.5">
         {change.own.map((line, index) => (
-          <p key={`${index}-${line}`}>{line}</p>
+          <p key={`${index}-${line.text}`}>
+            {line.text}
+            <RuleLinks rules={line.rules} />
+          </p>
         ))}
       </div>
-      <CrossedList title="Passaram à frente:" list={change.passedAhead} />
-      <CrossedList title="Caíram para trás:" list={change.fellBehind} />
-      {change.showRule ? (
-        <p>
-          {POSITION_RULE_TEXT}{" "}
-          <Link href="/regulamento" className="font-medium text-primary hover:underline">
-            Regras completas: item 7
-          </Link>
-        </p>
-      ) : null}
+      <CrossedList title="Passaram à frente:" list={change.passedAhead} rule={change.passedRule} />
+      <CrossedList title={change.fellBehind.title} list={change.fellBehind} />
+      {change.legacy ? <p className="italic">Mês calculado pela regra anterior.</p> : null}
     </div>
   )
 }
