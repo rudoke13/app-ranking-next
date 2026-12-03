@@ -43,10 +43,11 @@ import {
 } from "@/lib/preferences/challenge-refresh-client"
 import {
   formatDateInAppTz,
-  formatDateTimeInAppTz,
+  formatDayTimeInAppTz,
   formatMonthYearInAppTz,
   toDateTimeInputInAppTz,
 } from "@/lib/timezone-client"
+import { isCurrentOrPending } from "@/lib/ui/my-challenges"
 import {
   Select,
   SelectContent,
@@ -188,13 +189,12 @@ const clearDashboardCache = () => {
   dashboardInFlight = null
 }
 
-const formatDate = (value: string | null) => {
-  return formatDateTimeInAppTz(value, { second: "2-digit" })
-}
+// "28/11 às 19:30": sem segundos (item 3 das telas).
+const formatDate = (value: string | null) => formatDayTimeInAppTz(value, "-")
 
 const formatScore = (score: DashboardData["recentResults"][number]["score"]) => {
   if (score.challengerWalkover || score.challengedWalkover) return "W.O."
-  if (score.challengerRetired || score.challengedRetired) return "Desistencia"
+  if (score.challengerRetired || score.challengedRetired) return "Desistência"
   if (score.challengerGames === null || score.challengedGames === null) return "-"
   let base = `${score.challengerGames}/${score.challengedGames}`
   if (score.challengerTiebreak !== null && score.challengedTiebreak !== null) {
@@ -375,7 +375,7 @@ export default function DashboardCards() {
   const welcomeMessage = useMemo(() => {
     const pendingCount = data?.stats.myPendingCount ?? 0
     return pendingCount > 0
-      ? `Voce tem ${pendingCount} desafios pendentes nesta rodada.`
+      ? `Você tem ${pendingCount} desafios pendentes nesta rodada.`
       : "Sem desafios pendentes nesta rodada."
   }, [data?.stats.myPendingCount])
   const receivedChallenges = useMemo(() => {
@@ -384,14 +384,18 @@ export default function DashboardCards() {
       scheduledLabel: formatDate(challenge.scheduledFor),
     }))
   }, [deferredReceivedChallenges])
+  // Só os do mês da rodada atual e os que ainda estão sem resultado.
+  const roundMonth = data?.round ? data.round.referenceMonth.slice(0, 7) : null
   const myChallenges = useMemo(() => {
-    return [...deferredMyChallenges].sort((left, right) => {
+    return deferredMyChallenges
+      .filter((challenge) => isCurrentOrPending(challenge, roundMonth))
+      .sort((left, right) => {
       const leftTime = new Date(left.scheduledFor).getTime()
       const rightTime = new Date(right.scheduledFor).getTime()
       if (leftTime !== rightTime) return rightTime - leftTime
       return right.id - left.id
     })
-  }, [deferredMyChallenges])
+  }, [deferredMyChallenges, roundMonth])
   const recentResults = useMemo(() => {
     return deferredRecentResults.map((result) => ({
       ...result,
@@ -424,7 +428,7 @@ export default function DashboardCards() {
   if (error || !data) {
     return (
       <EmptyState
-        title="Nao foi possivel carregar o dashboard"
+        title="Não foi possível carregar o dashboard"
         description={error ?? "Tente novamente em alguns instantes."}
       />
     )
@@ -489,7 +493,7 @@ export default function DashboardCards() {
       }
 
       if (challengerGames === challengedGames) {
-        setResultError("O placar nao pode ser empate.")
+        setResultError("O placar não pode ser empate.")
         return
       }
 
@@ -598,7 +602,7 @@ export default function DashboardCards() {
     <div className="space-y-8">
       <SectionTitle
         title="Dashboard"
-        subtitle="Resumo do ranking neste mes"
+        subtitle="Resumo do ranking neste mês"
         action={
           isAdmin ? (
             <Button
@@ -635,7 +639,7 @@ export default function DashboardCards() {
         <CardHeader>
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
-              <CardTitle>Rodada do mes</CardTitle>
+              <CardTitle>Rodada do mês</CardTitle>
               <CardDescription>{monthLabel}</CardDescription>
             </div>
             <Badge variant="secondary" className="gap-1">
@@ -643,6 +647,22 @@ export default function DashboardCards() {
               {data.round?.status === "open" ? "Em andamento" : "Fechada"}
             </Badge>
           </div>
+          {data.round ? (
+            <div className="flex flex-wrap gap-2 pt-1">
+              <StatPill
+                tone="info"
+                label={`Ponto azul: ${formatDate(data.round.bluePointOpensAt)}`}
+              />
+              <StatPill
+                tone="neutral"
+                label={`Livres: ${formatDate(data.round.openChallengesAt)}`}
+              />
+              <StatPill
+                tone="warning"
+                label={`Prazo dos jogos: ${formatDate(data.round.matchesDeadline)}`}
+              />
+            </div>
+          ) : null}
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div className="rounded-lg border bg-muted/50 p-4">
@@ -653,7 +673,7 @@ export default function DashboardCards() {
             </div>
           </div>
           <div className="rounded-lg border bg-muted/50 p-4">
-            <p className="text-sm text-muted-foreground">Desafios do mes</p>
+            <p className="text-sm text-muted-foreground">Desafios do mês</p>
             <p className="text-2xl font-semibold">
               {data.stats.challengeMonthCount}
             </p>
@@ -669,7 +689,7 @@ export default function DashboardCards() {
             </div>
           </div>
           <div className="rounded-lg border bg-muted/50 p-4">
-            <p className="text-sm text-muted-foreground">Sua posicao</p>
+            <p className="text-sm text-muted-foreground">Sua posição</p>
             <p className="text-2xl font-semibold">
               {data.stats.myPosition ? `#${data.stats.myPosition}` : "-"}
             </p>
@@ -686,7 +706,7 @@ export default function DashboardCards() {
       </Card>
 
       <SectionTitle
-        title="Jogadores em licenca"
+        title="Jogadores em licença"
         subtitle="Voltam em breve para o ranking"
       />
       <Card>
@@ -702,16 +722,16 @@ export default function DashboardCards() {
                   <div>
                     <p className="font-semibold text-foreground">{player.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      Licenca ativa nesta rodada
+                      Licença ativa nesta rodada
                     </p>
                   </div>
                 </div>
-                <Badge variant="secondary">Licenca</Badge>
+                <Badge variant="secondary">Licença</Badge>
               </div>
             ))
           ) : (
             <p className="text-sm text-muted-foreground">
-              Nenhum jogador em licenca nesta rodada.
+              Nenhum jogador em licença nesta rodada.
             </p>
           )}
         </CardContent>
@@ -760,8 +780,8 @@ export default function DashboardCards() {
       ) : null}
 
       <SectionTitle
-        title="Historico de desafios recebidos"
-        subtitle="Ultimos convites recebidos"
+        title="Histórico de desafios recebidos"
+        subtitle="Últimos desafios recebidos"
       />
       {receivedChallenges.length ? (
         <div className="grid gap-4 md:grid-cols-3">
@@ -788,7 +808,7 @@ export default function DashboardCards() {
       ) : (
         <EmptyState
           title="Sem desafios recebidos"
-          description="Voce ainda nao recebeu convites nesta rodada."
+          description="Você ainda não recebeu desafios."
         />
       )}
 
@@ -807,7 +827,7 @@ export default function DashboardCards() {
             const whatsappUrl = isPending
               ? buildWhatsAppUrl(
                   opponent.phone,
-                  `Ola ${opponent.name}, vamos combinar nosso desafio no ${challenge.ranking}?`
+                  `Olá ${opponent.name}, vamos combinar nosso desafio no ${challenge.ranking}?`
                 )
               : null
             const challengeKey = monthKeyFromValue(challenge.scheduledFor)
@@ -815,10 +835,10 @@ export default function DashboardCards() {
               isPending &&
               (!currentRoundKey || challengeKey === currentRoundKey)
             const isOpen = resultOpenId === challenge.id
-            const woChallengerOptionLabel = `Vitoria de W.O. para ${challenge.challenger.name}`
-            const woChallengedOptionLabel = `Vitoria de W.O. para ${challenge.challenged.name}`
-            const retiredChallengerOptionLabel = `Desistencia para ${challenge.challenger.name}`
-            const retiredChallengedOptionLabel = `Desistencia para ${challenge.challenged.name}`
+            const woChallengerOptionLabel = `Vitória de W.O. para ${challenge.challenger.name}`
+            const woChallengedOptionLabel = `Vitória de W.O. para ${challenge.challenged.name}`
+            const retiredChallengerOptionLabel = `Desistência para ${challenge.challenger.name}`
+            const retiredChallengedOptionLabel = `Desistência para ${challenge.challenged.name}`
 
             return (
               <Card key={challenge.id} className="shadow-none">
@@ -1003,7 +1023,7 @@ export default function DashboardCards() {
                         >
                           {resultLoading === "schedule"
                             ? "Salvando..."
-                            : "Salvar horario"}
+                            : "Salvar horário"}
                         </Button>
                         <Button
                           size="sm"
@@ -1026,14 +1046,14 @@ export default function DashboardCards() {
         </div>
       ) : (
         <EmptyState
-          title="Sem desafios cadastrados"
-          description="Inicie um desafio para movimentar o ranking."
+          title="Sem desafios nesta rodada"
+          description="Aqui aparecem os desafios do mês e os que ainda estão sem resultado."
         />
       )}
 
       <SectionTitle
         title="Resultados recentes"
-        subtitle="Suas ultimas partidas confirmadas"
+        subtitle="Suas últimas partidas confirmadas"
       />
       {recentResults.length ? (
         <div className="grid gap-4 md:grid-cols-3">
@@ -1043,13 +1063,13 @@ export default function DashboardCards() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                     <Trophy className="size-4 text-primary" />
-                    {result.challenger.name} x {result.challenged.name}
+                    {result.challenger.name} (desafiante) x {result.challenged.name}
                   </div>
                   <StatPill
                     tone={resultTone[result.result]}
                     label={
                       result.result === "win"
-                        ? "Vitoria"
+                        ? "Vitória"
                         : result.result === "loss"
                         ? "Derrota"
                         : "Pendente"
@@ -1070,7 +1090,7 @@ export default function DashboardCards() {
       ) : (
         <EmptyState
           title="Sem resultados recentes"
-          description="Quando um desafio for concluido ele aparecera aqui."
+          description="Quando um desafio for concluído, ele aparecerá aqui."
         />
       )}
     </div>
