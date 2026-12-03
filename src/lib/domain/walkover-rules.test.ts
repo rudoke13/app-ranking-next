@@ -4,6 +4,7 @@ import { test } from "node:test"
 import {
   playerWalkoverSummary,
   walkoverPenaltiesForMonth,
+  walkoverPenaltyStatus,
   walkoversFromChallenges,
   type WalkoverEntry,
 } from "./walkover-rules"
@@ -226,4 +227,31 @@ test("perfil: penalidade igual à do cálculo do mês em todos os meses mostrado
         ?.reasons ?? []
     assert.deepEqual(summary.months[index].penaltyReasons, expected, month)
   }
+})
+
+// Revisão de 03/12/2026: a penalidade só acontece no Salvar do mês. Antes disso o
+// Perfil avisa que vai perder; em mês sem rodada o cálculo nunca roda.
+test("perfil: mês já salvo mostra a penalidade como aplicada", () => {
+  assert.equal(
+    walkoverPenaltyStatus({ penaltyReasons: ["consecutive"], monthSaved: true, roundExists: true }),
+    "applied"
+  )
+})
+
+test("perfil: mês com rodada ainda não salvo avisa que vai perder", () => {
+  assert.equal(
+    walkoverPenaltyStatus({ penaltyReasons: ["year"], monthSaved: false, roundExists: true }),
+    "pending"
+  )
+})
+
+test("perfil: mês sem rodada não mostra penalidade", () => {
+  assert.equal(
+    walkoverPenaltyStatus({ penaltyReasons: ["consecutive"], monthSaved: false, roundExists: false }),
+    null
+  )
+  assert.equal(
+    walkoverPenaltyStatus({ penaltyReasons: [], monthSaved: true, roundExists: true }),
+    null
+  )
 })

@@ -109,6 +109,22 @@ export function walkoverPenaltiesForMonth(input: {
   return decisions.sort((a, b) => a.userId - b.userId)
 }
 
+// A penalidade só acontece quando o admin salva o mês (regulamento, seção 9).
+// "applied": mês salvo, já perdeu; "pending": mês com rodada ainda não salvo,
+// vai perder no Salvar; null: sem penalidade, ou mês sem rodada (o cálculo do
+// mês nunca roda).
+export type WalkoverPenaltyStatus = "applied" | "pending"
+
+export function walkoverPenaltyStatus(input: {
+  penaltyReasons: WalkoverPenaltyReason[]
+  monthSaved: boolean
+  roundExists: boolean
+}): WalkoverPenaltyStatus | null {
+  if (!input.penaltyReasons.length) return null
+  if (input.monthSaved) return "applied"
+  return input.roundExists ? "pending" : null
+}
+
 export type PlayerWalkoverMonth = {
   month: string
   walkoverCount: number

@@ -12,7 +12,10 @@ import {
   resolveChallengeWinner,
 } from "@/lib/challenges/result"
 import { canManageRanking } from "@/lib/domain/collaborator-access"
-import { getPlayerWalkoverPenaltyHistory } from "@/lib/domain/walkover-penalty"
+import {
+  getPlayerWalkoverPenaltyHistory,
+  resolveChallengeMonthValue,
+} from "@/lib/domain/walkover-penalty"
 import { db } from "@/lib/db"
 
 const monthSchema = z.string().regex(/^\d{4}-\d{2}$/).optional()
@@ -58,9 +61,6 @@ const formatName = (
   }
   return full || "Jogador"
 }
-
-const resolveChallengeMonthValue = (scheduledFor: Date, playedAt?: Date | null) =>
-  monthValueFromDate(playedAt ?? scheduledFor)
 
 export async function GET(
   request: Request,
@@ -336,10 +336,9 @@ export async function GET(
   }
 
   for (const challenge of challenges) {
-    const monthValue = resolveChallengeMonthValue(
-      challenge.scheduled_for,
-      challenge.played_at
-    )
+    // Mês do desafio = mês do agendamento, mesmo com resultado lançado depois
+    // (regulamento, item 2.2), como nos cards de W.O.
+    const monthValue = resolveChallengeMonthValue(challenge)
     if (!itemsByMonth.has(monthValue)) continue
 
     if (challenge.challenger_id === targetUserId) {

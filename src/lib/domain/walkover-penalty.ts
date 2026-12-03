@@ -10,9 +10,11 @@ import {
   WALKOVER_YEAR_RULE_START,
   playerWalkoverSummary,
   walkoverPenaltiesForMonth,
+  walkoverPenaltyStatus,
   walkoversFromChallenges,
   type WalkoverEntry,
   type WalkoverPenaltyReason,
+  type WalkoverPenaltyStatus,
 } from "@/lib/domain/walkover-rules"
 
 // Regra dos 2 W.O. em rodadas seguidas (regulamento, item 7.8).
@@ -36,6 +38,8 @@ export type WalkoverPenaltyMonthItem = {
   walkoverCount: number
   // Vazio = sem penalidade no mês.
   penaltyReasons: WalkoverPenaltyReason[]
+  // "applied" = já perdeu (mês salvo); "pending" = vai perder no Salvar do mês.
+  penaltyStatus: WalkoverPenaltyStatus | null
 }
 
 export type WalkoverPenaltyHistory = {
@@ -150,6 +154,7 @@ export async function getPlayerWalkoverPenaltyHistory(
       month: { value, label: formatMonthYearPt(value) },
       walkoverCount: 0,
       penaltyReasons: [],
+      penaltyStatus: null,
     })),
   }
 
@@ -165,23 +170,45 @@ export async function getPlayerWalkoverPenaltyHistory(
     return empty
   }
 
-  const challenges = await db.challenges.findMany({
-    where: {
-      ranking_id: rankingId,
-      status: "completed",
-      AND: [
-        challengesInPeriod(start, endExclusive),
-        { OR: [{ challenger_id: userId }, { challenged_id: userId }] },
-      ],
-    },
-    select: {
-      challenger_id: true,
-      challenged_id: true,
-      scheduled_for: true,
-      challenger_walkover: true,
-      challenged_walkover: true,
-    },
-  })
+  const monthKeys = orderedMonths.map((value) => monthKeyFromValue(value))
+  const [challenges, savedRows, roundRows] = await Promise.all([
+    db.challenges.findMany({
+      where: {
+        ranking_id: rankingId,
+        status: "completed",
+        AND: [
+          challengesInPeriod(start, endExclusive),
+          { OR: [{ challenger_id: userId }, { challenged_id: userId }] },
+        ],
+      },
+      select: {
+        challenger_id: true,
+        challenged_id: true,
+        scheduled_for: true,
+        challenger_walkover: true,
+        challenged_walkover: true,
+      },
+    }),
+    // Mês salvo = tem a foto de fim (Salvar), como em isMonthSaved.
+    db.ranking_snapshots.findMany({
+      where: {
+        ranking_id: rankingId,
+        snapshot_type: "end",
+        round_month: { in: monthKeys },
+      },
+      distinct: ["round_month"],
+      select: { round_month: true },
+    }),
+    db.rounds.findMany({
+      where: {
+        reference_month: { in: monthKeys },
+        OR: [{ ranking_id: rankingId }, { ranking_id: null }],
+      },
+      select: { reference_month: true },
+    }),
+  ])
+  const savedMonths = new Set(savedRows.map((row) => monthValueFromDate(row.round_month)))
+  const roundMonths = new Set(roundRows.map((row) => monthValueFromDate(row.reference_month)))
 
   const summary = playerWalkoverSummary({
     userId,
@@ -196,11 +223,20 @@ export async function getPlayerWalkoverPenaltyHistory(
     ...empty,
     consecutive: summary.consecutive,
     yearCount: summary.yearCount,
-    months: summary.months.map((item) => ({
-      month: { value: item.month, label: formatMonthYearPt(item.month) },
-      walkoverCount: item.walkoverCount,
-      penaltyReasons: item.penaltyReasons,
-    })),
+    months: summary.months.map((item) => {
+      const penaltyStatus = walkoverPenaltyStatus({
+        penaltyReasons: item.penaltyReasons,
+        monthSaved: savedMonths.has(item.month),
+        roundExists: roundMonths.has(item.month),
+      })
+      return {
+        month: { value: item.month, label: formatMonthYearPt(item.month) },
+        walkoverCount: item.walkoverCount,
+        // Mês sem rodada: o cálculo nunca roda, então não há penalidade.
+        penaltyReasons: penaltyStatus ? item.penaltyReasons : [],
+        penaltyStatus,
+      }
+    }),
   }
 }
 

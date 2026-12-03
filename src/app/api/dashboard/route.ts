@@ -8,6 +8,7 @@ import {
 } from "@/lib/challenges/result"
 import { monthKeyFromDate } from "@/lib/date"
 import { db } from "@/lib/db"
+import { rankingUpdatedAtQuery } from "@/lib/domain/ranking-updated-at"
 
 const formatName = (first?: string | null, last?: string | null, nickname?: string | null) => {
   const full = `${first ?? ""} ${last ?? ""}`.trim()
@@ -405,11 +406,9 @@ export async function GET(request: Request) {
           },
           orderBy: [{ license_position: "asc" }, { position: "asc" }],
         }),
-        // Última vez que o ranking foi gravado (Salvar, Fechar mês ou ajuste manual).
-        db.ranking_snapshots.aggregate({
-          where: { ranking_id: membership.ranking_id },
-          _max: { created_at: true },
-        }),
+        db.ranking_snapshots.aggregate(
+          rankingUpdatedAtQuery(membership.ranking_id)
+        ),
       ])
     : Promise.resolve(null)
 

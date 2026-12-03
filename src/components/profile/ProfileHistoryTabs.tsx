@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiGet } from "@/lib/http"
+import { penaltyHeaderPill, penaltyMonthPill } from "@/lib/ui/walkover-penalty-label"
 
 type RankingSummary = {
   id: number
@@ -57,6 +58,8 @@ type WalkoverPenaltyMonth = {
   month: { value: string; label: string }
   walkoverCount: number
   penaltyReasons: WalkoverPenaltyReason[]
+  // "pending": o mês ainda não foi salvo pelo admin.
+  penaltyStatus?: "applied" | "pending" | null
 }
 
 type BluePointMonth = {
@@ -90,11 +93,6 @@ type PlayerHistoryResponse = {
   }
   months: PlayerHistoryMonth[]
 }
-
-const penaltyReasonLabel = (reasons: WalkoverPenaltyReason[]) =>
-  reasons
-    .map((reason) => (reason === "consecutive" ? "2 seguidos" : "3 no ano"))
-    .join(" e ")
 
 type ProfileHistoryTabsProps = {
   userId: number
@@ -329,12 +327,12 @@ export default function ProfileHistoryTabs({
                           }
                         />
                         <StatPill
-                          label={
-                            latestPenaltyMonth
-                              ? `Perdeu ${data.walkoverPenalty.penaltyPositions} posições em ${latestPenaltyMonth.month.label.toLowerCase()}`
-                              : "Sem penalidade"
-                          }
-                          tone={latestPenaltyMonth ? "danger" : "neutral"}
+                          {...penaltyHeaderPill({
+                            positions: data.walkoverPenalty.penaltyPositions,
+                            monthLabel: latestPenaltyMonth?.month.label ?? null,
+                            reasons: latestPenaltyMonth?.penaltyReasons ?? [],
+                            status: latestPenaltyMonth?.penaltyStatus,
+                          })}
                         />
                       </div>
                     </div>
@@ -453,14 +451,11 @@ export default function ProfileHistoryTabs({
                                 />
                                 {month.walkoverCount > 0 ? (
                                   <StatPill
-                                    label={
-                                      month.penaltyReasons.length
-                                        ? `Perdeu ${data.walkoverPenalty.penaltyPositions} posições (${penaltyReasonLabel(month.penaltyReasons)})`
-                                        : "Sem penalidade"
-                                    }
-                                    tone={
-                                      month.penaltyReasons.length ? "danger" : "neutral"
-                                    }
+                                    {...penaltyMonthPill({
+                                      positions: data.walkoverPenalty.penaltyPositions,
+                                      reasons: month.penaltyReasons,
+                                      status: month.penaltyStatus,
+                                    })}
                                     className="text-xs"
                                   />
                                 ) : null}
