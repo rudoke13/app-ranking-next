@@ -20,7 +20,7 @@ Versão de 02/12/2026, confirmada pelo responsável do ranking.
    - a **janela do ponto azul**, em que só desafia quem tem ponto azul;
    - os **desafios livres**, em que qualquer jogador desafia;
    - o **prazo dos jogos**.
-2. **O desafio pertence ao mês em que está agendado**, mesmo que o resultado seja lançado depois. Exemplo: um jogo agendado em 28/11 e lançado em 01/12 conta para novembro.
+2. **O desafio pertence ao mês em que está agendado**, mesmo que o resultado seja lançado depois. Exemplo: um jogo agendado em 28/11 e lançado em 01/12 conta para novembro. O mês vira à **meia-noite de Brasília**: um jogo agendado para 30/11 às 22h também conta para novembro.
 3. Cada jogador desafia ou é desafiado **uma vez por rodada** em cada categoria. O mesmo confronto não se repete na mesma rodada.
 
 ## 3. Criar, cancelar e remarcar um desafio
@@ -156,6 +156,4 @@ Estes pontos ainda dependem de decisão do responsável do ranking.
 
 **B. Atestado.** W.O. com atestado aprovado não deveria contar para a penalidade. Isso ainda não existe no sistema; hoje todo W.O. conta.
 
-**C. Virada do mês.** O sistema vira o mês à meia-noite de Londres, que são **21h do último dia** no horário de Brasília. Até agora nenhum jogo foi afetado.
-
-**D. Feminino B no "Fechar todas as categorias".** Fica de fora e é fechado separado.
+**C. Feminino B no "Fechar todas as categorias".** Fica de fora e é fechado separado.
