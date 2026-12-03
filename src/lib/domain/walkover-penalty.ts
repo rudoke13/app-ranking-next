@@ -6,13 +6,17 @@ import {
 } from "@/lib/domain/challenge-month"
 import {
   WALKOVER_PENALTY_POSITIONS,
+  WALKOVERS_PER_YEAR_TRIGGER,
+  WALKOVER_YEAR_RULE_START,
+  playerWalkoverSummary,
   walkoverPenaltiesForMonth,
   walkoversFromChallenges,
   type WalkoverEntry,
   type WalkoverPenaltyReason,
 } from "@/lib/domain/walkover-rules"
 
-export const WALKOVER_PENALTY_TRIGGER_STREAK = 2
+// Regra dos 2 W.O. em rodadas seguidas (regulamento, item 7.8).
+export const WALKOVER_CONSECUTIVE_TRIGGER = 2
 export { WALKOVER_PENALTY_POSITIONS }
 
 type PlayedMonthRow = { month_start: Date }
@@ -28,16 +32,22 @@ type WalkoverChallengeRow = {
 
 export type WalkoverPenaltyMonthItem = {
   month: { value: string; label: string }
-  tookWalkover: boolean
+  // W.O. que o jogador deu no mês (não compareceu); W.O. duplo conta.
   walkoverCount: number
-  streak: number
-  penaltyForNextRound: boolean
+  // Vazio = sem penalidade no mês.
+  penaltyReasons: WalkoverPenaltyReason[]
 }
 
 export type WalkoverPenaltyHistory = {
-  triggerStreak: number
   penaltyPositions: number
-  currentStreak: number
+  consecutiveTrigger: number
+  yearTrigger: number
+  // Mês em que a regra dos 3 no ano passa a valer ("2027-01").
+  yearRuleStart: string
+  // Do mês mais recente: rodadas com W.O. (ele e a anterior) e W.O. no ano
+  // (null antes de a regra dos 3 no ano valer).
+  consecutive: number
+  yearCount: number | null
   months: WalkoverPenaltyMonthItem[]
 }
 
@@ -56,16 +66,6 @@ const monthValueFromDate = (value: Date) => {
 
 export const resolveChallengeMonthValue = (challenge: WalkoverChallengeRow) =>
   monthValueFromDate(challengeReferenceDate(challenge))
-
-const didUserTakeWalkover = (challenge: WalkoverChallengeRow, userId: number) => {
-  if (challenge.challenger_id === userId && challenge.challenger_walkover) {
-    return true
-  }
-  if (challenge.challenged_id === userId && challenge.challenged_walkover) {
-    return true
-  }
-  return false
-}
 
 export async function listRankingReferenceMonths(
   rankingId: number,
@@ -127,27 +127,42 @@ export async function getPlayerWalkoverPenaltyHistory(
   baseMonth: string,
   take = 6
 ): Promise<WalkoverPenaltyHistory> {
-  const months = await listRankingReferenceMonths(rankingId, baseMonth, take)
-  const orderedMonths = months.length ? months : [baseMonth]
-  const oldestStart = monthKeyFromValue(orderedMonths[orderedMonths.length - 1])
-  const endExclusive = monthKeyFromValue(shiftMonthValue(orderedMonths[0], 1))
+  const listed = await listRankingReferenceMonths(rankingId, baseMonth, take)
+  const orderedMonths = listed.length ? listed : [baseMonth]
+  // Rodada anterior de cada mês, procurada do mesmo jeito que no cálculo do mês
+  // (getAutomaticWalkoverPenaltiesForRound).
+  const previousRoundMonths = await Promise.all(
+    orderedMonths.map(async (month) => {
+      const months = await listRankingReferenceMonths(rankingId, month, 3)
+      const index = months.indexOf(month)
+      return index >= 0 ? months[index + 1] ?? null : months[1] ?? null
+    })
+  )
 
-  if (
-    Number.isNaN(oldestStart.getTime()) ||
-    Number.isNaN(endExclusive.getTime())
-  ) {
-    return {
-      triggerStreak: WALKOVER_PENALTY_TRIGGER_STREAK,
-      penaltyPositions: WALKOVER_PENALTY_POSITIONS,
-      currentStreak: 0,
-      months: orderedMonths.map((value) => ({
-        month: { value, label: formatMonthYearPt(value) },
-        tookWalkover: false,
-        walkoverCount: 0,
-        streak: 0,
-        penaltyForNextRound: false,
-      })),
-    }
+  const empty: WalkoverPenaltyHistory = {
+    penaltyPositions: WALKOVER_PENALTY_POSITIONS,
+    consecutiveTrigger: WALKOVER_CONSECUTIVE_TRIGGER,
+    yearTrigger: WALKOVERS_PER_YEAR_TRIGGER,
+    yearRuleStart: WALKOVER_YEAR_RULE_START,
+    consecutive: 0,
+    yearCount: orderedMonths[0] >= WALKOVER_YEAR_RULE_START ? 0 : null,
+    months: orderedMonths.map((value) => ({
+      month: { value, label: formatMonthYearPt(value) },
+      walkoverCount: 0,
+      penaltyReasons: [],
+    })),
+  }
+
+  // Desde janeiro do mês mais antigo mostrado (regra dos 3 no ano) ou desde a
+  // rodada anterior a ele (regra dos 2 seguidos), o que vier antes.
+  const firstMonth = [
+    `${orderedMonths[orderedMonths.length - 1].slice(0, 4)}-01`,
+    ...previousRoundMonths.filter((value): value is string => value !== null),
+  ].sort()[0]
+  const start = monthKeyFromValue(firstMonth)
+  const endExclusive = monthKeyFromValue(shiftMonthValue(orderedMonths[0], 1))
+  if (Number.isNaN(start.getTime()) || Number.isNaN(endExclusive.getTime())) {
+    return empty
   }
 
   const challenges = await db.challenges.findMany({
@@ -155,63 +170,37 @@ export async function getPlayerWalkoverPenaltyHistory(
       ranking_id: rankingId,
       status: "completed",
       AND: [
-        challengesInPeriod(oldestStart, endExclusive),
-        {
-          OR: [{ challenger_id: userId }, { challenged_id: userId }],
-        },
+        challengesInPeriod(start, endExclusive),
+        { OR: [{ challenger_id: userId }, { challenged_id: userId }] },
       ],
     },
     select: {
       challenger_id: true,
       challenged_id: true,
       scheduled_for: true,
-      played_at: true,
       challenger_walkover: true,
       challenged_walkover: true,
     },
   })
 
-  const monthMap = new Map(
-    orderedMonths.map((value) => [
-      value,
-      {
-        month: { value, label: formatMonthYearPt(value) },
-        tookWalkover: false,
-        walkoverCount: 0,
-        streak: 0,
-        penaltyForNextRound: false,
-      },
-    ])
-  )
-
-  for (const challenge of challenges) {
-    const monthValue = resolveChallengeMonthValue(challenge)
-    const item = monthMap.get(monthValue)
-    if (!item) continue
-    if (!didUserTakeWalkover(challenge, userId)) continue
-    item.tookWalkover = true
-    item.walkoverCount += 1
-  }
-
-  let streak = 0
-  orderedMonths
-    .slice()
-    .reverse()
-    .forEach((value) => {
-      const item = monthMap.get(value)
-      if (!item) return
-      streak = item.tookWalkover ? streak + 1 : 0
-      item.streak = streak
-      item.penaltyForNextRound = streak >= WALKOVER_PENALTY_TRIGGER_STREAK
-    })
-
-  const latestMonth = monthMap.get(orderedMonths[0])
+  const summary = playerWalkoverSummary({
+    userId,
+    months: orderedMonths.map((month, index) => ({
+      month,
+      previousRoundMonth: previousRoundMonths[index],
+    })),
+    walkovers: walkoversFromChallenges(challenges),
+  })
 
   return {
-    triggerStreak: WALKOVER_PENALTY_TRIGGER_STREAK,
-    penaltyPositions: WALKOVER_PENALTY_POSITIONS,
-    currentStreak: latestMonth?.streak ?? 0,
-    months: orderedMonths.map((value) => monthMap.get(value)!).filter(Boolean),
+    ...empty,
+    consecutive: summary.consecutive,
+    yearCount: summary.yearCount,
+    months: summary.months.map((item) => ({
+      month: { value: item.month, label: formatMonthYearPt(item.month) },
+      walkoverCount: item.walkoverCount,
+      penaltyReasons: item.penaltyReasons,
+    })),
   }
 }
 

@@ -51,12 +51,12 @@ type PlayerHistoryMonth = {
   items: ChallengeHistoryItem[]
 }
 
+type WalkoverPenaltyReason = "consecutive" | "year"
+
 type WalkoverPenaltyMonth = {
   month: { value: string; label: string }
-  tookWalkover: boolean
   walkoverCount: number
-  streak: number
-  penaltyForNextRound: boolean
+  penaltyReasons: WalkoverPenaltyReason[]
 }
 
 type BluePointMonth = {
@@ -80,13 +80,21 @@ type PlayerHistoryResponse = {
     monthHistory: BluePointMonth[]
   }
   walkoverPenalty: {
-    triggerStreak: number
     penaltyPositions: number
-    currentStreak: number
+    consecutiveTrigger: number
+    yearTrigger: number
+    yearRuleStart: string
+    consecutive: number
+    yearCount: number | null
     months: WalkoverPenaltyMonth[]
   }
   months: PlayerHistoryMonth[]
 }
+
+const penaltyReasonLabel = (reasons: WalkoverPenaltyReason[]) =>
+  reasons
+    .map((reason) => (reason === "consecutive" ? "2 seguidos" : "3 no ano"))
+    .join(" e ")
 
 type ProfileHistoryTabsProps = {
   userId: number
@@ -262,7 +270,10 @@ export default function ProfileHistoryTabs({
           {rankings.map((ranking) => {
             const state = historyByRanking[ranking.id]
             const data = state?.data ?? null
-            const latestWalkoverMonth = data?.walkoverPenalty.months[0] ?? null
+            const latestPenaltyMonth =
+              data?.walkoverPenalty.months.find(
+                (month) => month.penaltyReasons.length > 0
+              ) ?? null
 
             return (
               <TabsContent
@@ -298,32 +309,32 @@ export default function ProfileHistoryTabs({
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <StatPill
-                          label={`Sequencia de W.O.: ${data.walkoverPenalty.currentStreak}/${data.walkoverPenalty.triggerStreak}`}
+                          label={`W.O. em rodadas seguidas: ${data.walkoverPenalty.consecutive}/${data.walkoverPenalty.consecutiveTrigger}`}
                           tone={
-                            data.walkoverPenalty.currentStreak > 0
+                            data.walkoverPenalty.consecutive > 0
                               ? "warning"
                               : "neutral"
                           }
-                        />
-                        <StatPill
-                          label={`Penalidade: ${data.walkoverPenalty.penaltyPositions} posicoes`}
-                          tone="danger"
                         />
                         <StatPill
                           label={
-                            latestWalkoverMonth?.penaltyForNextRound
-                              ? "Perde 10 posicoes na proxima rodada"
-                              : latestWalkoverMonth?.tookWalkover
-                              ? "Tomou W.O. no mes atual"
-                              : "Sem W.O. no mes atual"
+                            data.walkoverPenalty.yearCount === null
+                              ? `${data.walkoverPenalty.yearTrigger} W.O. no ano: conta a partir de ${data.walkoverPenalty.yearRuleStart.slice(0, 4)}`
+                              : `W.O. no ano: ${data.walkoverPenalty.yearCount}/${data.walkoverPenalty.yearTrigger}`
                           }
                           tone={
-                            latestWalkoverMonth?.penaltyForNextRound
-                              ? "danger"
-                              : latestWalkoverMonth?.tookWalkover
+                            (data.walkoverPenalty.yearCount ?? 0) > 0
                               ? "warning"
                               : "neutral"
                           }
+                        />
+                        <StatPill
+                          label={
+                            latestPenaltyMonth
+                              ? `Perdeu ${data.walkoverPenalty.penaltyPositions} posições em ${latestPenaltyMonth.month.label.toLowerCase()}`
+                              : "Sem penalidade"
+                          }
+                          tone={latestPenaltyMonth ? "danger" : "neutral"}
                         />
                       </div>
                     </div>
@@ -411,8 +422,16 @@ export default function ProfileHistoryTabs({
                           Regra de W.O.
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Se voce tomar W.O. em 2 rodadas seguidas, perde 10
-                          posicoes para a rodada seguinte.
+                          Perde {data.walkoverPenalty.penaltyPositions} posições
+                          quem der W.O. em {data.walkoverPenalty.consecutiveTrigger}{" "}
+                          rodadas seguidas ou somar{" "}
+                          {data.walkoverPenalty.yearTrigger} W.O. no ano (janeiro a
+                          dezembro; conta a partir de{" "}
+                          {data.walkoverPenalty.yearRuleStart.slice(0, 4)}). A perda
+                          vale no próprio mês do W.O. Quem perde
+                          pelos {data.walkoverPenalty.yearTrigger} no ano começa a
+                          conta do ano de novo. W.O. duplo conta para os dois.
+                          Desistência não conta.
                         </p>
                       </div>
                       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -425,29 +444,26 @@ export default function ProfileHistoryTabs({
                               <div className="flex flex-wrap gap-2">
                                 <StatPill
                                   label={
-                                    month.tookWalkover
-                                      ? `${month.walkoverCount} W.O. sofrido${month.walkoverCount > 1 ? "s" : ""}`
+                                    month.walkoverCount > 0
+                                      ? `${month.walkoverCount} W.O. (não compareceu)`
                                       : "Sem W.O."
                                   }
-                                  tone={month.tookWalkover ? "warning" : "neutral"}
+                                  tone={month.walkoverCount > 0 ? "warning" : "neutral"}
                                   className="text-xs"
                                 />
-                                <StatPill
-                                  label={`Sequencia ${month.streak}/${data.walkoverPenalty.triggerStreak}`}
-                                  tone={month.streak > 0 ? "warning" : "neutral"}
-                                  className="text-xs"
-                                />
-                                <StatPill
-                                  label={
-                                    month.penaltyForNextRound
-                                      ? "Gera perda de 10 posicoes"
-                                      : "Sem penalidade"
-                                  }
-                                  tone={
-                                    month.penaltyForNextRound ? "danger" : "neutral"
-                                  }
-                                  className="text-xs"
-                                />
+                                {month.walkoverCount > 0 ? (
+                                  <StatPill
+                                    label={
+                                      month.penaltyReasons.length
+                                        ? `Perdeu ${data.walkoverPenalty.penaltyPositions} posições (${penaltyReasonLabel(month.penaltyReasons)})`
+                                        : "Sem penalidade"
+                                    }
+                                    tone={
+                                      month.penaltyReasons.length ? "danger" : "neutral"
+                                    }
+                                    className="text-xs"
+                                  />
+                                ) : null}
                               </div>
                             </CardHeader>
                           </Card>

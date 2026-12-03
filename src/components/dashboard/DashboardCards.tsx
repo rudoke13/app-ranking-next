@@ -42,6 +42,7 @@ import {
   readChallengesRefreshMarker,
 } from "@/lib/preferences/challenge-refresh-client"
 import {
+  formatDateInAppTz,
   formatDateTimeInAppTz,
   formatMonthYearInAppTz,
   toDateTimeInputInAppTz,
@@ -114,6 +115,7 @@ type DashboardData = {
     pendingMonthCount: number
     myPendingCount: number
     myPosition: number | null
+    rankingUpdatedAt?: string | null
   }
   licensePlayers: {
     id: number
@@ -671,9 +673,14 @@ export default function DashboardCards() {
             <p className="text-2xl font-semibold">
               {data.stats.myPosition ? `#${data.stats.myPosition}` : "-"}
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <StatPill tone="neutral" label="Atualizado hoje" />
-            </div>
+            {data.stats.rankingUpdatedAt ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <StatPill
+                  tone="neutral"
+                  label={`Atualizado em ${formatDateInAppTz(data.stats.rankingUpdatedAt, { year: "numeric" })}`}
+                />
+              </div>
+            ) : null}
           </div>
         </CardContent>
       </Card>

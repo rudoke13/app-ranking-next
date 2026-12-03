@@ -56,6 +56,7 @@ Depois dos jogos e da penalidade, todo perdedor (desafiante que perdeu, desafiad
 Aplicada depois dos jogos e antes de R4. O jogador é penalizado no mês se acontecer **qualquer** uma:
 - **2 seguidos:** levou W.O. neste mês e na rodada anterior do ranking (rodadas seguidas; meses sem rodada não quebram a sequência — regra atual).
 - **3 no ano:** chegou a 3 W.O. no ano civil (jan–dez, pelo mês do desafio). Ao ser penalizado por esta regra, a conta do ano zera (a próxima penalidade só no 6º W.O. do mesmo ano).
+  - Começa a contar em janeiro de 2027 (decidido em 02/12/2026): em 2026 a regra não existia e 4 jogadores chegaram a 3 W.O. sem penalidade; os W.O. de 2026 não contam para ela.
 - As duas no mesmo mês: perde 10, uma vez só (e a conta do ano zera).
 - *Decisão do construtor (a confirmar):* a penalidade dos 2 seguidos não zera a conta do ano; as regras são independentes. Ex.: W.O. em fev e mar (penalidade em mar) e outro em mai → 3º do ano → nova penalidade em mai.
 - Em 2026 ninguém chegou a 3 W.O. (máximo 2), então a regra nova não muda novembro/2026.

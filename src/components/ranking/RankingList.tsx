@@ -505,8 +505,6 @@ const RankingPlayerCard = memo(
     onDrop,
     onDragEnd,
   }: RankingPlayerCardProps) {
-    const badgeClassName =
-      "px-1.5 py-0.5 text-[10px] leading-none sm:px-2 sm:py-1 sm:text-xs"
     const challengeButtonClassName = row.challengeClaimed
       ? "bg-emerald-500 text-white hover:bg-emerald-500 focus-visible:ring-emerald-200 disabled:bg-emerald-500 disabled:text-white disabled:opacity-100"
       : undefined
@@ -609,24 +607,18 @@ const RankingPlayerCard = memo(
                   {row.name}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {row.statusBadges.length ? (
-                  row.statusBadges.map((status) => (
+              {row.statusBadges.length ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {row.statusBadges.map((status) => (
                     <StatPill
                       key={`${row.player.userId}-${status.label}`}
                       label={status.label}
                       tone={status.tone}
                       className={status.className}
                     />
-                  ))
-                ) : (
-                  <StatPill
-                    label="Sem historico"
-                    tone="neutral"
-                    className={badgeClassName}
-                  />
-                )}
-              </div>
+                  ))}
+                </div>
+              ) : null}
               {row.showChallengeButton ? (
                 <p
                   className={cn(

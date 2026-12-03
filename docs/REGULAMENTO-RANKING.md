@@ -57,6 +57,7 @@ Versão de 02/12/2026, confirmada pelo responsável do ranking. A seção 10 tra
 2. **W.O. de um jogador:** o outro vence.
 3. **W.O. duplo** (nenhum dos dois apareceu): os dois são tratados como perdedores.
 4. **Desafio sem resultado quando o admin salva o mês vira W.O. duplo**, automaticamente. Desafios cancelados não contam.
+5. **Desistência:** quem desiste perde o jogo, como uma derrota normal. O desafiante que desiste cai a distância do desafio; o desafiado que desiste perde a posição para o desafiante. Desistência **não conta como W.O.** para a penalidade.
 
 ## 7. Como o ranking do mês é calculado
 
@@ -116,6 +117,7 @@ Quem foi desafiado e perdeu termina sempre atrás de quem o venceu, a não ser q
 
 - Conta para quem **deu W.O.** (não compareceu). No W.O. duplo, conta para os dois.
 - O jogador é penalizado se tiver **2 W.O. em rodadas seguidas** ou **3 W.O. no mesmo ano** (janeiro a dezembro).
+- A regra dos 3 no ano **começa a contar em janeiro de 2027**. Os W.O. de 2026 não contam para ela. Em 2026 vale só a regra dos 2 seguidos.
 - Perde 10 posições **uma vez só no mês**, mesmo que caia nas duas regras.
 - Quando é penalizado pela regra dos 3 no ano, **a conta do ano zera**.
 - A penalidade é aplicada **depois de todos os jogos** e não é devolvida pelos itens 7.3 a 7.6.
@@ -148,7 +150,7 @@ O jogador **não cria desafio, não lança resultado, não muda placar e não re
 
 ## 10. Pontos a confirmar
 
-**A. 2 W.O. seguidos e a conta do ano.** A penalidade dos 2 seguidos **não zera** a conta do ano. Exemplo: W.O. em fevereiro e março (penalidade em março) e outro em maio. Esse é o 3º do ano, então há nova penalidade em maio.
+**A. 2 W.O. seguidos e a conta do ano.** A penalidade dos 2 seguidos **não zera** a conta do ano. Exemplo: W.O. em fevereiro e março de 2027 (penalidade em março) e outro em maio. Esse é o 3º do ano, então há nova penalidade em maio.
 
 **B. Atestado.** W.O. com atestado aprovado não deveria contar para a penalidade. Isso ainda não existe no sistema; hoje todo W.O. conta.
 

@@ -405,6 +405,11 @@ export async function GET(request: Request) {
           },
           orderBy: [{ license_position: "asc" }, { position: "asc" }],
         }),
+        // Última vez que o ranking foi gravado (Salvar, Fechar mês ou ajuste manual).
+        db.ranking_snapshots.aggregate({
+          where: { ranking_id: membership.ranking_id },
+          _max: { created_at: true },
+        }),
       ])
     : Promise.resolve(null)
 
@@ -427,6 +432,7 @@ export async function GET(request: Request) {
   let challengeMonthCount = 0
   let pendingMonthCount = 0
   let myPendingMonthCount = 0
+  let rankingUpdatedAt: Date | null = null
   let suspendedMembers: Array<{
     user_id: number
     license_position: number | null
@@ -441,7 +447,8 @@ export async function GET(request: Request) {
   const statsQueryMs = membership ? performance.now() - statsQueryStartedAt : 0
 
   if (membership && statsPayload) {
-    const [statsRows, suspendedRows] = statsPayload
+    const [statsRows, suspendedRows, lastSnapshot] = statsPayload
+    rankingUpdatedAt = lastSnapshot._max.created_at ?? null
     const stats = statsRows[0]
 
     activePlayers = toCount(stats?.active_players)
@@ -493,6 +500,7 @@ export async function GET(request: Request) {
       pendingMonthCount,
       myPendingCount: myPendingMonthCount,
       myPosition: membership?.position ?? null,
+      rankingUpdatedAt: rankingUpdatedAt?.toISOString() ?? null,
     },
     licensePlayers: licensePlayers.map((membership) => ({
       id: membership.user_id,
