@@ -7,6 +7,7 @@ import {
   type GameRow,
   type HistoryMonthPositions,
 } from "@/lib/domain/player-history"
+import type { ReturnMode } from "@/lib/domain/license-return"
 
 // Dashboard do jogador (spec 2026-12-03-dashboard-jogador-design.md), sem banco:
 // o estado do "O que fazer agora", as estatísticas, a sequência e as sugestões.
@@ -43,10 +44,19 @@ export type NextActionInput = {
   // rodada aberta, a próxima programada.
   roundLabel?: string | null
   nextRound?: { label: string; opensAt: string } | null
+  // Volta da licença (spec 2026-12-04-volta-licenca-design.md): de onde saiu,
+  // a volta marcada e se há rodada aberta agora.
+  licenseReturn?: { licensePosition: number | null; mode: ReturnMode | null; roundOpen: boolean }
 }
 
 export type NextAction =
-  | { kind: "suspended" }
+  | {
+      kind: "suspended"
+      licensePosition: number | null
+      returnMode: ReturnMode | null
+      roundOpen: boolean
+      nextRound: { label: string; opensAt: string } | null
+    }
   | { kind: "saved"; month: string | null; label?: string }
   | { kind: "game_done"; game: RoundGame; matchesDeadline: string | null }
   | { kind: "game_pending"; game: RoundGame; matchesDeadline: string | null }
@@ -67,7 +77,15 @@ export type NextAction =
 
 // O primeiro estado que valer, na ordem da tabela do spec.
 export function nextAction(input: NextActionInput): NextAction {
-  if (input.suspended) return { kind: "suspended" }
+  if (input.suspended) {
+    return {
+      kind: "suspended",
+      licensePosition: input.licenseReturn?.licensePosition ?? null,
+      returnMode: input.licenseReturn?.mode ?? null,
+      roundOpen: input.licenseReturn?.roundOpen ?? false,
+      nextRound: input.nextRound ?? null,
+    }
+  }
   const label = input.roundLabel ? { label: input.roundLabel } : {}
   if (input.monthSaved) return { kind: "saved", month: input.roundMonth, ...label }
   if (input.roundGame) {

@@ -27,6 +27,7 @@ import {
   type Suggestion,
 } from "@/lib/domain/dashboard-player"
 import { openRoundQuery } from "@/lib/domain/dashboard-round"
+import { isReturnMode } from "@/lib/domain/license-return"
 import { gameOutcomeFor, historyMonthsFrom, type GameOutcome } from "@/lib/domain/player-history"
 import {
   gameSelect,
@@ -123,6 +124,7 @@ export async function loadDashboardPlayer(input: {
           is_access_challenge: true,
           is_suspended: true,
           license_position: true,
+          return_mode: true,
           users: { select: { first_name: true, last_name: true, nickname: true, avatarUrl: true } },
         },
       }),
@@ -395,6 +397,12 @@ export async function loadDashboardPlayer(input: {
     roundLabel: roundLabels.get(roundMonth) ?? null,
     nextRound,
     suspended: viewerState.isSuspended,
+    // Volta da licença (spec 2026-12-04-volta-licenca-design.md, Telas)
+    licenseReturn: {
+      licensePosition: viewer.license_position ?? null,
+      mode: isReturnMode(viewer.return_mode) ? viewer.return_mode : null,
+      roundOpen: Boolean(openRound),
+    },
     monthSaved,
     roundMonth,
     roundGame,

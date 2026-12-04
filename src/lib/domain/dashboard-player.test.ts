@@ -415,3 +415,30 @@ test("O que fazer agora: próxima rodada e nome da rodada", () => {
   const before = nextAction({ ...base, phase: "waiting_blue", roundLabel: "1ª rodada de 2027 · fevereiro" })
   assert.equal(before.kind === "before_round" ? before.label : null, "1ª rodada de 2027 · fevereiro")
 })
+
+// Volta da licença (spec 2026-12-04-volta-licenca-design.md, Telas): o
+// "O que fazer agora" do jogador em licença leva o que a tela precisa.
+test("O que fazer agora: licença com a posição de onde saiu, a volta marcada e a próxima rodada", () => {
+  const nextRound = { label: "1ª rodada de 2027 · fevereiro", opensAt: "2027-02-01T10:00:00.000Z" }
+  assert.deepEqual(
+    nextAction({
+      ...base,
+      suspended: true,
+      licenseReturn: { licensePosition: 12, mode: null, roundOpen: false },
+      nextRound,
+    }),
+    { kind: "suspended", licensePosition: 12, returnMode: null, roundOpen: false, nextRound }
+  )
+  assert.deepEqual(
+    nextAction({ ...base, suspended: true, licenseReturn: { licensePosition: 12, mode: "challenge", roundOpen: true } }),
+    { kind: "suspended", licensePosition: 12, returnMode: "challenge", roundOpen: true, nextRound: null }
+  )
+  // inativo antigo, sem posição de licença
+  assert.deepEqual(nextAction({ ...base, suspended: true }), {
+    kind: "suspended",
+    licensePosition: null,
+    returnMode: null,
+    roundOpen: false,
+    nextRound: null,
+  })
+})

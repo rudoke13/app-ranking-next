@@ -4,14 +4,16 @@ import { useRef, useState } from "react"
 import Link from "next/link"
 import { ChevronRight, MessageCircle, Star } from "lucide-react"
 
+import { useDialog } from "@/components/app/DialogProvider"
 import StatPill from "@/components/app/StatPill"
 import ChallengeResultForm from "@/components/dashboard/ChallengeResultForm"
+import LicenseReturnDialog from "@/components/dashboard/LicenseReturnDialog"
 import { PositionChart } from "@/components/history/PositionChart"
 import { PositionChangeExplanation } from "@/components/ranking/PositionChangeDetails"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import type { DashboardPlayer } from "@/lib/domain/dashboard-player-loader"
-import { apiGet, apiPost } from "@/lib/http"
+import { apiDelete, apiGet, apiPost } from "@/lib/http"
 import { markChallengesUpdated } from "@/lib/preferences/challenge-refresh-client"
 import { formatDateInAppTz, nowInAppTimeZone, toDateTimeInputInAppTz } from "@/lib/timezone-client"
 import {
@@ -113,6 +115,9 @@ function NextActionCard({
         {game ? (
           <GameActions game={game} playerName={player.playerName} rankingName={rankingName} onReload={onReload} />
         ) : null}
+        {action.kind === "suspended" && action.licensePosition !== null ? (
+          <LicenseReturnActions action={action} rankingId={player.rankingId} now={now} onReload={onReload} />
+        ) : null}
         {showSuggestionsLink ? (
           <Button
             variant="outline"
@@ -143,6 +148,74 @@ function NextActionCard({
         })}
       </CardContent>
     </Card>
+  )
+}
+
+// Volta da licença (spec 2026-12-04-volta-licenca-design.md, Telas): marcar a
+// volta pela janela, ou desistir da volta marcada até a rodada abrir.
+function LicenseReturnActions({
+  action,
+  rankingId,
+  now,
+  onReload,
+}: {
+  action: Extract<DashboardPlayer["nextAction"], { kind: "suspended" }>
+  rankingId: number
+  now: Date
+  onReload: () => void
+}) {
+  const dialog = useDialog()
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const giveUp = async () => {
+    const confirmed = await dialog.confirm({
+      title: "Desistir da volta?",
+      description: "Você continua em licença. Dá para marcar a volta de novo depois.",
+      confirmLabel: "Desistir da volta",
+      cancelLabel: "Manter a volta",
+    })
+    if (!confirmed) return
+    setBusy(true)
+    setError(null)
+    const response = await apiDelete<null>(`/api/rankings/${rankingId}/license-return`)
+    setBusy(false)
+    if (!response.ok) {
+      setError(response.message)
+      return
+    }
+    onReload()
+  }
+
+  return (
+    <div className="space-y-2">
+      {action.returnMode ? (
+        <Button variant="outline" size="sm" onClick={giveUp} disabled={busy}>
+          {busy ? "Desistindo..." : "Desistir da volta"}
+        </Button>
+      ) : (
+        <Button size="sm" onClick={() => setOpen(true)}>
+          Voltar da licença
+        </Button>
+      )}
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <LicenseReturnDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        onDone={() => {
+          setOpen(false)
+          onReload()
+        }}
+        action={action}
+        rankingId={rankingId}
+        now={now}
+      />
+    </div>
   )
 }
 

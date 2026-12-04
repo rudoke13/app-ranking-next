@@ -67,12 +67,41 @@ export function otherGameText(
   return { text: `${input.rankingName}: desafio marcado com ${game.opponent}`, detail: `Jogo: ${game.date}` }
 }
 
+type OnLeave = Extract<NextAction, { kind: "suspended" }>
+
+// A próxima rodada ainda vai abrir (data no futuro)?
+const opensLater = (next: OnLeave["nextRound"], now: Date) =>
+  next !== null && new Date(next.opensAt).getTime() > now.getTime()
+
+// Volta da licença (spec 2026-12-04-volta-licenca-design.md, Telas).
+function onLeaveText(action: OnLeave, now: Date): string {
+  const from = action.licensePosition
+  if (from === null) return "Você está em licença neste ranking."
+  if (!action.returnMode) return `Você está em licença neste ranking (saiu em ${from}º).`
+  const when =
+    action.roundOpen || !action.nextRound
+      ? "quando a próxima rodada abrir"
+      : opensLater(action.nextRound, now)
+        ? `quando a rodada abrir (${shortDate(action.nextRound.opensAt, now)})`
+        : "quando a rodada abrir"
+  const game = action.returnMode === "challenge" ? `, com desafio contra quem estiver em ${from}º` : ""
+  return `Volta marcada: você entra em ${from + 1}º ${when}${game}.`
+}
+
+// Cabeçalho da janela "Voltar da licença".
+export function licenseReturnWhenText(action: OnLeave, now: Date): string {
+  if (action.roundOpen) return "Vale a partir da próxima rodada, depois desta."
+  if (!action.nextRound) return "Vale a partir da próxima rodada (ainda sem data)."
+  const opens = opensLater(action.nextRound, now) ? `abre em ${shortDate(action.nextRound.opensAt, now)}` : "abre em breve"
+  return `Vale a partir da ${action.nextRound.label} (${opens}).`
+}
+
 export function nextActionText(action: NextAction, now: Date): { text: string; detail: string | null } {
   const at = (value: string) => shortDateTime(value, now)
   const day = (value: string) => shortDate(value, now)
   switch (action.kind) {
     case "suspended":
-      return { text: "Você está em licença neste ranking.", detail: null }
+      return { text: onLeaveText(action, now), detail: null }
     case "saved":
       return {
         text: action.label

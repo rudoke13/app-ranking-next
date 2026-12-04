@@ -6,6 +6,7 @@ import type { GameOutcome } from "@/lib/domain/player-history"
 import {
   gameResultSentence,
   lastResultLine,
+  licenseReturnWhenText,
   nextActionText,
   otherGameText,
   shortDate,
@@ -80,7 +81,10 @@ const roundGame = (overrides: Partial<RoundGame> = {}): RoundGame => ({
 
 test("O que fazer agora: um texto por estado", () => {
   const text = (action: Parameters<typeof nextActionText>[0]) => nextActionText(action, NOW)
-  assert.deepEqual(text({ kind: "suspended" }), { text: "Você está em licença neste ranking.", detail: null })
+  assert.deepEqual(
+    text({ kind: "suspended", licensePosition: null, returnMode: null, roundOpen: false, nextRound: null }),
+    { text: "Você está em licença neste ranking.", detail: null }
+  )
   assert.deepEqual(text({ kind: "saved", month: "2026-12" }), {
     text: "Ranking de dezembro/2026 salvo. Aguardando o fechamento.",
     detail: null,
@@ -285,5 +289,62 @@ test("Início: sem rodada aberta mostra a próxima; nome da rodada", () => {
     ).text,
     // Data de outro ano sai com o ano, como nos outros textos.
     "1ª rodada de 2027 · fevereiro abre em 01/02/2027. Ponto azul até 01/02/2027 às 23:59; desafios livres a partir de 02/02/2027 às 07:00."
+  )
+})
+
+// Volta da licença (spec 2026-12-04-volta-licenca-design.md, Telas).
+const JAN = new Date("2027-01-10T15:00:00.000Z")
+const february = { label: "1ª rodada de 2027 · fevereiro", opensAt: "2027-02-01T10:00:00.000Z" }
+const onLeave = (overrides: Partial<Extract<Parameters<typeof nextActionText>[0], { kind: "suspended" }>> = {}) => ({
+  kind: "suspended" as const,
+  licensePosition: 12,
+  returnMode: null,
+  roundOpen: false,
+  nextRound: february,
+  ...overrides,
+})
+
+test("licença: de onde saiu e a volta marcada", () => {
+  assert.deepEqual(nextActionText(onLeave(), JAN), {
+    text: "Você está em licença neste ranking (saiu em 12º).",
+    detail: null,
+  })
+  assert.deepEqual(nextActionText(onLeave({ returnMode: "challenge" }), JAN), {
+    text: "Volta marcada: você entra em 13º quando a rodada abrir (01/02), com desafio contra quem estiver em 12º.",
+    detail: null,
+  })
+  assert.deepEqual(nextActionText(onLeave({ returnMode: "below" }), JAN), {
+    text: "Volta marcada: você entra em 13º quando a rodada abrir (01/02).",
+    detail: null,
+  })
+  // rodada aberta, ou nenhuma programada: vale na próxima abertura
+  assert.equal(
+    nextActionText(onLeave({ returnMode: "below", roundOpen: true, nextRound: null }), JAN).text,
+    "Volta marcada: você entra em 13º quando a próxima rodada abrir."
+  )
+  assert.equal(
+    nextActionText(onLeave({ returnMode: "challenge", nextRound: null }), JAN).text,
+    "Volta marcada: você entra em 13º quando a próxima rodada abrir, com desafio contra quem estiver em 12º."
+  )
+  // data de abrir já passou (esperando a anterior fechar): sem data
+  assert.equal(
+    nextActionText(onLeave({ returnMode: "below" }), new Date("2027-02-02T00:00:00.000Z")).text,
+    "Volta marcada: você entra em 13º quando a rodada abrir."
+  )
+})
+
+test("licença: a partir de quando vale a volta", () => {
+  assert.equal(licenseReturnWhenText(onLeave(), JAN), "Vale a partir da 1ª rodada de 2027 · fevereiro (abre em 01/02).")
+  assert.equal(
+    licenseReturnWhenText(onLeave({ roundOpen: true, nextRound: null }), JAN),
+    "Vale a partir da próxima rodada, depois desta."
+  )
+  assert.equal(
+    licenseReturnWhenText(onLeave({ nextRound: null }), JAN),
+    "Vale a partir da próxima rodada (ainda sem data)."
+  )
+  assert.equal(
+    licenseReturnWhenText(onLeave(), new Date("2027-02-02T00:00:00.000Z")),
+    "Vale a partir da 1ª rodada de 2027 · fevereiro (abre em breve)."
   )
 })
