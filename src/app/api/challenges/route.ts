@@ -554,6 +554,23 @@ export async function GET(request: Request) {
     }
   }
 
+  // Jogo de volta da licença (spec 2026-12-04-volta-licenca-design.md): selo no
+  // cartão e sem os 5 minutos de cancelar para o jogador.
+  const licenseReturnIds = new Set(
+    sorted.length
+      ? (
+          await db.challenge_events.findMany({
+            where: {
+              challenge_id: { in: sorted.map((entry) => entry.challenge.id) },
+              event_type: "created",
+              payload: { path: ["license_return"], equals: true },
+            },
+            select: { challenge_id: true },
+          })
+        ).map((event) => event.challenge_id)
+      : []
+  )
+
   const data = sorted.map((entry) => {
     const challenge = entry.challenge
     const { ranking, challenger, challenged } = entry
@@ -568,15 +585,19 @@ export async function GET(request: Request) {
     const isChallenged = viewerId === challenge.challenged_id
     const createdAt = challenge.created_at?.getTime() ?? 0
     const cancelWindowOpen = nowMs - createdAt <= 5 * 60 * 1000
-    const cancelWindowClosesAt = challenge.created_at
-      ? new Date(challenge.created_at.getTime() + 5 * 60 * 1000).toISOString()
-      : null
+    // O jogo de volta não tem os 5 minutos de cancelar: só a equipe cancela
+    // (sem contagem no cartão do jogador).
+    const licenseReturn = licenseReturnIds.has(challenge.id)
+    const cancelWindowClosesAt =
+      challenge.created_at && !licenseReturn
+        ? new Date(challenge.created_at.getTime() + 5 * 60 * 1000).toISOString()
+        : null
 
     const canCancel =
       (entry.normalizedStatus === "scheduled" ||
         (isAdmin && entry.normalizedStatus === "accepted")) &&
       (isChallenger || isAdmin) &&
-      (isAdmin || cancelWindowOpen)
+      (isAdmin || (cancelWindowOpen && !licenseReturn))
 
     const resultButtons = resultButtonsForViewer({
       canResult:
@@ -609,6 +630,7 @@ export async function GET(request: Request) {
       scheduledFor: scheduledFor.toISOString(),
       // "YYYY-MM" da rodada do jogo; null em jogo antigo sem rodada.
       roundMonth: challengeRoundMonthValue(challenge) || null,
+      licenseReturn,
       dateToBeAgreed: isDateToBeAgreed({
         createdAt: challenge.created_at ?? null,
         scheduledFor: challenge.scheduled_for,

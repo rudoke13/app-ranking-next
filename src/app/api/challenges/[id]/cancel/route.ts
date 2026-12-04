@@ -51,6 +51,21 @@ export async function POST(
     )
   }
 
+  // Jogo de volta da licença (spec 2026-12-04-volta-licenca-design.md, R5):
+  // criado pelo app na abertura; só a administração cancela.
+  if (!isAdmin) {
+    const licenseReturn = await db.challenge_events.findFirst({
+      where: { challenge_id: challengeId, event_type: "created", payload: { path: ["license_return"], equals: true } },
+      select: { id: true },
+    })
+    if (licenseReturn) {
+      return NextResponse.json(
+        { ok: false, message: "O desafio de volta da licença só pode ser cancelado pela administração." },
+        { status: 422 }
+      )
+    }
+  }
+
   if (!isAdmin && challenge.challenger_id !== userId) {
     return NextResponse.json(
       { ok: false, message: "Somente o desafiante pode cancelar este desafio." },

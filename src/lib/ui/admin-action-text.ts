@@ -1,4 +1,5 @@
 import type { AdminActionCode, PositionRow } from "@/lib/domain/admin-log"
+import { RETURN_NOTE } from "@/lib/domain/position-log"
 import { monthLabel } from "@/lib/domain/round-schedule"
 
 // Textos da tela "Histórico de ações" (spec 2026-12-04-historico-acoes-design.md).
@@ -88,8 +89,20 @@ export function describeAdminAction(input: ActionTextInput): { title: string; li
       return { title: `Troca de categoria: ${who} (${str(d.fromRanking) ?? "?"} → ${str(d.toRanking) ?? "?"})`, lines: [] }
     case "license_on":
       return { title: `Licença: ${who} entrou em licença${num(d.from) ? ` (estava em ${d.from}º)` : ""}`, lines: [] }
-    case "license_off":
-      return { title: `Licença: ${who} voltou${num(d.to) ? ` (em ${d.to}º)` : ""}`, lines: [] }
+    case "license_off": {
+      const title = `Licença: ${who} voltou${num(d.to) ? ` (em ${d.to}º)` : ""}`
+      // Volta pedida pelo próprio jogador (spec 2026-12-04-volta-licenca-design.md, R8).
+      if (d.byPlayer !== true) return { title, lines: [] }
+      const fallback = str(d.fallback)
+      const line = fallback
+        ? `Sem jogo de volta: ${RETURN_NOTE[fallback as keyof typeof RETURN_NOTE] ?? fallback}`
+        : num(d.challengeId)
+          ? `Desafio de volta #${d.challengeId}`
+          : d.mode === "below"
+            ? "Escolheu voltar 1 abaixo"
+            : null
+      return { title: `${title} · pedido pelo jogador`, lines: line ? [line] : [] }
+    }
     case "removal_approved":
       return { title: `Pedido de saída aprovado: ${who}`, lines: [] }
     case "removal_rejected":

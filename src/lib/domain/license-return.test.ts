@@ -162,3 +162,21 @@ test("equipe tirando a licença ou trocando a categoria apaga a volta marcada", 
   assert.ok(move.includes("ranking_id: moveToRankingId"))
   assert.match(move, /return_mode: null/)
 })
+
+test("Desafios: jogo de volta marcado, sem os 5 minutos de cancelar para o jogador", () => {
+  const list = source("../../app/api/challenges/route.ts")
+  assert.match(list, /licenseReturn/)
+  assert.match(list, /path: \["license_return"\]/)
+  assert.match(list, /\(isAdmin \|\| \(cancelWindowOpen && !licenseReturn\)\)/)
+  const cancel = source("../../app/api/challenges/[id]/cancel/route.ts")
+  assert.match(cancel, /license_return/)
+  assert.match(cancel, /O desafio de volta da licença só pode ser cancelado pela administração\./)
+  const card = source("../../components/challenges/ChallengeCard.tsx")
+  assert.match(card, /licenseReturn\?: boolean/)
+  assert.match(card, /"Volta da licença"/)
+})
+
+test("Dashboard: o quadro do jogo de volta sabe que é jogo de volta", () => {
+  const loader = source("./dashboard-player-loader.ts")
+  assert.match(loader, /licenseReturn: licenseReturnIds\.has\(pick\.row\.id\)/)
+})

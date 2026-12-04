@@ -22,6 +22,8 @@ export type RoundGame = {
   dateToBeAgreed: boolean
   isChallenger: boolean
   outcome: GameOutcome
+  // Jogo de volta da licença (spec 2026-12-04-volta-licenca-design.md, Telas)
+  licenseReturn?: boolean
 }
 
 export type NextActionInput = {

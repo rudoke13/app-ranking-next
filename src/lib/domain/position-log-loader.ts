@@ -9,6 +9,13 @@ import type { LoggedChange, SaveMark } from "@/lib/domain/position-log"
 const detailsOf = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 
+const RETURN_NOTES = new Set(["no_one_above", "opponent_returning", "opponent_busy"])
+// Volta da licença sem o jogo de volta (spec 2026-12-04-volta-licenca, R5).
+const returnNoteOf = (action: string, details: Record<string, unknown>): LoggedChange["returnNote"] =>
+  action === "license_off" && typeof details.fallback === "string" && RETURN_NOTES.has(details.fallback)
+    ? (details.fallback as LoggedChange["returnNote"])
+    : null
+
 const ownMonthOf = (action: string, details: Record<string, unknown>): string | null => {
   const month = typeof details.month === "string" && /^\d{4}-\d{2}$/.test(details.month) ? details.month : null
   if (action === "month_restored") return month
@@ -64,6 +71,7 @@ export async function loadPositionLog(
       to: row.to_position,
       reason: action.reason,
       ownMonth: ownMonthOf(action.action, detailsOf(action.details)),
+      returnNote: action.target_user_id === userId ? returnNoteOf(action.action, detailsOf(action.details)) : null,
     })
   }
   const saves: SaveMark[] = [...ends].map(([month, savedAt]) => ({ month, savedAt }))

@@ -73,6 +73,8 @@ export type ChallengeItem = {
   scheduledFor: string
   // Item 1.3: data do jogo ainda não agendada pelos jogadores.
   dateToBeAgreed?: boolean
+  // Jogo de volta da licença, criado pelo app (spec 2026-12-04-volta-licenca-design.md)
+  licenseReturn?: boolean
   playedAt: string | null
   challengerGames: number | null
   challengedGames: number | null
@@ -712,6 +714,13 @@ function ChallengeCardComponent({
               <StatPill
                 label="Seu desafio"
                 tone="info"
+                className="px-2 py-0.5 text-[11px]"
+              />
+            ) : null}
+            {challenge.licenseReturn ? (
+              <StatPill
+                label="Volta da licença"
+                tone="neutral"
                 className="px-2 py-0.5 text-[11px]"
               />
             ) : null}

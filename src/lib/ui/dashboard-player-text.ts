@@ -121,7 +121,8 @@ export function nextActionText(action: NextAction, now: Date): { text: string; d
     case "game_pending": {
       const game = gameLine(action.game, now)
       const deadline = action.matchesDeadline ? ` · prazo dos jogos: ${day(action.matchesDeadline)}` : ""
-      return { text: `Desafio marcado com ${game.opponent}`, detail: `Jogo: ${game.date}${deadline}` }
+      const title = action.game.licenseReturn ? "Desafio de volta" : "Desafio marcado"
+      return { text: `${title} com ${game.opponent}`, detail: `Jogo: ${game.date}${deadline}` }
     }
     case "before_round":
       return {

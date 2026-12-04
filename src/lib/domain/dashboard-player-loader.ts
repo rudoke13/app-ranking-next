@@ -329,6 +329,23 @@ export async function loadDashboardPlayer(input: {
     })),
   })
 
+  // Jogo de volta da licença: a marca do evento de criação (spec 2026-12-04-volta-licenca).
+  const pendingIds = [...(roundPick ? [roundPick.row.id] : []), ...others.map((other) => other.row.id)]
+  const licenseReturnIds = new Set(
+    pendingIds.length
+      ? (
+          await db.challenge_events.findMany({
+            where: {
+              challenge_id: { in: pendingIds },
+              event_type: "created",
+              payload: { path: ["license_return"], equals: true },
+            },
+            select: { challenge_id: true },
+          })
+        ).map((event) => event.challenge_id)
+      : []
+  )
+
   // Telefone só do adversário de um jogo sem resultado, para o WhatsApp (como hoje)
   const toRoundGame = (
     pick: { row: ChallengeRecord; outcome: GameOutcome },
@@ -342,6 +359,7 @@ export async function loadDashboardPlayer(input: {
     dateToBeAgreed: isDateToBeAgreed({ createdAt: pick.row.created_at, scheduledFor: pick.row.scheduled_for }),
     isChallenger: pick.row.challenger_id === userId,
     outcome: pick.outcome,
+    licenseReturn: licenseReturnIds.has(pick.row.id),
   })
   const roundGame: RoundGame | null = roundPick
     ? toRoundGame(roundPick, memberById.get(roundPick.outcome.opponentId)?.position ?? null)

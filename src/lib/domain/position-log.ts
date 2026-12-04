@@ -15,6 +15,8 @@ export type LoggedChange = {
   reason: string | null
   // "2026-11": ordenação manual depois do Salvar e Restaurar pertencem a esse mês
   ownMonth: string | null
+  // Volta da licença sem o jogo de volta: por quê (spec 2026-12-04-volta-licenca, R5)
+  returnNote?: "no_one_above" | "opponent_returning" | "opponent_busy" | null
 }
 
 // Hora do Salvar de um mês: a da foto de fim.
@@ -26,6 +28,12 @@ const LEAVING = new Set<AdminActionCode>(["member_removed", "removal_approved", 
 const ENTERING = new Set<AdminActionCode>(["member_added", "user_created", "member_moved"])
 
 const place = (value: number) => `${value}º`
+// Por que a volta da licença ficou sem o jogo de volta (também no histórico da equipe).
+export const RETURN_NOTE: Record<NonNullable<LoggedChange["returnNote"]>, string> = {
+  no_one_above: "não havia ninguém acima",
+  opponent_returning: "quem estava acima também voltou da licença",
+  opponent_busy: "quem estava acima já tinha jogo na rodada",
+}
 const shortMonth = (month: string) => monthLabel(month).split(" de ")[0]
 
 const movement = (from: number | null, to: number | null): string | null => {
@@ -41,7 +49,10 @@ const adminReason = (reason: string | null) =>
 function targetText(change: LoggedChange): string | null {
   const { action, from, to } = change
   if (action === "license_on") return from !== null ? `Você entrou em licença (estava em ${place(from)})` : "Você entrou em licença"
-  if (action === "license_off") return to !== null ? `Você voltou da licença (em ${place(to)})` : "Você voltou da licença"
+  if (action === "license_off") {
+    const back = to !== null ? `Você voltou da licença (em ${place(to)})` : "Você voltou da licença"
+    return change.returnNote ? `${back}, sem o jogo de volta: ${RETURN_NOTE[change.returnNote]}` : back
+  }
   if (action === "account_reactivated") return to !== null ? `Sua conta foi reativada (em ${place(to)})` : "Sua conta foi reativada"
   if (action === "account_deactivated") return null
   if (ENTERING.has(action) && from === null && to !== null) return `Você entrou no ranking em ${place(to)}`

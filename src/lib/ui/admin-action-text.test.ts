@@ -163,3 +163,27 @@ test("desafio excluído mostra a situação em português", () => {
     ["situação: concluído", "placar 6/4"]
   )
 })
+
+// Volta da licença pelo próprio jogador (spec 2026-12-04-volta-licenca-design.md, R8).
+test("licença: volta pedida pelo jogador mostra o jeito e o desafio de volta", () => {
+  const off = (details: Record<string, unknown>) => describeAdminAction({ ...base, action: "license_off", details })
+  assert.deepEqual(off({ to: 13, byPlayer: true, mode: "challenge", challengeId: 812, fallback: null }), {
+    title: "Licença: Fulano voltou (em 13º) · pedido pelo jogador",
+    lines: ["Desafio de volta #812"],
+  })
+  assert.deepEqual(off({ to: 13, byPlayer: true, mode: "below", challengeId: null, fallback: null }), {
+    title: "Licença: Fulano voltou (em 13º) · pedido pelo jogador",
+    lines: ["Escolheu voltar 1 abaixo"],
+  })
+  assert.deepEqual(off({ to: 14, byPlayer: true, mode: "challenge", challengeId: null, fallback: "opponent_returning" }).lines, [
+    "Sem jogo de volta: quem estava acima também voltou da licença",
+  ])
+  assert.deepEqual(off({ to: 14, byPlayer: true, mode: "challenge", challengeId: null, fallback: "opponent_busy" }).lines, [
+    "Sem jogo de volta: quem estava acima já tinha jogo na rodada",
+  ])
+  assert.deepEqual(off({ to: 1, byPlayer: true, mode: "challenge", challengeId: null, fallback: "no_one_above" }).lines, [
+    "Sem jogo de volta: não havia ninguém acima",
+  ])
+  // tirada pela equipe: como antes
+  assert.deepEqual(off({ to: 13 }), { title: "Licença: Fulano voltou (em 13º)", lines: [] })
+})

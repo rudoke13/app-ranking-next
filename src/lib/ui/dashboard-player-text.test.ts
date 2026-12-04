@@ -348,3 +348,17 @@ test("licença: a partir de quando vale a volta", () => {
     "Vale a partir da 1ª rodada de 2027 · fevereiro (abre em breve)."
   )
 })
+
+test("O que fazer agora: jogo de volta da licença", () => {
+  assert.deepEqual(
+    nextActionText(
+      {
+        kind: "game_pending",
+        game: roundGame({ dateToBeAgreed: true, opponentPosition: 12, licenseReturn: true }),
+        matchesDeadline: "2026-12-28T23:05:00.000Z",
+      },
+      NOW
+    ),
+    { text: "Desafio de volta com Pedro Souza (12º)", detail: "Jogo: A combinar · prazo dos jogos: 28/12" }
+  )
+})

@@ -232,3 +232,14 @@ test("openPeriodBlock: entrou e voltou da licença no período → a sequência 
     lines: ["05/12 · Você entrou em licença (estava em 18º)", "10/12 · Você voltou da licença (em 19º)"],
   })
 })
+
+// Volta da licença sem o jogo de volta (spec 2026-12-04-volta-licenca-design.md, R5):
+// o aviso a quem voltou fica na linha do próprio registro.
+test("changeLineText: volta da licença sem o jogo de volta diz por quê", () => {
+  const back = (returnNote: LoggedChange["returnNote"]) =>
+    changeLineText(change({ action: "license_off", isTarget: true, from: null, to: 14, returnNote }))
+  assert.equal(back("opponent_busy"), "05/12 · Você voltou da licença (em 14º), sem o jogo de volta: quem estava acima já tinha jogo na rodada")
+  assert.equal(back("opponent_returning"), "05/12 · Você voltou da licença (em 14º), sem o jogo de volta: quem estava acima também voltou da licença")
+  assert.equal(back("no_one_above"), "05/12 · Você voltou da licença (em 14º), sem o jogo de volta: não havia ninguém acima")
+  assert.equal(back(null), "05/12 · Você voltou da licença (em 14º)")
+})
