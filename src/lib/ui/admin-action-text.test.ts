@@ -98,3 +98,24 @@ test("categoria editada e configurações mostram os campos em português", () =
     { title: "Configurações do app alteradas (manutenção, logo)", lines: [] }
   )
 })
+
+test("desafio excluído mostra a situação em português", () => {
+  assert.deepEqual(
+    describeAdminAction({
+      ...base,
+      action: "challenge_deleted",
+      challengeId: 36,
+      details: { challengerId: 1, challengedId: 2, status: "scheduled" },
+    }).lines,
+    ["situação: pendente"]
+  )
+  assert.deepEqual(
+    describeAdminAction({
+      ...base,
+      action: "challenge_deleted",
+      challengeId: 36,
+      details: { challengerId: 1, challengedId: 2, status: "completed", score: "6/4" },
+    }).lines,
+    ["situação: concluído", "placar 6/4"]
+  )
+})

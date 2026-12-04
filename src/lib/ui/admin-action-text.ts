@@ -38,6 +38,15 @@ const FIELD_NAMES: Record<string, string> = {
   maintenance_message: "aviso de manutenção",
 }
 
+// Como na tela do Ranking.
+const CHALLENGE_STATUS: Record<string, string> = {
+  scheduled: "pendente",
+  accepted: "aceito",
+  declined: "recusado",
+  completed: "concluído",
+  cancelled: "cancelado",
+}
+
 const ROLE_NAMES: Record<string, string> = {
   admin: "admin",
   collaborator: "colaborador",
@@ -123,7 +132,7 @@ export function describeAdminAction(input: ActionTextInput): { title: string; li
     case "challenge_cancelled":
       return { title: `Desafio cancelado · ${challenge}${pair()}`, lines: [] }
     case "challenge_deleted": {
-      const lines = [str(d.status) ? `situação: ${d.status}` : null, str(d.score) ? `placar ${d.score}` : null]
+      const lines = [str(d.status) ? `situação: ${CHALLENGE_STATUS[d.status as string] ?? d.status}` : null, str(d.score) ? `placar ${d.score}` : null]
       return { title: `Desafio excluído · ${challenge}${pair()}`, lines: lines.filter((line): line is string => line !== null) }
     }
     case "pending_unlocked": {

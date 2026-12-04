@@ -42,8 +42,8 @@ function ActionCard({ item }: { item: AdminActionItem }) {
   const when = item.undated ? "Registrado depois · sem data" : formatDayTimeInAppTz(item.at)
   const header = [when, item.actor ?? "Automático", item.ranking].filter(Boolean).join(" · ")
   return (
-    <Card>
-      <CardContent className="space-y-1 py-4">
+    <Card className="py-4">
+      <CardContent className="space-y-1">
         <p className="text-xs text-muted-foreground">{header}</p>
         <p className="text-sm font-medium text-foreground">{item.title}</p>
         {item.lines.map((line, index) => (
