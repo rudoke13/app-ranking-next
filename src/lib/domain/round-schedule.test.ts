@@ -11,6 +11,7 @@ import {
   manualOpenProblem,
   planEdit,
   planOpenings,
+  LATE_GRACE_MS,
   programProblems,
   roundDatesProblem,
   roundLabel,
@@ -124,17 +125,28 @@ test("abrir: uma por categoria; espera; atrasada", () => {
   assert.deepEqual(result, { open: [4, 8], waiting: [2], late: [5] })
 })
 
-test("abrir: na hora exata da abertura já abre; com o ponto azul na mesma hora fica atrasada", () => {
+test("abrir: na hora exata da abertura já abre", () => {
   assert.deepEqual(planOpenings([round(1, 1, "2027-02", "draft")], feb.opensAt), {
     open: [1],
     waiting: [],
     late: [],
   })
-  assert.deepEqual(planOpenings([round(1, 1, "2027-02", "draft")], feb.blueOpensAt), {
-    open: [],
-    waiting: [],
-    late: [1],
-  })
+})
+
+test("abrir: atrasada só com o ponto azul começado há mais de 15 min (o relógio confere a cada minuto)", () => {
+  // Sugestão padrão: abre na mesma hora do ponto azul.
+  const same = round(1, 1, "2027-02", "draft", { ...feb, opensAt: feb.blueOpensAt })
+  const after = (ms: number) => new Date(feb.blueOpensAt.getTime() + ms)
+  assert.deepEqual(planOpenings([same], after(30_000)), { open: [1], waiting: [], late: [] })
+  assert.deepEqual(planOpenings([same], after(LATE_GRACE_MS)), { open: [1], waiting: [], late: [] })
+  assert.deepEqual(planOpenings([same], after(LATE_GRACE_MS + 1)), { open: [], waiting: [], late: [1] })
+  assert.equal(LATE_GRACE_MS, 15 * 60_000)
+  // "Abrir agora" segue a mesma tolerância.
+  assert.equal(manualOpenProblem(same, [same], after(60_000)), null)
+  assert.equal(
+    manualOpenProblem(same, [same], after(LATE_GRACE_MS + 1)),
+    "Ajuste as datas antes de abrir: o ponto azul começava em 01/02 às 07:00."
+  )
 })
 
 test("abrir agora", () => {
@@ -214,6 +226,13 @@ test("um mês depois: conta no relógio de Brasília, com qualquer fuso do servi
   assert.equal(shiftMonth(at(2027, 2, 28, 23, 59), 1)?.getTime(), at(2027, 3, 28, 23, 59).getTime())
   assert.equal(shiftMonth(at(2026, 12, 15, 7, 0), 1)?.getTime(), at(2027, 1, 15, 7, 0).getTime())
   assert.equal(shiftMonth(null, 1), null)
+})
+
+test("um mês depois: dia que não existe no mês de destino vira o último dia dele", () => {
+  assert.equal(shiftMonth(at(2027, 1, 31, 23, 59), 1)?.getTime(), at(2027, 2, 28, 23, 59).getTime())
+  assert.equal(shiftMonth(at(2027, 1, 31, 23, 59), 2)?.getTime(), at(2027, 3, 31, 23, 59).getTime())
+  assert.equal(shiftMonth(at(2027, 3, 31, 7, 0), 1)?.getTime(), at(2027, 4, 30, 7, 0).getTime())
+  assert.equal(shiftMonth(at(2027, 12, 31, 7, 0), 2)?.getTime(), at(2028, 2, 29, 7, 0).getTime())
 })
 
 test("fechar todas", () => {

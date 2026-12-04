@@ -113,6 +113,26 @@ test("programar: rodada já existente no meio vira a anterior da seguinte", () =
   assert.equal(rows[0].inputs.opensAt, "2027-04-01T07:00")
 })
 
+test("programar: encerramento no dia 31 não passa para o mês seguinte nem encolhe mês a mês", () => {
+  const janeiro = item(1, 7, "2027-01", "closed", 1, {
+    opensAt: at(2027, 1, 1, 7, 0),
+    blueOpensAt: at(2027, 1, 4, 7, 0),
+    blueClosesAt: at(2027, 1, 4, 23, 59),
+    freeOpensAt: at(2027, 1, 5, 7, 0),
+    freeClosesAt: at(2027, 1, 30, 23, 59),
+    closesAt: at(2027, 1, 31, 23, 59),
+  })
+  const rows = buildProgramRows([janeiro], [7], ["2027-02", "2027-03", "2027-04"])
+  assert.deepEqual(
+    rows.map((row) => row.inputs.closesAt),
+    ["2027-02-28T23:59", "2027-03-31T23:59", "2027-04-30T23:59"]
+  )
+  assert.deepEqual(
+    rows.map((row) => row.inputs.freeClosesAt),
+    ["2027-02-28T23:59", "2027-03-30T23:59", "2027-04-30T23:59"]
+  )
+})
+
 test("programar: sem rodada anterior usa a sugestão padrão", () => {
   const rows = buildProgramRows([], [7], ["2027-02"])
   assert.equal(rows[0].title, "1ª · fevereiro")

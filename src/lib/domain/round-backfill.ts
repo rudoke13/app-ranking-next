@@ -51,7 +51,9 @@ export function assignRounds(
           !round.saved &&
           round.openedAt !== null &&
           round.openedAt.getTime() <= created &&
-          (round.closedAt === null || created < round.closedAt.getTime())
+          // Sem data de fechamento só vale a que ainda está aberta: as antigas
+          // importadas estão fechadas e sem closed_at.
+          (round.closedAt === null ? round.status === "open" : created < round.closedAt.getTime())
       )
       .sort((a, b) => (b.openedAt as Date).getTime() - (a.openedAt as Date).getTime())[0]
     if (openThen) return { challengeId: challenge.id, roundId: openThen.id, reason: "open_at_creation" }

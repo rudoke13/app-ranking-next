@@ -158,10 +158,15 @@ export function buildProgramRows(
   const built: Array<{ referenceMonth: string; dates: RoundDates }> = []
   const rows: ProgramRow[] = []
   for (const month of [...new Set(months)].sort()) {
+    // Base: a última rodada que já existe antes do mês; sem ela, a primeira
+    // montada agora. Sempre da mesma base (e não da linha anterior), para o
+    // dia 31 não encolher mês a mês (31/01 → 28/02 → 31/03, não 28/03).
     const previous =
-      [...existing, ...built]
+      existing
         .filter((item) => item.referenceMonth < month)
-        .sort((a, b) => b.referenceMonth.localeCompare(a.referenceMonth))[0] ?? null
+        .sort((a, b) => b.referenceMonth.localeCompare(a.referenceMonth))[0] ??
+      built[0] ??
+      null
     const dates = suggestRoundDates(previous, month)
     built.push({ referenceMonth: month, dates })
     rows.push({

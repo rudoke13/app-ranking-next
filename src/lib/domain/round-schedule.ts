@@ -99,12 +99,17 @@ export function formatRoundMoment(instant: Date): string {
 
 // Mesmo dia e hora, `offset` meses depois, no relógio de Brasília (o servidor
 // roda em UTC: somar meses no relógio dele levava 28/02 23:59 para 31/03).
-// Dia que não existe no mês de destino passa para o mês seguinte (31/01 + 1 →
-// 03/03), como o setMonth fazia.
+// Dia que não existe no mês de destino vira o último dia dele (31/01 + 1 →
+// 28/02): passar para o mês seguinte jogava o encerramento para dentro da
+// rodada seguinte.
 export function shiftMonth(value: Date | null | undefined, offset: number): Date | null {
   if (!value) return null
   const parts = wallParts(value)
-  const shifted = appWallTime(parts.year, parts.month + offset, parts.day, parts.hour, parts.minute)
+  const index = parts.year * 12 + (parts.month - 1) + offset
+  const year = Math.floor(index / 12)
+  const month = (index % 12) + 1
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const shifted = appWallTime(year, month, Math.min(parts.day, lastDay), parts.hour, parts.minute)
   return new Date(shifted.getTime() + parts.second * 1000 + (value.getTime() % 1000))
 }
 
@@ -144,9 +149,18 @@ export function roundDatesProblem(dates: RoundDates): string | null {
   return null
 }
 
+// Tolerância do "atrasada" (R5): o relógio do servidor confere a cada minuto e
+// um deploy leva alguns minutos. Sem ela, a rodada que abre na mesma hora do
+// ponto azul (a sugestão padrão) virava atrasada antes de abrir.
+export const LATE_GRACE_MS = 15 * 60_000
+
+export function blueStartedTooLongAgo(dates: RoundDates, now: Date): boolean {
+  return now.getTime() - dates.blueOpensAt.getTime() > LATE_GRACE_MS
+}
+
 // R5: por categoria, a programada vencida de menor abertura. Com outra aberta
-// na categoria ela espera; com o ponto azul já começado ela fica atrasada (o
-// admin ajusta as datas); senão abre.
+// na categoria ela espera; com o ponto azul começado há mais de 15 min ela
+// fica atrasada (o admin ajusta as datas); senão abre.
 export function planOpenings(
   rounds: ScheduleRound[],
   now: Date
@@ -165,7 +179,7 @@ export function planOpenings(
     if (!due) continue
     if (list.some((item) => item.status === "open")) {
       result.waiting.push(due.id)
-    } else if (due.dates.blueOpensAt.getTime() <= now.getTime()) {
+    } else if (blueStartedTooLongAgo(due.dates, now)) {
       result.late.push(due.id)
     } else {
       result.open.push(due.id)
@@ -184,7 +198,7 @@ export function manualOpenProblem(round: ScheduleRound, others: ScheduleRound[],
   if (sameCategory.some((item) => item.status === "draft" && item.referenceMonth < round.referenceMonth)) {
     return "A rodada não pode abrir antes da anterior."
   }
-  if (round.dates.blueOpensAt.getTime() <= now.getTime()) {
+  if (blueStartedTooLongAgo(round.dates, now)) {
     return `Ajuste as datas antes de abrir: o ponto azul começava em ${formatRoundMoment(round.dates.blueOpensAt)}.`
   }
   return null

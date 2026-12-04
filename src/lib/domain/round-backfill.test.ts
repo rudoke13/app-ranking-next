@@ -60,3 +60,13 @@ test("ligar jogos antigos: rodada aberta já salva não recebe jogo de outro mê
     { challengeId: 3, roundId: null, reason: "none" },
   ])
 })
+
+test("ligar jogos antigos: rodada fechada sem data de fechamento não recebe jogo de outro mês", () => {
+  // Rodadas antigas importadas: fechadas, sem closed_at e sem foto de fim.
+  const old = [
+    { id: 40, rankingId: 1, referenceMonth: "2025-06", status: "closed", openedAt: at(2025, 6, 1), closedAt: null, saved: false },
+  ]
+  assert.deepEqual(assignRounds([game(8, 1, at(2025, 9, 10), at(2025, 9, 1))], old), [
+    { challengeId: 8, roundId: null, reason: "none" },
+  ])
+})
