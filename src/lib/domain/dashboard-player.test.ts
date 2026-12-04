@@ -424,21 +424,35 @@ test("O que fazer agora: licença com a posição de onde saiu, a volta marcada 
     nextAction({
       ...base,
       suspended: true,
-      licenseReturn: { licensePosition: 12, mode: null, roundOpen: false },
+      licenseReturn: { licensePosition: 12, mode: null, roundOpen: false, activeCount: 20 },
       nextRound,
     }),
-    { kind: "suspended", licensePosition: 12, returnMode: null, roundOpen: false, nextRound }
+    { kind: "suspended", licensePosition: 12, returnPosition: 13, returnMode: null, roundOpen: false, nextRound }
   )
   assert.deepEqual(
-    nextAction({ ...base, suspended: true, licenseReturn: { licensePosition: 12, mode: "challenge", roundOpen: true } }),
-    { kind: "suspended", licensePosition: 12, returnMode: "challenge", roundOpen: true, nextRound: null }
+    nextAction({ ...base, suspended: true, licenseReturn: { licensePosition: 12, mode: "challenge", roundOpen: true, activeCount: 20 } }),
+    { kind: "suspended", licensePosition: 12, returnPosition: 13, returnMode: "challenge", roundOpen: true, nextRound: null }
   )
   // inativo antigo, sem posição de licença
   assert.deepEqual(nextAction({ ...base, suspended: true }), {
     kind: "suspended",
     licensePosition: null,
+    returnPosition: null,
     returnMode: null,
     roundOpen: false,
     nextRound: null,
   })
+})
+
+// Revisão final: a lista encolheu (saiu do último lugar, 30º de 30; hoje há 29).
+// A volta entra no fim da lista, como na abertura (R4).
+test("O que fazer agora: a volta entra no máximo no fim da lista de hoje", () => {
+  const at = (licensePosition: number, activeCount: number) => {
+    const action = nextAction({ ...base, suspended: true, licenseReturn: { licensePosition, mode: null, roundOpen: false, activeCount } })
+    return action.kind === "suspended" ? action.returnPosition : undefined
+  }
+  assert.equal(at(30, 29), 30)
+  assert.equal(at(30, 20), 21)
+  assert.equal(at(3, 0), 1)
+  assert.equal(at(12, 29), 13)
 })

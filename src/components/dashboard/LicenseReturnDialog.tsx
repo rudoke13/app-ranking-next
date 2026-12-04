@@ -14,7 +14,7 @@ import {
 import type { NextAction } from "@/lib/domain/dashboard-player"
 import type { ReturnMode } from "@/lib/domain/license-return"
 import { apiPost } from "@/lib/http"
-import { licenseReturnWhenText } from "@/lib/ui/dashboard-player-text"
+import { licenseReturnOptions, licenseReturnWhenText } from "@/lib/ui/dashboard-player-text"
 import { cn } from "@/lib/utils"
 
 // Janela "Voltar da licença" (spec 2026-12-04-volta-licenca-design.md, Telas):
@@ -38,7 +38,6 @@ export default function LicenseReturnDialog({
   const [mode, setMode] = useState<ReturnMode | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const from = action.licensePosition ?? 0
 
   const close = () => {
     setMode(null)
@@ -63,14 +62,8 @@ export default function LicenseReturnDialog({
     onDone()
   }
 
-  const options: Array<{ value: ReturnMode; title: string; detail: string | null }> = [
-    { value: "below", title: `Voltar em ${from + 1}º (1 abaixo de onde saiu)`, detail: null },
-    {
-      value: "challenge",
-      title: `Desafiar quem estiver em ${from}º na abertura`,
-      detail: `Ganhou: fica em ${from}º. Perdeu: fica em ${from + 1}º.`,
-    },
-  ]
+  // Números da lista de hoje: se ela encolheu, a volta entra no fim dela.
+  const options = licenseReturnOptions(action)
 
   return (
     <Dialog open={open} onOpenChange={(next) => (!next && !saving ? close() : undefined)}>

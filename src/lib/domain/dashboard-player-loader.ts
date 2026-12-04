@@ -420,6 +420,7 @@ export async function loadDashboardPlayer(input: {
       licensePosition: viewer.license_position ?? null,
       mode: isReturnMode(viewer.return_mode) ? viewer.return_mode : null,
       roundOpen: Boolean(openRound),
+      activeCount: memberships.filter((membership) => !membership.is_suspended).length,
     },
     monthSaved,
     roundMonth,

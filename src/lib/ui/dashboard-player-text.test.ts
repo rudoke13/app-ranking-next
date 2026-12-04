@@ -6,6 +6,7 @@ import type { GameOutcome } from "@/lib/domain/player-history"
 import {
   gameResultSentence,
   lastResultLine,
+  licenseReturnOptions,
   licenseReturnWhenText,
   nextActionText,
   otherGameText,
@@ -82,7 +83,7 @@ const roundGame = (overrides: Partial<RoundGame> = {}): RoundGame => ({
 test("O que fazer agora: um texto por estado", () => {
   const text = (action: Parameters<typeof nextActionText>[0]) => nextActionText(action, NOW)
   assert.deepEqual(
-    text({ kind: "suspended", licensePosition: null, returnMode: null, roundOpen: false, nextRound: null }),
+    text({ kind: "suspended", licensePosition: null, returnPosition: null, returnMode: null, roundOpen: false, nextRound: null }),
     { text: "Você está em licença neste ranking.", detail: null }
   )
   assert.deepEqual(text({ kind: "saved", month: "2026-12" }), {
@@ -298,6 +299,7 @@ const february = { label: "1ª rodada de 2027 · fevereiro", opensAt: "2027-02-0
 const onLeave = (overrides: Partial<Extract<Parameters<typeof nextActionText>[0], { kind: "suspended" }>> = {}) => ({
   kind: "suspended" as const,
   licensePosition: 12,
+  returnPosition: 13,
   returnMode: null,
   roundOpen: false,
   nextRound: february,
@@ -331,6 +333,28 @@ test("licença: de onde saiu e a volta marcada", () => {
     nextActionText(onLeave({ returnMode: "below" }), new Date("2027-02-02T00:00:00.000Z")).text,
     "Volta marcada: você entra em 13º quando a rodada abrir."
   )
+})
+
+// Revisão final: saiu do último lugar (30º de 30) e hoje a lista tem 29. A
+// volta entra em 30º e o desafio é contra o 29º; os números seguem a lista.
+test("licença: no fim da lista, os números seguem a lista de hoje", () => {
+  const atEnd = onLeave({ licensePosition: 30, returnPosition: 30, returnMode: "challenge" })
+  assert.equal(
+    nextActionText(atEnd, JAN).text,
+    "Volta marcada: você entra em 30º quando a rodada abrir (01/02), com desafio contra quem estiver em 29º."
+  )
+  assert.deepEqual(licenseReturnOptions(atEnd), [
+    { value: "below", title: "Voltar em 30º (fim da lista)", detail: null },
+    { value: "challenge", title: "Desafiar quem estiver em 29º na abertura", detail: "Ganhou: fica em 29º. Perdeu: fica em 30º." },
+  ])
+  assert.deepEqual(licenseReturnOptions(onLeave()), [
+    { value: "below", title: "Voltar em 13º (1 abaixo de onde saiu)", detail: null },
+    { value: "challenge", title: "Desafiar quem estiver em 12º na abertura", detail: "Ganhou: fica em 12º. Perdeu: fica em 13º." },
+  ])
+  // lista vazia: entra em 1º, sem ninguém para desafiar
+  assert.deepEqual(licenseReturnOptions(onLeave({ licensePosition: 3, returnPosition: 1 })), [
+    { value: "below", title: "Voltar em 1º (fim da lista)", detail: null },
+  ])
 })
 
 test("licença: a partir de quando vale a volta", () => {

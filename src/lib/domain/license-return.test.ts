@@ -180,3 +180,11 @@ test("Dashboard: o quadro do jogo de volta sabe que é jogo de volta", () => {
   const loader = source("./dashboard-player-loader.ts")
   assert.match(loader, /licenseReturn: licenseReturnIds\.has\(pick\.row\.id\)/)
 })
+
+test("Dashboard: os números da volta seguem a lista de hoje (revisão final)", () => {
+  const loader = source("./dashboard-player-loader.ts")
+  assert.match(loader, /activeCount: memberships\.filter\(\(membership\) => !membership\.is_suspended\)\.length/)
+  const dialog = source("../../components/dashboard/LicenseReturnDialog.tsx")
+  assert.match(dialog, /licenseReturnOptions\(action\)/)
+  assert.doesNotMatch(dialog, /from \+ 1/)
+})

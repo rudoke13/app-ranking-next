@@ -47,14 +47,18 @@ export type NextActionInput = {
   roundLabel?: string | null
   nextRound?: { label: string; opensAt: string } | null
   // Volta da licença (spec 2026-12-04-volta-licenca-design.md): de onde saiu,
-  // a volta marcada e se há rodada aberta agora.
-  licenseReturn?: { licensePosition: number | null; mode: ReturnMode | null; roundOpen: boolean }
+  // a volta marcada, se há rodada aberta agora e quantos jogadores estão na
+  // lista hoje (a volta entra no máximo no fim da lista).
+  licenseReturn?: { licensePosition: number | null; mode: ReturnMode | null; roundOpen: boolean; activeCount?: number }
 }
 
 export type NextAction =
   | {
       kind: "suspended"
       licensePosition: number | null
+      // Onde a volta entra com a lista de hoje: 1 abaixo de onde saiu, no
+      // máximo no fim da lista (R4). Pode mudar até a abertura.
+      returnPosition: number | null
       returnMode: ReturnMode | null
       roundOpen: boolean
       nextRound: { label: string; opensAt: string } | null
@@ -80,9 +84,12 @@ export type NextAction =
 // O primeiro estado que valer, na ordem da tabela do spec.
 export function nextAction(input: NextActionInput): NextAction {
   if (input.suspended) {
+    const from = input.licenseReturn?.licensePosition ?? null
+    const activeCount = input.licenseReturn?.activeCount
     return {
       kind: "suspended",
-      licensePosition: input.licenseReturn?.licensePosition ?? null,
+      licensePosition: from,
+      returnPosition: from === null ? null : activeCount === undefined ? from + 1 : Math.min(from + 1, activeCount + 1),
       returnMode: input.licenseReturn?.mode ?? null,
       roundOpen: input.licenseReturn?.roundOpen ?? false,
       nextRound: input.nextRound ?? null,

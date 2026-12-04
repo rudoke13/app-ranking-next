@@ -1,5 +1,6 @@
 import { scheduledDateLabel } from "@/lib/domain/challenge-schedule"
 import type { NextAction, PlayerStats, RoundGame, Suggestion } from "@/lib/domain/dashboard-player"
+import type { ReturnMode } from "@/lib/domain/license-return"
 import type { GameOutcome } from "@/lib/domain/player-history"
 import type { HistorySituation } from "@/lib/domain/player-history-loader"
 import { monthSlashYear } from "@/lib/domain/ranking-past-months"
@@ -84,8 +85,32 @@ function onLeaveText(action: OnLeave, now: Date): string {
       : opensLater(action.nextRound, now)
         ? `quando a rodada abrir (${shortDate(action.nextRound.opensAt, now)})`
         : "quando a rodada abrir"
-  const game = action.returnMode === "challenge" ? `, com desafio contra quem estiver em ${from}º` : ""
-  return `Volta marcada: você entra em ${from + 1}º ${when}${game}.`
+  const at = action.returnPosition ?? from + 1
+  const game = action.returnMode === "challenge" && at > 1 ? `, com desafio contra quem estiver em ${at - 1}º` : ""
+  return `Volta marcada: você entra em ${at}º ${when}${game}.`
+}
+
+// Opções da janela "Voltar da licença", com os números da lista de hoje: se a
+// lista encolheu, a volta entra no fim dela e o desafio é contra o último.
+export function licenseReturnOptions(
+  action: OnLeave
+): Array<{ value: ReturnMode; title: string; detail: string | null }> {
+  const from = action.licensePosition ?? 0
+  const at = action.returnPosition ?? from + 1
+  const below = {
+    value: "below" as const,
+    title: `Voltar em ${at}º (${at === from + 1 ? "1 abaixo de onde saiu" : "fim da lista"})`,
+    detail: null,
+  }
+  if (at <= 1) return [below]
+  return [
+    below,
+    {
+      value: "challenge" as const,
+      title: `Desafiar quem estiver em ${at - 1}º na abertura`,
+      detail: `Ganhou: fica em ${at - 1}º. Perdeu: fica em ${at}º.`,
+    },
+  ]
 }
 
 // Cabeçalho da janela "Voltar da licença".
