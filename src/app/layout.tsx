@@ -3,6 +3,7 @@ import Script from "next/script"
 import "./globals.css"
 
 import { getAppBranding } from "@/lib/branding"
+import { THEME_BAR_COLORS } from "@/lib/ui/theme-colors"
 
 export async function generateMetadata(): Promise<Metadata> {
   const branding = await getAppBranding()
@@ -23,7 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#0b1218",
+  // O app abre no modo escuro; o script abaixo e o botão de tema acertam a cor.
+  themeColor: THEME_BAR_COLORS.dark,
 }
 
 export default function RootLayout({
@@ -41,6 +43,8 @@ export default function RootLayout({
         } else {
           document.documentElement.classList.remove("dark");
         }
+        var bar = document.querySelector('meta[name="theme-color"]');
+        if (bar) bar.setAttribute("content", theme === "dark" ? "${THEME_BAR_COLORS.dark}" : "${THEME_BAR_COLORS.light}");
       } catch (e) {}
     })();
   `

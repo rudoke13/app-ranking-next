@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next"
 
 import { getAppBranding } from "@/lib/branding"
+import { THEME_BAR_COLORS } from "@/lib/ui/theme-colors"
 
 const inferIconType = (url: string) => {
   const clean = url.split("?")[0]
@@ -42,8 +43,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#0b1218",
-    theme_color: "#0b5a78",
+    background_color: THEME_BAR_COLORS.dark,
+    theme_color: THEME_BAR_COLORS.light,
     icons,
   }
 }
