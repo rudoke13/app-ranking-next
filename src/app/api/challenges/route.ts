@@ -754,6 +754,12 @@ const handleCreateChallenge = async (request: Request) => {
   const now = new Date()
   if (!isAdmin) {
     const window = await resolveChallengeWindows(rankingId, now)
+    if (!window) {
+      return NextResponse.json(
+        { ok: false, message: "Não há rodada aberta nesta categoria." },
+        { status: 422 }
+      )
+    }
 
     if (now < window.roundStart) {
       return NextResponse.json(

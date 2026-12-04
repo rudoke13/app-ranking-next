@@ -10,7 +10,7 @@ import {
 } from "@/lib/domain/challenge-eligibility"
 import { challengesInPeriod, savedMonthBlockReason } from "@/lib/domain/challenge-month"
 import { isDateToBeAgreed } from "@/lib/domain/challenge-schedule"
-import { resolveChallengeWindows, toWindowState } from "@/lib/domain/challenges"
+import { noRoundWindowState, resolveChallengeWindows, toWindowState } from "@/lib/domain/challenges"
 import {
   headToHeadByOpponent,
   leaveLists,
@@ -189,8 +189,10 @@ export async function loadDashboardPlayer(input: {
   nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1)
 
   const window = await resolveChallengeWindows(rankingId, now, { openRankingRound, openGlobalRound })
-  const windowState = toWindowState(window, now)
-  const bluePhaseEnd = window.blueEnd ?? window.openStart
+  // Sem rodada aberta não há janela (spec 2026-12-04, R9): ninguém desafia.
+  const windowState = window ? toWindowState(window, now) : null
+  const phase = windowState?.phase ?? noRoundWindowState().phase
+  const bluePhaseEnd = window ? window.blueEnd ?? window.openStart : null
   const blueMemberIds = memberships.filter((membership) => membership.is_blue_point).map((m) => m.user_id)
 
   const outcomeOf = (row: ChallengeRecord) => gameOutcomeFor(userId, toGameRow(row))
@@ -216,7 +218,7 @@ export async function loadDashboardPlayer(input: {
       where: { ranking_id: rankingId, status: { in: busyStatuses }, ...challengesInPeriod(monthStart, nextMonth) },
       select: { challenger_id: true, challenged_id: true },
     }),
-    blueMemberIds.length
+    window && bluePhaseEnd && blueMemberIds.length
       ? db.challenges.findMany({
           where: {
             ranking_id: rankingId,
@@ -238,7 +240,7 @@ export async function loadDashboardPlayer(input: {
   ])
 
   // Ponto azul efetivo e "azul pode desafiar na janela livre", como em players/route.ts
-  const isBluePhaseOpen = now < bluePhaseEnd
+  const isBluePhaseOpen = bluePhaseEnd !== null && now < bluePhaseEnd
   const usedBlueWindow = new Set(blueUsedRows.map((row) => row.challenger_id))
   const effectiveBlue = (membership: { user_id: number; is_blue_point: boolean | null }) =>
     Boolean(membership.is_blue_point) && (isBluePhaseOpen || usedBlueWindow.has(membership.user_id))
@@ -265,7 +267,7 @@ export async function loadDashboardPlayer(input: {
     isSuspended: Boolean(membership.is_suspended),
     hasChallenge: busy.has(membership.user_id),
   }))
-  const rules: ChallengeRules = { phase: windowState.phase, maxUp: maxPositionsUp(), accessThreshold }
+  const rules: ChallengeRules = { phase, maxUp: maxPositionsUp(), accessThreshold }
   const challengeable = challengeableNow(viewerState, targets, rules)
   const candidateIds = challengeable.map((target) => target.userId)
 
@@ -359,14 +361,16 @@ export async function loadDashboardPlayer(input: {
     monthSaved,
     roundMonth,
     roundGame,
-    phase: windowState.phase,
-    windows: {
-      roundStart: windowState.roundStart.toISOString(),
-      blueStart: windowState.blueStart.toISOString(),
-      blueEnd: windowState.blueEnd?.toISOString() ?? null,
-      openStart: windowState.openStart.toISOString(),
-      openEnd: windowState.openEnd?.toISOString() ?? null,
-    },
+    phase: windowState?.phase ?? null,
+    windows: windowState
+      ? {
+          roundStart: windowState.roundStart.toISOString(),
+          blueStart: windowState.blueStart.toISOString(),
+          blueEnd: windowState.blueEnd?.toISOString() ?? null,
+          openStart: windowState.openStart.toISOString(),
+          openEnd: windowState.openEnd?.toISOString() ?? null,
+        }
+      : null,
     matchesDeadline: openRound?.matches_deadline?.toISOString() ?? null,
     isBlue: viewerState.isBlue,
     challengeableCount: challengeable.length,

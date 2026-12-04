@@ -8,6 +8,7 @@ import {
 } from "@/lib/date"
 import {
   resolveChallengeWindows,
+  noRoundWindowState,
   toWindowState,
 } from "@/lib/domain/challenges"
 import { appMonthOf } from "@/lib/app-month"
@@ -501,8 +502,9 @@ export async function GET(
   ])
   const pastBlueUsers = bluePointUsersOfMonth(pastBlueRows, requestedMonthValue)
 
-  const bluePhaseEnd = challengeWindow.blueEnd ?? challengeWindow.openStart
-  const isBluePhaseOpen = now < bluePhaseEnd
+  // Sem rodada aberta não há janela (spec 2026-12-04, R9).
+  const bluePhaseEnd = challengeWindow ? challengeWindow.blueEnd ?? challengeWindow.openStart : null
+  const isBluePhaseOpen = bluePhaseEnd !== null && now < bluePhaseEnd
   const blueChallengeStatuses: Array<"scheduled" | "accepted" | "completed"> = [
     "scheduled",
     "accepted",
@@ -511,7 +513,7 @@ export async function GET(
   const blueCandidateUserIds = memberships
     .filter((membership) => membership.is_blue_point)
     .map((membership) => membership.user_id)
-  const blueChallengesInWindow = blueCandidateUserIds.length
+  const blueChallengesInWindow = challengeWindow && bluePhaseEnd && blueCandidateUserIds.length
     ? await db.challenges.findMany({
         where: {
           ranking_id: rankingId,
@@ -834,7 +836,7 @@ export async function GET(
   const accessThreshold = baseAccessThreshold
     ? Math.min(baseAccessThreshold, memberships.length)
     : null
-  const windowState = toWindowState(challengeWindow, now)
+  const windowState = challengeWindow ? toWindowState(challengeWindow, now) : null
   const canManageAll = session.role === "admin"
 
   const responseBody: PlayersResponsePayload = {
@@ -865,22 +867,24 @@ export async function GET(
         .map((option) => option.value),
       accessThreshold,
       maxPositionsUp: maxPositionsUp(),
-      challengeWindow: {
-        phase: windowState.phase,
-        canChallenge: windowState.canChallenge,
-        requiresBlue: windowState.requiresBlue,
-        requiresRegular: windowState.requiresRegular,
-        viewerBlueCanChallengeInOpen:
-          viewerHasEffectiveBluePoint && viewerBlueCanChallengeInOpen,
-        message: windowState.message,
-        unlockAt: windowState.unlockAt?.toISOString() ?? null,
-        roundStart: windowState.roundStart.toISOString(),
-        blueStart: windowState.blueStart.toISOString(),
-        blueEnd: windowState.blueEnd?.toISOString() ?? null,
-        openStart: windowState.openStart.toISOString(),
-        openEnd: windowState.openEnd?.toISOString() ?? null,
-        roundEnd: windowState.roundEnd?.toISOString() ?? null,
-      },
+      challengeWindow: windowState
+        ? {
+            phase: windowState.phase,
+            canChallenge: windowState.canChallenge,
+            requiresBlue: windowState.requiresBlue,
+            requiresRegular: windowState.requiresRegular,
+            viewerBlueCanChallengeInOpen:
+              viewerHasEffectiveBluePoint && viewerBlueCanChallengeInOpen,
+            message: windowState.message,
+            unlockAt: windowState.unlockAt?.toISOString() ?? null,
+            roundStart: windowState.roundStart.toISOString(),
+            blueStart: windowState.blueStart.toISOString(),
+            blueEnd: windowState.blueEnd?.toISOString() ?? null,
+            openStart: windowState.openStart.toISOString(),
+            openEnd: windowState.openEnd?.toISOString() ?? null,
+            roundEnd: windowState.roundEnd?.toISOString() ?? null,
+          }
+        : { ...noRoundWindowState(), viewerBlueCanChallengeInOpen: false },
       players: activePlayers,
       suspended: suspendedPlayers,
     },

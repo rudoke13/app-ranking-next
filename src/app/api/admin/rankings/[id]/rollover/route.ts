@@ -4,11 +4,12 @@ import { z } from "zod"
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { canManageRanking } from "@/lib/domain/collaborator-access"
 import { hasStaffAccess } from "@/lib/domain/permissions"
-import { closeMonth, MonthFlowError } from "@/lib/domain/round-actions"
+import { closeRound, MonthFlowError } from "@/lib/domain/round-actions"
 
+// Fechar rodada (spec 2026-12-04, R7): fecha só a rodada; a próxima abre na
+// data programada dela. Um "mês de abertura" vindo de tela antiga é ignorado.
 const bodySchema = z.object({
   referenceMonth: z.string().regex(/^\d{4}-\d{2}$/),
-  targetMonth: z.string().regex(/^\d{4}-\d{2}$/).optional(),
   includeAll: z.boolean().optional(),
 })
 
@@ -65,29 +66,18 @@ export async function POST(
   }
 
   try {
-    const targetMonth =
-      parsed.data.targetMonth
-        ? new Date(`${parsed.data.targetMonth}-01T00:00:00`)
-        : undefined
-    if (targetMonth && Number.isNaN(targetMonth.getTime())) {
-      return NextResponse.json(
-        { ok: false, message: "Mês de abertura inválido." },
-        { status: 400 }
-      )
-    }
-    await closeMonth(
+    const result = await closeRound(
       rankingId,
       parsed.data.referenceMonth,
       Number(session.userId) || null,
-      {
-        targetMonth,
-        includeAll: parsed.data.includeAll === true,
-      }
+      { includeAll: parsed.data.includeAll === true }
     )
-    return NextResponse.json({
-      ok: true,
-      data: { message: "Rodada encerrada e próximo mês aberto." },
-    })
+    const message = result.opened.length
+      ? "Rodada fechada. A próxima rodada programada já abriu."
+      : result.late.length
+        ? "Rodada fechada. A próxima rodada está atrasada: ajuste as datas em Rodadas e abra."
+        : "Rodada fechada."
+    return NextResponse.json({ ok: true, data: { message } })
   } catch (error) {
     if (error instanceof MonthFlowError) {
       return NextResponse.json({ ok: false, message: error.message }, { status: 422 })

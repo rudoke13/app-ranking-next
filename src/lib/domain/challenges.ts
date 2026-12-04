@@ -1,5 +1,5 @@
+import { appMonthStart } from "@/lib/app-month"
 import { db } from "@/lib/db"
-import { monthStartFrom } from "@/lib/domain/ranking"
 
 export type ChallengeWindow = {
   roundStart: Date
@@ -69,12 +69,18 @@ const readCachedRounds = (rankingId: number) => {
 const hasProvidedRounds = (options?: ResolveChallengeWindowOptions) =>
   Boolean(options && ("openRankingRound" in options || "openGlobalRound" in options))
 
+// A rodada aberta da categoria; senão a geral aberta; senão nenhuma.
+export function pickOpenRound<T>(rankingRound: T | null, globalRound: T | null): T | null {
+  return rankingRound ?? globalRound ?? null
+}
+
+// Spec 2026-12-04 (R9): sem rodada aberta ninguém desafia; não há mais a janela
+// inventada pelo calendário. `moment` fica na assinatura dos chamadores.
 export async function resolveChallengeWindows(
   rankingId: number,
-  moment: Date,
+  _moment: Date,
   options?: ResolveChallengeWindowOptions
-): Promise<ChallengeWindow> {
-  const fallbackMonthStart = monthStartFrom(moment)
+): Promise<ChallengeWindow | null> {
   let openRankingRound: OpenRoundRecord | null = null
   let openGlobalRound: OpenRoundRecord | null = null
 
@@ -130,75 +136,68 @@ export async function resolveChallengeWindows(
     }
   }
 
-  const round = openRankingRound ?? openGlobalRound ?? null
+  const round = pickOpenRound(openRankingRound, openGlobalRound)
+  if (!round || !round.blue_point_opens_at || !round.open_challenges_at) return null
 
-  if (round && round.blue_point_opens_at && round.open_challenges_at) {
-    const roundStart = round.round_opens_at ?? new Date(fallbackMonthStart)
-    const roundEnd = round.matches_deadline ?? null
+  const referenceMonth = `${round.reference_month.getUTCFullYear()}-${String(round.reference_month.getUTCMonth() + 1).padStart(2, "0")}`
+  const roundStart = round.round_opens_at ?? appMonthStart(referenceMonth)
+  const roundEnd = round.matches_deadline ?? null
 
-    let blueStart = new Date(round.blue_point_opens_at)
-    let blueEnd = round.blue_point_closes_at
-      ? new Date(round.blue_point_closes_at)
-      : null
+  let blueStart = new Date(round.blue_point_opens_at)
+  let blueEnd = round.blue_point_closes_at
+    ? new Date(round.blue_point_closes_at)
+    : null
 
-    let openStart = new Date(round.open_challenges_at)
-    let openEnd = round.open_challenges_end_at
-      ? new Date(round.open_challenges_end_at)
-      : round.matches_deadline
-      ? new Date(round.matches_deadline)
-      : null
+  let openStart = new Date(round.open_challenges_at)
+  let openEnd = round.open_challenges_end_at
+    ? new Date(round.open_challenges_end_at)
+    : round.matches_deadline
+    ? new Date(round.matches_deadline)
+    : null
 
-    if (blueStart < roundStart) {
-      blueStart = new Date(roundStart)
-    }
-
-    if (blueEnd && blueEnd < blueStart) {
-      blueEnd = new Date(blueStart)
-    }
-
-    if (!blueEnd) {
-      blueEnd = new Date(openStart)
-    }
-
-    if (openStart < blueStart) {
-      openStart = new Date(blueStart)
-    }
-
-    if (blueEnd && openStart < blueEnd) {
-      openStart = new Date(blueEnd)
-    }
-
-    if (openEnd && roundEnd && openEnd > roundEnd) {
-      openEnd = new Date(roundEnd)
-    }
-
-    return {
-      roundStart,
-      roundEnd,
-      blueStart,
-      blueEnd,
-      openStart,
-      openEnd,
-    }
+  if (blueStart < roundStart) {
+    blueStart = new Date(roundStart)
   }
 
-  const fallbackRoundStart = fallbackMonthStart
-  const fallbackRoundEnd = new Date(fallbackRoundStart)
-  fallbackRoundEnd.setDate(fallbackRoundEnd.getDate() + 30)
+  if (blueEnd && blueEnd < blueStart) {
+    blueEnd = new Date(blueStart)
+  }
 
-  const fallbackBlueStart = new Date(fallbackRoundStart)
-  fallbackBlueStart.setHours(7, 0, 0, 0)
+  if (!blueEnd) {
+    blueEnd = new Date(openStart)
+  }
 
-  const fallbackBlueEnd = new Date(fallbackBlueStart)
-  fallbackBlueEnd.setHours(fallbackBlueEnd.getHours() + 24)
+  if (openStart < blueStart) {
+    openStart = new Date(blueStart)
+  }
+
+  if (blueEnd && openStart < blueEnd) {
+    openStart = new Date(blueEnd)
+  }
+
+  if (openEnd && roundEnd && openEnd > roundEnd) {
+    openEnd = new Date(roundEnd)
+  }
 
   return {
-    roundStart: fallbackRoundStart,
-    roundEnd: fallbackRoundEnd,
-    blueStart: fallbackBlueStart,
-    blueEnd: fallbackBlueEnd,
-    openStart: fallbackBlueEnd,
-    openEnd: fallbackRoundEnd,
+    roundStart,
+    roundEnd,
+    blueStart,
+    blueEnd,
+    openStart,
+    openEnd,
+  }
+}
+
+// Estado mandado às telas quando a categoria não tem rodada aberta (R9).
+export function noRoundWindowState() {
+  return {
+    phase: "closed" as const,
+    canChallenge: false,
+    requiresBlue: false,
+    requiresRegular: false,
+    message: "Sem rodada aberta",
+    unlockAt: null,
   }
 }
 

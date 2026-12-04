@@ -1,6 +1,6 @@
-import { formatMonthYearPt, monthKeyFromDate, shiftMonthValue } from "@/lib/date"
-import { rolloverDefaultWindows } from "@/lib/domain/round-defaults"
-import { shiftMonth } from "@/lib/domain/round-schedule"
+import { formatMonthYearPt, monthKeyFromDate } from "@/lib/date"
+import { closeAllProblem, monthLabel } from "@/lib/domain/round-schedule"
+import { findOpenRound, isOpenMonthValue, openDueRounds } from "@/lib/domain/round-lifecycle"
 import { db } from "@/lib/db"
 import { Prisma } from "@prisma/client"
 import {
@@ -10,8 +10,6 @@ import {
 import {
   rankingConfig,
   getAccessThreshold,
-  monthDiff,
-  nextActiveMonth,
 } from "@/lib/domain/ranking"
 import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import {
@@ -110,120 +108,6 @@ const evaluateBluePoints = async (
   await persistBluePointEvaluation(rankingId, evaluation.items)
 }
 
-// Fecha a rodada do mês e abre a próxima, sem recalcular (o cálculo é feito
-// no Salvar; ver closeMonth).
-type RolloverOptions = {
-  targetMonth?: Date
-  includeAll?: boolean
-}
-
-export async function rolloverRound(
-  rankingId: number,
-  referenceMonth: string,
-  actorId: number | null,
-  options?: RolloverOptions
-) {
-  const monthStart = toMonthStart(referenceMonth)
-  if (Number.isNaN(monthStart.getTime())) {
-    throw new Error("Mês inválido.")
-  }
-  const monthKey = monthKeyFromDate(monthStart)
-  if (options?.targetMonth) {
-    const diff = monthDiff(monthStart, options.targetMonth)
-    if (diff < 1) {
-      throw new Error("O mês de abertura deve ser posterior ao mês atual.")
-    }
-  }
-  const nextMonth = options?.targetMonth ?? nextActiveMonth(monthStart)
-  const monthOffset = Math.max(1, monthDiff(monthStart, nextMonth))
-  const nextMonthKey = monthKeyFromDate(nextMonth)
-
-  const targetIds = await rolloverTargetIds(rankingId, options?.includeAll)
-
-  const baseNext = new Date(`${referenceMonth}-01T00:00:00`)
-  baseNext.setMonth(baseNext.getMonth() + monthOffset)
-  // Sem rodada anterior para copiar: janelas padrão no horário de Brasília.
-  const defaults = rolloverDefaultWindows(shiftMonthValue(referenceMonth, monthOffset))
-  const defaultBlueStart = defaults.blueStart
-  const defaultBlueEnd = defaults.blueEnd
-  const defaultOpenStart = defaults.openStart
-  const defaultOpenEnd = defaults.openEnd
-  const defaultDeadline = defaults.deadline
-
-  for (const targetRankingId of targetIds) {
-    const sourceRound =
-      (await db.rounds.findFirst({
-        where: { ranking_id: targetRankingId, reference_month: monthKey },
-      })) ??
-      (await db.rounds.findFirst({
-        where: { ranking_id: null, reference_month: monthKey },
-      }))
-
-    if (sourceRound?.id) {
-      const shouldCloseGlobal = options?.includeAll === true
-      const shouldClose = sourceRound.ranking_id !== null || shouldCloseGlobal
-      if (shouldClose) {
-        await db.rounds.update({
-          where: { id: sourceRound.id },
-          data: { status: "closed", closed_at: new Date() },
-        })
-      }
-    }
-
-    const nextBlueStart =
-      shiftMonth(sourceRound?.blue_point_opens_at, monthOffset) ?? defaultBlueStart
-    const nextBlueEnd =
-      shiftMonth(sourceRound?.blue_point_closes_at, monthOffset) ?? defaultBlueEnd
-    const nextOpenStart =
-      shiftMonth(sourceRound?.open_challenges_at, monthOffset) ?? defaultOpenStart
-    const nextOpenEnd =
-      shiftMonth(sourceRound?.open_challenges_end_at, monthOffset) ?? defaultOpenEnd
-    const nextDeadline =
-      shiftMonth(sourceRound?.matches_deadline, monthOffset) ?? defaultDeadline
-    const nextFeaturedMatch =
-      shiftMonth(sourceRound?.featured_match_at, monthOffset)
-    const nextRoundOpens =
-      shiftMonth(sourceRound?.round_opens_at, monthOffset)
-
-    const title =
-      sourceRound?.title?.trim() ||
-      `Rodada ${baseNext.toLocaleDateString("pt-BR", {
-        month: "long",
-        year: "numeric",
-      })}`
-
-    const existingNext = await db.rounds.findFirst({
-      where: { ranking_id: targetRankingId, reference_month: nextMonthKey },
-      select: { id: true },
-    })
-
-    const data = {
-      title,
-      reference_month: nextMonthKey,
-      ranking_id: targetRankingId,
-      round_opens_at: nextRoundOpens ?? null,
-      blue_point_opens_at: nextBlueStart,
-      blue_point_closes_at: nextBlueEnd,
-      open_challenges_at: nextOpenStart,
-      open_challenges_end_at: nextOpenEnd,
-      matches_deadline: nextDeadline,
-      featured_challenger_id: null,
-      featured_challenged_id: null,
-      featured_match_at: nextFeaturedMatch ?? null,
-      featured_result: null,
-      updated_by: actorId ?? null,
-      status: "open" as const,
-      closed_at: null,
-    }
-
-    if (existingNext) {
-      await db.rounds.update({ where: { id: existingNext.id }, data })
-    } else {
-      await db.rounds.create({ data })
-    }
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Fluxo do mês (confirmado em 02/12/2026):
 // Atualizar (prévia, sem gravar) → Salvar → ajustes manuais → Fechar mês.
@@ -248,26 +132,13 @@ const displayName = (user: NamedUser | null | undefined, userId: number) => {
 }
 
 export async function resolveOpenMonthValue(rankingId: number) {
-  const openRankingRound = await db.rounds.findFirst({
-    where: { status: "open", ranking_id: rankingId },
-    select: { reference_month: true },
-    orderBy: { reference_month: "desc" },
-  })
-  const openGlobalRound = openRankingRound
-    ? null
-    : await db.rounds.findFirst({
-        where: { status: "open", ranking_id: null },
-        select: { reference_month: true },
-        orderBy: { reference_month: "desc" },
-      })
-  const reference =
-    openRankingRound?.reference_month ?? openGlobalRound?.reference_month
-  return reference ? utcMonthValue(reference) : null
+  const openRound = await findOpenRound(rankingId)
+  return openRound ? utcMonthValue(openRound.referenceMonth) : null
 }
 
+// Sem rodada aberta, nenhum mês está aberto (spec 2026-12-04, R9).
 export async function isOpenMonth(rankingId: number, referenceMonth: string) {
-  const openMonth = await resolveOpenMonthValue(rankingId)
-  return !openMonth || openMonth === referenceMonth
+  return isOpenMonthValue(await resolveOpenMonthValue(rankingId), referenceMonth)
 }
 
 // Mês salvo e ainda aberto: só nele existe Restaurar.
@@ -700,38 +571,82 @@ const rolloverTargetIds = async (rankingId: number, includeAll?: boolean) => {
   )
 }
 
-export async function closeMonth(
+// Fechar rodada (spec 2026-12-04, R7): Atualizar → Salvar → Fechar rodada. Fecha
+// só a rodada aberta (da categoria, ou de todas as categorias de hoje juntas);
+// limpa o acesso de quem estava nela; depois abre a próxima programada só se a
+// data dela já chegou (R5). Não cria rodada nenhuma.
+export async function closeRound(
   rankingId: number,
   referenceMonth: string,
   actorId: number | null,
-  options: { targetMonth?: Date; includeAll?: boolean }
-) {
+  options: { includeAll?: boolean }
+): Promise<{ opened: number[]; waiting: number[]; late: number[] }> {
   const { monthStart, monthKey } = parseMonth(referenceMonth)
   const { start, end } = monthRange(monthStart)
   const targetIds = await rolloverTargetIds(rankingId, options.includeAll)
 
+  const targets = await Promise.all(
+    targetIds.map(async (targetId) => {
+      const [ranking, openRound, firstEndRow] = await Promise.all([
+        db.rankings.findUnique({ where: { id: targetId }, select: { name: true } }),
+        findOpenRound(targetId),
+        db.ranking_snapshots.findFirst({
+          where: { ranking_id: targetId, round_month: monthKey, snapshot_type: "end" },
+          select: { created_at: true },
+          orderBy: { created_at: "asc" },
+        }),
+      ])
+      return {
+        targetId,
+        name: ranking?.name ?? `Ranking ${targetId}`,
+        openRound,
+        openMonth: openRound ? utcMonthValue(openRound.referenceMonth) : null,
+        firstEndRow,
+      }
+    })
+  )
+
+  if (options.includeAll) {
+    const problem = closeAllProblem(
+      targets.map((target) => ({
+        name: target.name,
+        openMonth: target.openMonth,
+        saved: Boolean(target.firstEndRow),
+      }))
+    )
+    if (problem) throw new MonthFlowError(problem)
+  }
+
   const problems: string[] = []
-  for (const targetId of targetIds) {
-    const ranking = await db.rankings.findUnique({
-      where: { id: targetId },
-      select: { name: true },
-    })
-    const firstEndRow = await db.ranking_snapshots.findFirst({
-      where: { ranking_id: targetId, round_month: monthKey, snapshot_type: "end" },
-      select: { created_at: true },
-      orderBy: { created_at: "asc" },
-    })
-    const changedAfterSave = firstEndRow?.created_at
+  for (const target of targets) {
+    if (!target.openRound) {
+      problems.push(`${target.name}: não há rodada aberta nesta categoria.`)
+      continue
+    }
+    if (target.openMonth !== referenceMonth) {
+      problems.push(
+        `${target.name}: a rodada aberta é a de ${monthLabel(target.openMonth as string)}, não a de ${monthLabel(referenceMonth)}.`
+      )
+      continue
+    }
+    // Rodada antiga sem categoria vale para todas: só fecha com "todas as categorias".
+    if (target.openRound.rankingId === null && !options.includeAll) {
+      problems.push(
+        `${target.name}: a rodada aberta vale para todas as categorias. Use "Fechar todas as categorias".`
+      )
+      continue
+    }
+    const changedAfterSave = target.firstEndRow?.created_at
       ? (
           await db.challenges.findMany({
             // Alterado ou criado depois do Salvar, ou ainda sem resultado
-            // (o Salvar converte os pendentes; pendente agora e novo no mes).
+            // (o Salvar converte os pendentes; pendente agora e novo na rodada).
             where: {
-              ranking_id: targetId,
+              ranking_id: target.targetId,
               ...challengesInPeriod(start, end),
               OR: [
-                { updated_at: { gt: firstEndRow.created_at } },
-                { created_at: { gt: firstEndRow.created_at } },
+                { updated_at: { gt: target.firstEndRow.created_at } },
+                { created_at: { gt: target.firstEndRow.created_at } },
                 { status: { in: ["scheduled", "accepted"] } },
               ],
             },
@@ -741,8 +656,8 @@ export async function closeMonth(
         ).map((row) => row.id)
       : []
     const reason = closeBlockReason({
-      rankingName: ranking?.name ?? `Ranking ${targetId}`,
-      saved: Boolean(firstEndRow),
+      rankingName: target.name,
+      saved: Boolean(target.firstEndRow),
       changedAfterSave,
     })
     if (reason) problems.push(reason)
@@ -760,9 +675,13 @@ export async function closeMonth(
     select: { ranking_id: true, user_id: true },
   })
 
-  await rolloverRound(rankingId, referenceMonth, actorId, {
-    targetMonth: options.targetMonth,
-    includeAll: options.includeAll,
+  const roundIds = Array.from(
+    new Set(targets.map((target) => target.openRound?.id).filter((id): id is number => typeof id === "number"))
+  )
+  const closedAt = new Date()
+  await db.rounds.updateMany({
+    where: { id: { in: roundIds }, status: "open" },
+    data: { status: "closed", closed_at: closedAt, updated_at: closedAt, updated_by: actorId ?? null },
   })
 
   const clear = targetIds
@@ -777,6 +696,8 @@ export async function closeMonth(
       data: { is_access_challenge: false },
     })
   }
+
+  return openDueRounds(new Date(), targetIds)
 }
 
 // Modo edição depois do Salvar: muda o resultado do mês (foto de fim) no lugar,
