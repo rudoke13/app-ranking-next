@@ -309,3 +309,22 @@ export function recentResultsByPlayer(
     ])
   )
 }
+
+// Quem está suspenso na categoria: com posição de licença está "em licença";
+// sem ela, "inativo" (como no Dashboard antigo). Ordem: posição de licença,
+// depois posição; sem número vai para o fim.
+export function leaveLists<T extends { isSuspended: boolean; licensePosition: number | null; position: number | null }>(
+  members: T[]
+): { onLeave: T[]; inactive: T[] } {
+  const orderOf = (value: number | null) => value ?? Number.MAX_SAFE_INTEGER
+  const suspended = members
+    .filter((member) => member.isSuspended)
+    .sort(
+      (a, b) =>
+        orderOf(a.licensePosition) - orderOf(b.licensePosition) || orderOf(a.position) - orderOf(b.position)
+    )
+  return {
+    onLeave: suspended.filter((member) => member.licensePosition !== null),
+    inactive: suspended.filter((member) => member.licensePosition === null),
+  }
+}

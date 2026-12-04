@@ -13,6 +13,7 @@ import { isDateToBeAgreed } from "@/lib/domain/challenge-schedule"
 import { resolveChallengeWindows, toWindowState } from "@/lib/domain/challenges"
 import {
   headToHeadByOpponent,
+  leaveLists,
   nextAction,
   pickRoundGame,
   pickSuggestions,
@@ -64,7 +65,13 @@ export type DashboardPlayer = {
   suggestions: { canChallenge: boolean; count: number; items: Suggestion[] }
   situation: HistorySituation | null
   lastResults: Array<{ id: number; month: string; outcome: GameOutcome; opponentName: string }>
+  // "Jogadores em licença" (todos) e "Jogadores inativos" (só admin), como antes:
+  // a tela do Ranking não mostra quem está suspenso.
+  onLeave: LeavePlayer[]
+  inactive: LeavePlayer[]
 }
+
+export type LeavePlayer = { id: number; name: string; avatarUrl: string | null }
 
 const roundSelect = {
   reference_month: true,
@@ -102,7 +109,8 @@ export async function loadDashboardPlayer(input: {
           is_blue_point: true,
           is_access_challenge: true,
           is_suspended: true,
-          users: { select: { first_name: true, last_name: true, nickname: true } },
+          license_position: true,
+          users: { select: { first_name: true, last_name: true, nickname: true, avatarUrl: true } },
         },
       }),
       db.rounds.findFirst({ ...openRoundQuery(rankingId), select: roundSelect }),
@@ -305,6 +313,19 @@ export async function loadDashboardPlayer(input: {
       }
     : null
 
+  const leave = leaveLists(
+    memberships.map((membership) => ({
+      ...membership,
+      isSuspended: Boolean(membership.is_suspended),
+      licensePosition: membership.license_position,
+    }))
+  )
+  const toLeavePlayer = (membership: (typeof memberships)[number]): LeavePlayer => ({
+    id: membership.user_id,
+    name: playerFullName(membership.users, membership.user_id),
+    avatarUrl: membership.users.avatarUrl ?? null,
+  })
+
   const months = historyMonthsFrom({
     ...monthInputs,
     gameMonths: new Set(games.map((game) => monthOfGame(game))),
@@ -350,5 +371,7 @@ export async function loadDashboardPlayer(input: {
       outcome: game.outcome,
       opponentName: nameOf(game.outcome.opponentId),
     })),
+    onLeave: leave.onLeave.map(toLeavePlayer),
+    inactive: input.isAdmin ? leave.inactive.map(toLeavePlayer) : [],
   }
 }

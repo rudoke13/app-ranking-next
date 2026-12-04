@@ -13,6 +13,7 @@ import {
   statsLines,
   suggestionLines,
   suggestionsHeader,
+  textParts,
 } from "./dashboard-player-text"
 
 // Textos do Dashboard do jogador (spec 2026-12-03-dashboard-jogador-design.md).
@@ -224,4 +225,12 @@ test("últimos resultados: mês curto (com ano se não for o de hoje) e a frase 
     ),
     "set/2025 · Vitória por W.O. contra Ana Costa"
   )
+})
+
+test("linhas com \" · \" quebram só entre as partes", () => {
+  assert.deepEqual(textParts("Como desafiante 4V 3D · Como desafiado 3V 1D"), [
+    "Como desafiante 4V 3D",
+    "Como desafiado 3V 1D",
+  ])
+  assert.deepEqual(textParts("Sem separador"), ["Sem separador"])
 })

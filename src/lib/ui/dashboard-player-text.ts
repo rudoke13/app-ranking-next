@@ -162,3 +162,9 @@ export function lastResultLine(
   const month = `${SHORT_MONTHS[Number(item.month.slice(5, 7)) - 1] ?? item.month}${monthYear !== yearOf(now) ? `/${monthYear}` : ""}`
   return `${month} · ${gameResultSentence(item.outcome, item.opponentName)}`
 }
+
+// Partes de uma linha separadas por " · ": a tela quebra a linha só entre elas
+// ("Como desafiado 3V 1D" não se parte no meio).
+export function textParts(text: string): string[] {
+  return text.split(" · ")
+}

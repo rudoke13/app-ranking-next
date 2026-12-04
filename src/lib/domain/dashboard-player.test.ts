@@ -4,6 +4,7 @@ import { test } from "node:test"
 import type { ChallengeTarget } from "./challenge-eligibility"
 import {
   headToHeadByOpponent,
+  leaveLists,
   nextAction,
   pickRoundGame,
   pickSuggestions,
@@ -345,4 +346,28 @@ test("risco: não passa do último lugar da lista", () => {
   // já é o último: continua lá
   assert.equal(pick([candidate(30)], { viewerPosition: 40, lastPosition: 40 })[0].riskText, "Se perder, você continua em 40º")
   assert.equal(pick([candidate(12)], { viewerPosition: 18, lastPosition: 40 })[0].riskText, "Se perder, você cai até 24º")
+})
+
+test("licença e inativos: só suspensos; licença tem posição de licença; ordem da licença, depois da posição", () => {
+  const member = (
+    userId: number,
+    overrides: Partial<{ isSuspended: boolean; licensePosition: number | null; position: number | null }> = {}
+  ) => ({ userId, isSuspended: true, licensePosition: null as number | null, position: userId as number | null, ...overrides })
+  const result = leaveLists([
+    member(1, { isSuspended: false, licensePosition: 3 }),
+    member(2, { licensePosition: 2, position: 9 }),
+    member(3, { licensePosition: 1, position: 12 }),
+    member(4, { position: 7 }),
+    member(5, { position: 5 }),
+    member(6, { licensePosition: 2, position: 4 }),
+    member(7, { position: null }),
+  ])
+  assert.deepEqual(
+    result.onLeave.map((item) => item.userId),
+    [3, 6, 2]
+  )
+  assert.deepEqual(
+    result.inactive.map((item) => item.userId),
+    [5, 4, 7]
+  )
 })

@@ -215,10 +215,10 @@ export default function DashboardCards() {
   const mountedRef = useRef(true)
   const lastChallengeMarkerRef = useRef<string | null>(null)
   const deferredLicensePlayers = useDeferredValue(
-    data?.licensePlayers ?? EMPTY_LICENSE_PLAYERS
+    data?.player?.onLeave ?? data?.licensePlayers ?? EMPTY_LICENSE_PLAYERS
   )
   const deferredInactivePlayers = useDeferredValue(
-    data?.inactivePlayers ?? EMPTY_INACTIVE_PLAYERS
+    data?.player?.inactive ?? data?.inactivePlayers ?? EMPTY_INACTIVE_PLAYERS
   )
   const deferredReceivedChallenges = useDeferredValue(
     data?.received ?? EMPTY_RECEIVED_CHALLENGES
@@ -430,82 +430,10 @@ export default function DashboardCards() {
     loadDashboard({ preserveUi: true, fresh: true })
   }
 
-  return (
-    <div className="space-y-8">
-      <SectionTitle
-        title="Dashboard"
-        subtitle="Resumo do ranking neste mês"
-        action={
-          isAdmin ? (
-            <Button
-              asChild
-              className="bg-success text-success-foreground hover:bg-success/90"
-            >
-              <Link href="/ranking">
-                <Swords className="size-4" />
-                Desafiar
-              </Link>
-            </Button>
-          ) : undefined
-        }
-      />
-      {refreshing ? (
-        <p className="text-xs text-muted-foreground">Atualizando dados...</p>
-      ) : null}
-
-      {data.player ? (
-        <PlayerDashboard
-          player={data.player}
-          rankingName={data.defaultRanking?.name ?? ""}
-          viewerId={data.viewerId}
-          onReload={() => loadDashboard({ preserveUi: true, fresh: true })}
-        />
-      ) : (
-        <>
-      <Card className="border-primary/20 bg-primary/10">
-        <CardContent className="flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-primary">
-            <Sparkles className="size-4" />
-            <span className="text-sm font-semibold">Bem-vindo de volta!</span>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {welcomeMessage}
-          </p>
-        </CardContent>
-      </Card>
-
-      <Separator />
-
-      {data.categories ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Categorias</CardTitle>
-            <CardDescription>Rodada atual de cada categoria</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {data.categories.length ? (
-              data.categories.map((category) => (
-                <Link
-                  key={category.id}
-                  href={`/ranking?categoria=${category.id}`}
-                  className="flex items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3 transition-colors hover:bg-muted"
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="text-sm font-semibold text-foreground">{category.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {categorySummaryText(category)}
-                    </p>
-                  </div>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                </Link>
-              ))
-            ) : (
-              <p className="text-sm text-muted-foreground">Nenhuma categoria ativa.</p>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
-
+  // Licença (todos) e inativos (só admin): a tela do Ranking não mostra quem
+  // está suspenso, então as duas listas ficam no Dashboard, como antes.
+  const leaveSections = (
+    <>
       <SectionTitle
         title="Jogadores em licença"
         subtitle="Voltam em breve para o ranking"
@@ -579,6 +507,89 @@ export default function DashboardCards() {
           </Card>
         </>
       ) : null}
+    </>
+  )
+
+  return (
+    <div className="space-y-8">
+      <SectionTitle
+        title="Dashboard"
+        subtitle="Resumo do ranking neste mês"
+        action={
+          isAdmin ? (
+            <Button
+              asChild
+              className="bg-success text-success-foreground hover:bg-success/90"
+            >
+              <Link href="/ranking">
+                <Swords className="size-4" />
+                Desafiar
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
+      {refreshing ? (
+        <p className="text-xs text-muted-foreground">Atualizando dados...</p>
+      ) : null}
+
+      {data.player ? (
+        <>
+          <PlayerDashboard
+            player={data.player}
+            rankingName={data.defaultRanking?.name ?? ""}
+            viewerId={data.viewerId}
+            onReload={() => loadDashboard({ preserveUi: true, fresh: true })}
+          />
+          {leaveSections}
+        </>
+      ) : (
+        <>
+      <Card className="border-primary/20 bg-primary/10">
+        <CardContent className="flex flex-col gap-2">
+          <div className="flex items-center gap-2 text-primary">
+            <Sparkles className="size-4" />
+            <span className="text-sm font-semibold">Bem-vindo de volta!</span>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {welcomeMessage}
+          </p>
+        </CardContent>
+      </Card>
+
+      <Separator />
+
+      {data.categories ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Categorias</CardTitle>
+            <CardDescription>Rodada atual de cada categoria</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {data.categories.length ? (
+              data.categories.map((category) => (
+                <Link
+                  key={category.id}
+                  href={`/ranking?categoria=${category.id}`}
+                  className="flex items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3 transition-colors hover:bg-muted"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-semibold text-foreground">{category.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {categorySummaryText(category)}
+                    </p>
+                  </div>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground">Nenhuma categoria ativa.</p>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {leaveSections}
 
       <SectionTitle
         title="Histórico de desafios recebidos"

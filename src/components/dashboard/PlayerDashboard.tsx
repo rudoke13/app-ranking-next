@@ -21,6 +21,7 @@ import {
   statsLines,
   suggestionLines,
   suggestionsHeader,
+  textParts,
 } from "@/lib/ui/dashboard-player-text"
 import { lastMonthChangeLabel } from "@/lib/ui/position-change-label"
 import type { PositionChangeText } from "@/lib/ui/position-change-text"
@@ -31,6 +32,17 @@ import { buildWhatsAppUrl } from "@/lib/whatsapp"
 // Situação e Últimos resultados, nessa ordem.
 
 const SUGGESTIONS_ID = "sugestoes"
+
+// Quebra a linha só entre as partes " · ": cada parte fica inteira (e só se
+// parte se não couber sozinha na largura).
+function Parts({ text }: { text: string }) {
+  return textParts(text).map((part, index) => (
+    <span key={index}>
+      {index > 0 ? " · " : null}
+      <span className="inline-block">{part}</span>
+    </span>
+  ))
+}
 
 const historyLink = (
   <Link href="/historico" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
@@ -62,7 +74,7 @@ export default function PlayerDashboard({
       {player.suggestions.canChallenge ? <SuggestionsCard player={player} onReload={onReload} /> : null}
       {player.situation ? (
         <p className="rounded-lg border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">Situação:</span> {situationText(player.situation)}
+          <span className="font-medium text-foreground">Situação:</span> <Parts text={situationText(player.situation)} />
         </p>
       ) : null}
       <LastResultsCard player={player} now={now} />
@@ -250,9 +262,15 @@ function StatsCard({ player, year }: { player: DashboardPlayer; year: number }) 
         <CardTitle>Minhas estatísticas</CardTitle>
       </CardHeader>
       <CardContent className="space-y-1 text-sm text-foreground">
-        <p>{lines.year}</p>
-        <p className="text-muted-foreground">{lines.byRole}</p>
-        <p className="text-muted-foreground">{lines.walkovers}</p>
+        <p>
+          <Parts text={lines.year} />
+        </p>
+        <p className="text-muted-foreground">
+          <Parts text={lines.byRole} />
+        </p>
+        <p className="text-muted-foreground">
+          <Parts text={lines.walkovers} />
+        </p>
         {lines.streak ? <p>{lines.streak}</p> : null}
         <div className="pt-2">{historyLink}</div>
       </CardContent>
@@ -307,10 +325,14 @@ function SuggestionsCard({ player, onReload }: { player: DashboardPlayer; onRelo
               <div className="min-w-0 space-y-0.5 text-sm">
                 <p className="flex items-center gap-1.5 font-medium text-foreground">
                   {marked ? <Star className="size-4 shrink-0 fill-amber-400 text-amber-500" aria-label="Sugestão" /> : null}
-                  {lines.title}
+                  <span>
+                    <Parts text={lines.title} />
+                  </span>
                 </p>
                 {lines.reason ? <p className="text-foreground">{lines.reason}</p> : null}
-                <p className="text-muted-foreground">{lines.record}</p>
+                <p className="text-muted-foreground">
+                  <Parts text={lines.record} />
+                </p>
                 <p className="text-muted-foreground">{lines.risk}</p>
               </div>
               <Button
