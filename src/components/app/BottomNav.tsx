@@ -17,7 +17,7 @@ export default function BottomNav({ role }: BottomNavProps) {
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-40 border-t border-primary/30 bg-primary backdrop-blur dark:border-border dark:bg-[#0a0a0a]"
+      className="fixed bottom-0 left-0 right-0 z-40 border-t border-primary/30 bg-primary backdrop-blur dark:border-border dark:bg-sidebar"
       aria-label="Navegação principal"
     >
       <div className="mx-auto flex w-full max-w-6xl items-center justify-around gap-1 px-3 py-2">

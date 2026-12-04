@@ -47,7 +47,7 @@ test("mês passado é só consulta: sem Desafiar e sem Editar", () => {
   })
 })
 
-test("linhas do Ranking: alternadas nas cores do tema; ponto azul quase preto com borda azul no escuro", () => {
+test("linhas do Ranking: alternadas nas cores do tema; ponto azul mais escuro com borda azul no escuro", () => {
   const even = rankingRowTone({ index: 0, isBluePoint: false })
   const odd = rankingRowTone({ index: 1, isBluePoint: false })
   const blue = rankingRowTone({ index: 0, isBluePoint: true })
@@ -56,7 +56,7 @@ test("linhas do Ranking: alternadas nas cores do tema; ponto azul quase preto co
   assert.match(odd, /(^| )bg-white( |$)/)
   assert.match(odd, /(^| )dark:bg-muted( |$)/)
   assert.match(blue, /(^| )bg-sky-100( |$)/)
-  assert.match(blue, /(^| )dark:bg-\[#05090b\]( |$)/)
+  assert.match(blue, /(^| )dark:bg-\[#1a2328\]( |$)/)
   assert.match(blue, /(^| )dark:border-primary( |$)/)
   assert.doesNotMatch(`${even} ${odd} ${blue}`, /slate-|sky-900/)
 })

@@ -38,7 +38,7 @@ export function rankingRowActions(input: {
 // quase preto com borda azul no escuro.
 export function rankingRowTone(input: { index: number; isBluePoint: boolean }): string {
   if (input.isBluePoint) {
-    return "bg-sky-100 border-sky-400/70 ring-1 ring-sky-300/60 dark:bg-[#05090b] dark:border-primary dark:ring-primary/40"
+    return "bg-sky-100 border-sky-400/70 ring-1 ring-sky-300/60 dark:bg-[#1a2328] dark:border-primary dark:ring-primary/40"
   }
   return input.index % 2 === 0 ? "bg-sky-50/80 dark:bg-card" : "bg-white dark:bg-muted"
 }

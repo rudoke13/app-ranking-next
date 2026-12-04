@@ -5,7 +5,7 @@ export type ThemeMode = "light" | "dark"
 // Barra do navegador no celular: segue o botão de tema do app, não o do celular.
 export const THEME_BAR_COLORS: Record<ThemeMode, string> = {
   light: "#12799f",
-  dark: "#000000",
+  dark: "#1a1a1a",
 }
 
 export function themeBarColor(theme: ThemeMode): string {

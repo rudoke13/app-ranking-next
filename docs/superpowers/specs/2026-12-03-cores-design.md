@@ -16,20 +16,27 @@ Modo claro
 - Decisão minha: onde o azul é TEXTO sobre fundo claro (selo "Inscrito",
   textos de destaque), fica o azul atual, mais escuro (#0B5A78).
 
-Modo escuro
-- Fundo #000000 (hoje #0F1720).
-- Cartões #111111; fundos secundários #161616; bordas #262626.
-- Cabeçalho e barra inferior #0A0A0A (hoje #0A2F43 e o cartão azulado).
+Modo escuro — mudado em 03/12/2026 a pedido do usuário ("Altera para #222222
+o tema escuro"), depois de ver o preto e o cinza #444444 no app: fundo cinza
+#222222 no lugar do preto, com o mesmo desenho (cartões um pouco mais claros
+que o fundo, cabeçalho e barra de baixo um pouco mais escuros).
+- Fundo #222222 (antes do bloco 5, #0F1720).
+- Cartões #2A2A2A; fundos secundários #2F2F2F; destaque ao passar o dedo
+  #333333; bordas #3A3A3A.
+- Cabeçalho e barra inferior #1A1A1A (a cor --sidebar do tema; antes #0A2F43
+  e o cartão azulado).
 - Azul só como destaque, #4FB3D9: item ativo do menu (ícone e texto azuis,
   no lugar da caixa branca), número da posição, botões, ponto azul.
-- Linha de ponto azul: fundo quase preto (#05090B) com borda azul, sem
+- Linha de ponto azul: fundo mais escuro (#1A2328) com borda azul, sem
   preenchimento azul-petróleo (Ranking e Desafios).
-- Decisão minha: textos cinza em cinza neutro (#B8B8B8, 9,5:1 sobre os
-  cartões), não mais azulados.
-- Vermelho e amarelo dos selos sobre os cartões: 6,5:1 e 11,6:1.
+- Decisão minha: textos cinza em cinza neutro (#B8B8B8), não mais azulados.
+- Contraste: todo texto (branco, cinza, azul, vermelho e amarelo dos selos)
+  fica em 4,5:1 ou mais sobre o fundo, os cartões, as linhas alternadas e as
+  barras; o pior caso é o vermelho sobre #333333, 4,55:1.
 
-Barra do navegador no celular (theme-color): preta no modo escuro, #12799F no
-claro, seguindo o botão de tema do app (não o tema do celular).
+Barra do navegador no celular (theme-color): #1A1A1A no modo escuro (a mesma
+cor do cabeçalho, para não ter emenda no topo), #12799F no claro, seguindo o
+botão de tema do app (não o tema do celular).
 
 ## Abordagens
 
