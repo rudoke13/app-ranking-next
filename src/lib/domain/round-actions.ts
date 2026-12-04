@@ -1,5 +1,6 @@
 import { formatMonthYearPt, monthKeyFromDate, shiftMonthValue } from "@/lib/date"
 import { rolloverDefaultWindows } from "@/lib/domain/round-defaults"
+import { shiftMonth } from "@/lib/domain/round-schedule"
 import { db } from "@/lib/db"
 import { Prisma } from "@prisma/client"
 import {
@@ -45,13 +46,6 @@ const monthRange = (monthStart: Date) => {
   const end = new Date(start)
   end.setMonth(end.getMonth() + 1)
   return { start, end }
-}
-
-const shiftMonth = (value: Date | null | undefined, offset: number) => {
-  if (!value) return null
-  const shifted = new Date(value)
-  shifted.setMonth(shifted.getMonth() + offset)
-  return shifted
 }
 
 type BaselinePositions = Record<number, number>
