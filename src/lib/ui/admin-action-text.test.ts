@@ -187,3 +187,14 @@ test("licença: volta pedida pelo jogador mostra o jeito e o desafio de volta", 
   // tirada pela equipe: como antes
   assert.deepEqual(off({ to: 13 }), { title: "Licença: Fulano voltou (em 13º)", lines: [] })
 })
+
+test("licença: volta marcada desfeita pela equipe", () => {
+  const cleared = (details: Record<string, unknown>) =>
+    describeAdminAction({ ...base, action: "license_return_cleared", details })
+  assert.deepEqual(cleared({ mode: "challenge" }), {
+    title: "Volta da licença desfeita: Fulano",
+    lines: ["Tinha marcado: voltar desafiando"],
+  })
+  assert.deepEqual(cleared({ mode: "below" }).lines, ["Tinha marcado: voltar 1 abaixo"])
+  assert.deepEqual(cleared({}).lines, [])
+})

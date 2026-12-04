@@ -38,6 +38,8 @@ const membershipSchema = z.object({
   license_position: z.number().int().min(1).optional().nullable(),
   position: z.number().int().min(1).optional().nullable(),
   remove: z.boolean().optional(),
+  // Desfazer a volta da licença marcada pelo jogador; ele continua de licença.
+  clear_return: z.literal(true).optional(),
 })
 
 const updateSchema = z.object({
@@ -455,6 +457,10 @@ export async function PATCH(
     }
     if (membershipInput.position !== undefined) {
       membershipUpdates.position = membershipInput.position
+    }
+    if (membershipInput.clear_return) {
+      membershipUpdates.return_mode = null
+      membershipUpdates.return_requested_at = null
     }
   }
 

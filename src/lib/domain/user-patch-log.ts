@@ -25,7 +25,7 @@ export async function readUserState(tx: Prisma.TransactionClient, userId: number
     }),
     tx.ranking_memberships.findMany({
       where: { user_id: userId },
-      select: { ranking_id: true, is_suspended: true, is_blue_point: true, is_access_challenge: true },
+      select: { ranking_id: true, is_suspended: true, is_blue_point: true, is_access_challenge: true, return_mode: true },
     }),
     tx.collaborator_rankings.findMany({ where: { user_id: userId }, select: { ranking_id: true } }),
   ])
@@ -43,6 +43,7 @@ export async function readUserState(tx: Prisma.TransactionClient, userId: number
       suspended: Boolean(row.is_suspended),
       bluePoint: Boolean(row.is_blue_point),
       access: Boolean(row.is_access_challenge),
+      returnMode: row.return_mode ?? null,
     })),
   }
 }

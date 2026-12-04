@@ -9,7 +9,8 @@ export type UserState = {
   // Só para comparar: os valores nunca vão para o registro
   profile: Record<string, string | null>
   collaboratorRankingIds: number[]
-  memberships: Array<{ rankingId: number; suspended: boolean; bluePoint: boolean; access: boolean }>
+  // returnMode: volta da licença marcada pelo jogador (spec 2026-12-04-volta-licenca-design.md)
+  memberships: Array<{ rankingId: number; suspended: boolean; bluePoint: boolean; access: boolean; returnMode?: string | null }>
 }
 
 export type PlannedAction = {
@@ -90,6 +91,11 @@ export function userPatchActions(
     if (!was || !now) continue
     if (was.suspended !== now.suspended && !accountToggle) {
       actions.push({ action: now.suspended ? "license_on" : "license_off", rankingId })
+    }
+    // A equipe desfez a volta marcada e ele continua de licença. Quando a
+    // licença sai, a volta some junto e o registro é só o da licença.
+    if (was.suspended && now.suspended && was.returnMode && !now.returnMode) {
+      actions.push({ action: "license_return_cleared", rankingId, details: { mode: was.returnMode } })
     }
     if (was.bluePoint !== now.bluePoint) {
       actions.push({ action: "blue_point_set", rankingId, details: { value: now.bluePoint } })

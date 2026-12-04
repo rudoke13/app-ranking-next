@@ -697,6 +697,39 @@ export default function AdminUsuariosPage() {
     loadUsers()
   }
 
+  // Volta da licença (revisão final, opção A do usuário): a equipe desfaz a
+  // volta marcada pelo jogador; ele continua de licença e pode marcar de novo.
+  const handleClearReturn = async (
+    userId: number,
+    userName: string,
+    membership: Membership
+  ) => {
+    const confirmed = await dialog.confirm({
+      title: "Desfazer a volta marcada?",
+      description: `Desfazer a volta marcada de ${userName} em "${membership.rankingName}"? Ele continua de licença e pode marcar a volta de novo.`,
+      confirmLabel: "Desfazer volta",
+    })
+    if (!confirmed) return
+
+    setSaving(true)
+    setActionError(null)
+    const response = await apiPatch(`/api/admin/users/${userId}`, {
+      membership: {
+        id: membership.id,
+        clear_return: true,
+      },
+    })
+
+    if (!response.ok) {
+      setActionError(response.message)
+      setSaving(false)
+      return
+    }
+
+    setSaving(false)
+    loadUsers()
+  }
+
   const handleRemoveMembership = async (
     userId: number,
     membership: Membership
@@ -1739,9 +1772,20 @@ export default function AdminUsuariosPage() {
                                   </p>
                                 ) : null}
                                 {membership.licensePosition && membership.returnMode ? (
-                                  <p className="text-xs font-medium text-foreground">
-                                    Volta marcada: {membership.returnMode === "challenge" ? "desafio" : "abaixo"}
-                                  </p>
+                                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                                    <p className="text-xs font-medium text-foreground">
+                                      Volta marcada: {membership.returnMode === "challenge" ? "desafio" : "abaixo"}
+                                    </p>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 px-2 text-xs"
+                                      onClick={() => handleClearReturn(user.id, user.name, membership)}
+                                      disabled={saving}
+                                    >
+                                      Desfazer volta
+                                    </Button>
+                                  </div>
                                 ) : null}
                               </div>
                               <div className="flex flex-wrap items-center gap-2">

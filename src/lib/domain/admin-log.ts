@@ -13,6 +13,7 @@ export const ADMIN_ACTIONS = [
   "member_moved",
   "license_on",
   "license_off",
+  "license_return_cleared",
   "removal_approved",
   "removal_rejected",
   "blue_point_set",

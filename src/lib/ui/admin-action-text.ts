@@ -103,6 +103,10 @@ export function describeAdminAction(input: ActionTextInput): { title: string; li
             : null
       return { title: `${title} · pedido pelo jogador`, lines: line ? [line] : [] }
     }
+    case "license_return_cleared": {
+      const mode = d.mode === "challenge" ? "voltar desafiando" : d.mode === "below" ? "voltar 1 abaixo" : null
+      return { title: `Volta da licença desfeita: ${who}`, lines: mode ? [`Tinha marcado: ${mode}`] : [] }
+    }
     case "removal_approved":
       return { title: `Pedido de saída aprovado: ${who}`, lines: [] }
     case "removal_rejected":

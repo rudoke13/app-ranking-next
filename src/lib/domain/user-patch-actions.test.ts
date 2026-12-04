@@ -31,6 +31,20 @@ test("licença entra e sai", () => {
   assert.deepEqual(userPatchActions(on, state(), opts), [{ action: "license_off", rankingId: 1 }])
 })
 
+// Volta da licença (revisão final, opção A do usuário): a equipe desfaz a
+// volta marcada e o jogador continua de licença. Tirar a licença também apaga a
+// volta, mas aí o registro é só o da licença.
+test("volta marcada desfeita pela equipe vira registro; tirar a licença não duplica", () => {
+  const marked = state({ memberships: [member({ rankingId: 1, suspended: true, returnMode: "challenge" })] })
+  const cleared = state({ memberships: [member({ rankingId: 1, suspended: true, returnMode: null })] })
+  assert.deepEqual(userPatchActions(marked, cleared, opts), [
+    { action: "license_return_cleared", rankingId: 1, details: { mode: "challenge" } },
+  ])
+  const back = state({ memberships: [member({ rankingId: 1, suspended: false, returnMode: null })] })
+  assert.deepEqual(userPatchActions(marked, back, opts), [{ action: "license_off", rankingId: 1 }])
+  assert.deepEqual(userPatchActions(cleared, cleared, opts), [])
+})
+
 test("ponto azul e acesso guardam o valor novo", () => {
   const after = state({ memberships: [member({ rankingId: 1, bluePoint: true, access: true })] })
   assert.deepEqual(userPatchActions(state(), after, opts), [

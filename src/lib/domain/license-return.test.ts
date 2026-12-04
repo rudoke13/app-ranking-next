@@ -163,6 +163,20 @@ test("equipe tirando a licença ou trocando a categoria apaga a volta marcada", 
   assert.match(move, /return_mode: null/)
 })
 
+// Revisão final, opção A do usuário: a equipe desfaz a volta marcada e o
+// jogador continua de licença (pode marcar de novo).
+test("equipe: Desfazer volta em Admin → Usuários, com registro no histórico", () => {
+  const users = source("../../app/api/admin/users/[id]/route.ts")
+  assert.match(users, /clear_return: z\.literal\(true\)\.optional\(\)/)
+  assert.match(users, /if \(membershipInput\.clear_return\) \{\s*membershipUpdates\.return_mode = null\s*membershipUpdates\.return_requested_at = null/)
+  const log = source("./user-patch-log.ts")
+  assert.match(log, /return_mode: true/)
+  const page = source("../../app/(app)/admin/usuarios/page.tsx")
+  assert.match(page, /Desfazer volta/)
+  assert.match(page, /clear_return: true/)
+  assert.match(page, /Ele continua de licença e pode marcar a volta de novo\./)
+})
+
 test("Desafios: jogo de volta marcado, sem os 5 minutos de cancelar para o jogador", () => {
   const list = source("../../app/api/challenges/route.ts")
   assert.match(list, /licenseReturn/)
