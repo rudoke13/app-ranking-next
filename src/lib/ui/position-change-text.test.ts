@@ -292,3 +292,38 @@ test("nome e sobrenome (não o apelido) e link da regra", () => {
   assert.equal(playerFullName(undefined, 3), "Jogador 3")
   assert.equal(ruleHref("7.4"), "/regulamento#item-7-4")
 })
+
+// Mudanças registradas do período do mês (spec 2026-12-04-historico-acoes-design.md, R4).
+test("registro do mês: troca o texto genérico e soma às linhas dos jogos", () => {
+  const during = ["10/11 · subiu 1 (19º → 18º) · licença de um jogador acima de você"]
+  const moved = describePositionChange(change({ endPosition: 14, movedWithoutGame: true }), {
+    ...context,
+    logged: { beforeRound: [], duringRound: during },
+  })
+  assert.deepEqual(moved.own, [{ text: during[0], rules: [] }])
+  assert.equal(moved.beforeRound, undefined)
+
+  const played = describePositionChange(change({ ownGames: [game({ outcome: "won" })] }), {
+    ...context,
+    logged: { beforeRound: [], duringRound: during },
+  })
+  assert.equal(played.own.at(-1)?.text, during[0])
+  assert.ok(played.own.length >= 2)
+})
+
+test("registro do mês: antes de a rodada começar vai num campo próprio", () => {
+  const before = ["03/11 · subiu 1 (19º → 18º) · licença de um jogador acima de você"]
+  const text = describePositionChange(change({ endPosition: 15 }), {
+    ...context,
+    logged: { beforeRound: before, duringRound: [] },
+  })
+  assert.deepEqual(text.beforeRound, before)
+  // Sem registro dentro da rodada, o resto continua igual.
+  assert.deepEqual(text.own, [{ text: "Não jogou neste mês.", rules: [] }])
+  const movedOnlyBefore = describePositionChange(change({ endPosition: 100, movedWithoutGame: true }), {
+    ...context,
+    logged: { beforeRound: before, duringRound: [] },
+  })
+  // O período tem registro: o texto genérico sai.
+  assert.deepEqual(movedOnlyBefore.own, [])
+})

@@ -309,6 +309,7 @@ export async function GET(
     rankingId,
     userId: targetUserId,
     months,
+    withLog: viewerId === targetUserId,
     penaltyReasonsByMonth: new Map(
       walkoverPenalty.months
         .filter((month) => month.penaltyStatus === "applied")

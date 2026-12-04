@@ -3,6 +3,8 @@ import { monthKeyFromValue, shiftMonthValue } from "@/lib/date"
 import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import { accessFromCreatedEvent, buildMonthEvents } from "@/lib/domain/month-flow"
 import { explainPositionChange, type MonthGame, type PositionChange } from "@/lib/domain/position-change"
+import { monthPeriodLines } from "@/lib/domain/position-log"
+import { loadPositionLog } from "@/lib/domain/position-log-loader"
 import { maxPositionsUp } from "@/lib/domain/ranking"
 import { resolveChallengeMonthValue } from "@/lib/domain/walkover-penalty"
 import type { WalkoverPenaltyReason } from "@/lib/domain/walkover-rules"
@@ -41,6 +43,9 @@ export async function loadPositionChanges(input: {
   userId: number
   months: string[]
   penaltyReasonsByMonth: Map<string, WalkoverPenaltyReason[]>
+  // Mudanças registradas do período de cada mês (spec 2026-12-04-historico-acoes,
+  // R4). Os textos falam com "você": só quando o próprio jogador olha.
+  withLog?: boolean
 }): Promise<Map<string, MonthPositionChange>> {
   const result = new Map<string, MonthPositionChange>()
   const months = [...new Set(input.months)].sort()
@@ -147,6 +152,7 @@ export async function loadPositionChanges(input: {
     : []
   const userById = new Map(users.map((user) => [user.id, user]))
   const nameOf = (userId: number) => playerFullName(userById.get(userId), userId)
+  const log = input.withLog ? await loadPositionLog(input.rankingId, input.userId) : null
 
   for (const month of months) {
     // Mês sem ranking gravado (recesso, sem rodada): nada aparece (spec).
@@ -162,6 +168,16 @@ export async function loadPositionChanges(input: {
               month,
               lastPosition: lastPositionByMonth.get(month) ?? 0,
               maxPositionsUp: maxPositionsUp(),
+              ...(log
+                ? {
+                    logged: monthPeriodLines({
+                      month,
+                      startPhotoAt: log.startPhotos.get(month) ?? null,
+                      changes: log.changes,
+                      saves: log.saves,
+                    }),
+                  }
+                : {}),
             })
           : null,
     })

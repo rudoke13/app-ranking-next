@@ -27,6 +27,9 @@ export type PositionChangeText = {
   passedRule: RuleRef | null
   // Mês calculado pela regra anterior: só os fatos, sem limite nem regra
   legacy: boolean
+  // Mudanças registradas antes da foto de início do mês ("Antes de a rodada
+  // começar"); só para o próprio jogador (spec 2026-12-04-historico-acoes, R4)
+  beforeRound?: string[]
 }
 
 // Decisão do usuário (opção A, 03/12/2026): até out/2026 os meses foram
@@ -62,6 +65,8 @@ type Context = {
   lastPosition: number
   // Limite do desafio normal (regulamento 3): acima disso, só desafio de acesso
   maxPositionsUp: number
+  // Mudanças registradas no período do mês (só quando o próprio jogador olha)
+  logged?: { beforeRound: string[]; duringRound: string[] }
 }
 
 const isChallengerLoss = (game: OwnGame) =>
@@ -241,6 +246,9 @@ export function describePositionChange(
     ? change.ownGames.map((game) => ({ text: legacyLine(game, context.nameOf), rules: [] }))
     : change.ownGames.flatMap((game) => ownLines(game, change, context))
   if (!legacy && context.penaltyReasons.length) own.push(penaltyLine(context.penaltyReasons))
+  const logged = context.logged ?? { beforeRound: [], duringRound: [] }
+  own.push(...logged.duringRound.map((text) => ({ text, rules: [] as RuleRef[] })))
+  const hasLogged = logged.beforeRound.length + logged.duringRound.length > 0
 
   const start = change.startPosition
   const fellLessThanLimit =
@@ -257,14 +265,17 @@ export function describePositionChange(
     delta: start === null ? null : start - change.endPosition,
     own: own.length
       ? own
-      : [
-          change.movedWithoutGame
-            ? {
+      : change.movedWithoutGame
+        ? // O texto genérico só aparece quando o período não tem nenhum registro.
+          hasLogged
+          ? []
+          : [
+              {
                 text: "Mudança sem jogo no mês (licença ou ajuste da administração).",
                 rules: legacy ? [] : ["7.9"],
-              }
-            : { text: "Não jogou neste mês.", rules: [] },
-        ],
+              },
+            ]
+        : [{ text: "Não jogou neste mês.", rules: [] }],
     passedAhead: limited(change.passedAhead, context.nameOf),
     fellBehind: {
       title: fellLessThanLimit ? "Caiu menos que o limite porque ficaram atrás:" : "Caíram para trás:",
@@ -273,5 +284,6 @@ export function describePositionChange(
     passedRule:
       !legacy && change.passedAhead.some((player) => player.reason.kind === "won") ? "7.1" : null,
     legacy,
+    ...(logged.beforeRound.length ? { beforeRound: logged.beforeRound } : {}),
   }
 }

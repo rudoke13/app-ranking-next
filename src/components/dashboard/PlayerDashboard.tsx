@@ -196,7 +196,7 @@ function GameActions({
 }
 
 function PositionCard({ player, viewerId }: { player: DashboardPlayer; viewerId: number }) {
-  const { current, lastMonthChange, rankingUpdatedAt, chart } = player.position
+  const { current, lastMonthChange, rankingUpdatedAt, chart, positionLog } = player.position
   const change = lastMonthChangeLabel(lastMonthChange)
   const month = lastMonthChange?.month ?? null
   // "Ver por quê": busca a explicação só no clique (como antes).
@@ -285,6 +285,18 @@ function PositionCard({ player, viewerId }: { player: DashboardPlayer; viewerId:
                 )}
               </div>
             ) : null}
+          </div>
+        ) : null}
+        {positionLog ? (
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-foreground">{positionLog.title}</p>
+            <ul className="space-y-0.5 pl-3">
+              {positionLog.lines.map((line, index) => (
+                <li key={index} className="text-xs text-muted-foreground">
+                  {line}
+                </li>
+              ))}
+            </ul>
           </div>
         ) : null}
       </CardContent>

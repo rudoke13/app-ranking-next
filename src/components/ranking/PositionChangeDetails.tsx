@@ -59,6 +59,14 @@ export function PositionChangeExplanation({ change }: { change: PositionChangeTe
   const fellLess = change.fellBehind.title !== "Caíram para trás:"
   return (
     <div className="space-y-2 text-xs text-muted-foreground">
+      {change.beforeRound?.length ? (
+        <div className="space-y-0.5">
+          <p className="font-medium text-foreground">Antes de a rodada começar:</p>
+          {change.beforeRound.map((line, index) => (
+            <p key={`${index}-${line}`}>{line}</p>
+          ))}
+        </div>
+      ) : null}
       <div className="space-y-0.5">
         {change.own.map((line, index) => (
           <p key={`${index}-${line.text}`}>

@@ -359,6 +359,7 @@ export async function loadPlayerHistory(input: {
       rankingId,
       userId,
       months: explainedMonths,
+      withLog: isSelf,
       penaltyReasonsByMonth: new Map(
         (penalties?.months ?? [])
           .filter((month) => month.penaltyStatus === "applied")

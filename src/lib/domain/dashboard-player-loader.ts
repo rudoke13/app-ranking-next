@@ -39,6 +39,8 @@ import {
 } from "@/lib/domain/player-history-loader"
 import { getAccessThreshold, maxPositionsUp } from "@/lib/domain/ranking"
 import { rankingUpdatedAtQuery } from "@/lib/domain/ranking-updated-at"
+import { openPeriodBlock } from "@/lib/domain/position-log"
+import { loadPositionLog } from "@/lib/domain/position-log-loader"
 import { isMonthSaved } from "@/lib/domain/round-actions"
 import { roundLabelsFor, roundStateFor } from "@/lib/domain/round-lifecycle"
 import {
@@ -62,6 +64,9 @@ export type DashboardPlayer = {
     lastMonthChange: LastMonthChange | null
     rankingUpdatedAt: string | null
     chart: Array<{ month: string; position: number }>
+    // "Depois de <mês>: subiu 1 (19º → 18º)" e as mudanças registradas do
+    // período aberto (spec 2026-12-04-historico-acoes-design.md, R4).
+    positionLog: { title: string; lines: string[] } | null
   }
   stats: PlayerStats
   suggestions: { canChallenge: boolean; count: number; items: Suggestion[] }
@@ -361,14 +366,31 @@ export async function loadDashboardPlayer(input: {
   })
 
   // Nome da rodada e, sem rodada aberta, a próxima programada (spec 2026-12-04).
-  const [roundLabels, nextRound] = await Promise.all([
+  const [roundLabels, nextRound, positionLogData] = await Promise.all([
     roundLabelsFor(rankingId),
     openRound
       ? Promise.resolve(undefined)
       : roundStateFor(rankingId, now).then((state) =>
           state.next ? { label: state.next.label, opensAt: state.next.opensAt } : null
         ),
+    loadPositionLog(rankingId, userId),
   ])
+  const lastSaveRow = lastChangeRows[0]
+  const positionLog = openPeriodBlock({
+    lastSave: lastSaveRow?.month
+      ? {
+          month: lastSaveRow.month,
+          endPosition:
+            lastSaveRow.end_position === null || lastSaveRow.end_position === undefined
+              ? null
+              : Number(lastSaveRow.end_position),
+        }
+      : null,
+    // Em licença: fora da lista.
+    current: viewerState.isSuspended ? null : (viewer.position ?? null),
+    changes: positionLogData.changes,
+    saves: positionLogData.saves,
+  })
   const action = nextAction({
     roundLabel: roundLabels.get(roundMonth) ?? null,
     nextRound,
@@ -400,6 +422,7 @@ export async function loadDashboardPlayer(input: {
       lastMonthChange: lastMonthChangeFromRow(lastChangeRows[0]),
       rankingUpdatedAt: updatedAt._max.created_at?.toISOString() ?? null,
       chart: recentChart(months, openMonth),
+      positionLog,
     },
     stats: playerStats(
       games.map((row) => ({ month: monthOfGame(row), outcome: outcomeOf(row) })),
