@@ -40,10 +40,11 @@ Regra decidida pelo usuário em 03/12/2026: "Sua recomendação está boa", e "s
 
 ### R1. Quem marca a volta
 
-- O próprio jogador, na categoria em que está de licença (`is_suspended = true`), com a conta ativa.
+- O próprio jogador, na categoria em que está de licença: `is_suspended = true` e `license_position` preenchida.
+- No app não existe conta "inativa" separada. "Inativo" em Admin → Usuários quer dizer que o jogador está de licença em todas as categorias, porque inativar coloca todas em licença. Quem está suspenso sem `license_position` (dado antigo) aparece como "inativo" no Dashboard e não pode marcar a volta.
 - Cada categoria tem no máximo uma volta marcada por jogador.
 - Até a rodada abrir, ele pode desistir. Para trocar o jeito, desiste e marca de novo.
-- A volta marcada some se, antes da abertura, a equipe tirar a licença na mão, tirar o jogador da categoria ou desativar a conta.
+- A volta marcada some se, antes da abertura, a equipe tirar a licença na mão (ou reativar o jogador), tirar o jogador da categoria ou trocá-lo de categoria.
 
 ### R2. Os dois jeitos
 
@@ -60,11 +61,14 @@ Regra decidida pelo usuário em 03/12/2026: "Sua recomendação está boa", e "s
 ### R4. A posição em que volta
 
 - A regra de hoje da volta pela equipe (`reactivateMembership`): volta em `license_position + 1`, no máximo no fim da lista (ativos + 1). Todos daquele número para baixo descem 1, e `license_position` fica vazio.
-- Várias voltas na mesma abertura são aplicadas uma por vez: primeiro a menor `license_position`, depois quem marcou antes.
+- **Várias voltas na mesma abertura** (decisão minha):
+  - são aplicadas uma por vez: primeiro a menor `license_position`, depois quem marcou antes;
+  - cada uma entra em `license_position + 1`. Se esse número já ficou com outra volta desta abertura, entra logo abaixo dela. Quem marcou antes nunca é empurrado para baixo por quem marcou depois;
+  - exemplo: A e B saíram em 12º, A marcou antes. A entra em 13º e B em 14º.
 
 ### R5. O jogo de volta (jeito "desafio")
 
-- **Adversário:** quem está logo acima dele depois de ele entrar, ou seja, quem está na posição `license_position` naquele momento.
+- **Adversário:** quem está logo acima dele depois de todas as voltas da abertura (R4). Com uma volta só, é quem está na posição `license_position`, ou seja, "quem está na posição dele". Se ele entrou no fim da lista, o adversário é o último. A distância é sempre 1, e é ela que fica gravada no jogo e na foto de início.
 - **Criado sozinho na abertura:**
   - situação "agendado";
   - data "a combinar": `scheduled_for` = hora da abertura, que o app já mostra como "a combinar";
@@ -74,7 +78,7 @@ Regra decidida pelo usuário em 03/12/2026: "Sua recomendação está boa", e "s
 - **Marca:** no evento de criação (`challenge_events`, tipo `created`), `license_return: true` e `access: false`. É o mesmo caminho do desafio de acesso, e o cálculo do mês lê esta marca (R7).
 - **Sem jogo de volta, só "abaixo", nestes casos.** O jogador recebe um aviso no Dashboard e na notificação:
   - não há ninguém acima dele (lista vazia);
-  - o adversário já tem jogo nesta rodada. Só acontece quando duas voltas caem encostadas na mesma abertura.
+  - quem está logo acima também voltou nesta abertura, ou já tem jogo nesta rodada. Só acontece quando duas voltas caem encostadas.
 - **Durante a rodada:**
   - nenhum dos dois pode ter outro jogo nesta rodada, pela regra que já existe ("já tem desafio nesta rodada");
   - o jogo de volta vale mesmo na janela do ponto azul, porque é criado pelo app;
