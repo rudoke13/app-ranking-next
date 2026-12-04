@@ -918,6 +918,9 @@ export default function AdminUsuariosPage() {
             <Button asChild variant="outline">
               <Link href="/admin/rodadas">Rodadas</Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link href="/admin/historico">Histórico de ações</Link>
+            </Button>
             {viewerRole === "admin" ? (
               <Button asChild variant="outline">
                 <Link href="/admin/notificacoes">Notificações</Link>

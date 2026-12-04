@@ -37,6 +37,7 @@ export async function proxy(request: NextRequest) {
     const collaboratorAllowed = [
       "/admin/usuarios",
       "/admin/rodadas",
+      "/admin/historico",
       "/admin/config",
     ].some((path) => pathname === path || pathname.startsWith(`${path}/`))
 

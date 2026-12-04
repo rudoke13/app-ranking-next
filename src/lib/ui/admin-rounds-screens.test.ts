@@ -93,3 +93,25 @@ test("Salvar, Restaurar, Fechar mês e rodadas gravam o registro", () => {
   assert.match(source("../../app/api/admin/rankings/[id]/route.ts"), /action: "category_edited"/)
   assert.match(source("../../app/api/admin/app-settings/route.ts"), /action: "settings_changed"/)
 })
+
+test("Histórico de ações: botão na Administração, tela e acesso do colaborador", () => {
+  const users = source("../../app/(app)/admin/usuarios/page.tsx")
+  assert.ok(users.includes('href="/admin/historico"'), "falta o botão")
+  assert.ok(users.includes("Histórico de ações"), "falta o texto do botão")
+  const proxy = source("../../proxy.ts")
+  assert.match(proxy, /"\/admin\/historico"/)
+  const page = source("../../app/(app)/admin/historico/page.tsx")
+  for (const text of [
+    "/api/admin/actions",
+    "Carregar mais",
+    "Ver posições",
+    "Registrado depois · sem data",
+    "Automático",
+    "Jogadores",
+    "Desafios",
+    "Ranking e rodadas",
+    "Configurações",
+  ]) {
+    assert.ok(page.includes(text), `falta "${text}"`)
+  }
+})
