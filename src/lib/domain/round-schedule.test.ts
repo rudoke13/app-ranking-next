@@ -9,7 +9,9 @@ import {
   cascadeShift,
   closeAllProblem,
   manualOpenProblem,
+  planEdit,
   planOpenings,
+  programProblems,
   roundDatesProblem,
   roundLabel,
   roundNumber,
@@ -231,5 +233,71 @@ test("fechar todas", () => {
   assert.equal(
     closeAllProblem([ok[0], { name: "Master 45+", openMonth: "2027-02", saved: false }]),
     closeBlockReason({ rankingName: "Master 45+", saved: false, changedAfterSave: [] })
+  )
+})
+
+// R13 e validações da tela (spec, "Programar rodadas"): mês único por categoria,
+// as datas de hoje e uma rodada não abre antes da anterior.
+const march: RoundDates = shiftRoundDates(feb, 28)
+
+test("programar: mês repetido, datas e ordem", () => {
+  const existing = [round(1, 1, "2027-02", "draft")]
+  assert.deepEqual(
+    programProblems(existing, [{ rankingId: 1, referenceMonth: "2027-02", dates: feb }]),
+    ["Já existe a 1ª rodada de 2027 · fevereiro nesta categoria."]
+  )
+  assert.deepEqual(
+    programProblems(existing, [
+      { rankingId: 1, referenceMonth: "2027-03", dates: { ...march, opensAt: shiftRoundDates(march, 5).blueOpensAt } },
+    ]),
+    ["2ª rodada de 2027 · março: A rodada deve iniciar antes do ponto azul."]
+  )
+  assert.deepEqual(
+    programProblems(existing, [{ rankingId: 1, referenceMonth: "2027-03", dates: shiftRoundDates(feb, -10) }]),
+    ["2ª rodada de 2027 · março: A rodada não pode abrir antes da anterior."]
+  )
+  // Duas iguais no mesmo envio também.
+  assert.deepEqual(
+    programProblems([], [
+      { rankingId: 2, referenceMonth: "2027-03", dates: march },
+      { rankingId: 2, referenceMonth: "2027-03", dates: march },
+    ]),
+    ["Já existe a 1ª rodada de 2027 · março nesta categoria."]
+  )
+  // Outra categoria não conta.
+  assert.deepEqual(programProblems(existing, [{ rankingId: 2, referenceMonth: "2027-02", dates: feb }]), [])
+  assert.deepEqual(programProblems(existing, [{ rankingId: 1, referenceMonth: "2027-03", dates: march }]), [])
+})
+
+test("editar datas: estender e empurrar as seguintes", () => {
+  const rounds = [
+    round(1, 1, "2026-11", "closed", shiftRoundDates(feb, -90)),
+    round(2, 1, "2027-02", "open"),
+    round(3, 1, "2027-03", "draft", march),
+    round(4, 1, "2027-04", "draft", shiftRoundDates(march, 31)),
+  ]
+  const longer = { ...feb, closesAt: shiftRoundDates(feb, 6).closesAt }
+  const pushed = planEdit(rounds, 2, longer, true)
+  assert.equal(pushed.problem, null)
+  assert.equal(pushed.days, 6)
+  assert.deepEqual(
+    pushed.updates.map((item) => item.id),
+    [2, 3, 4]
+  )
+  assert.equal(pushed.updates[1].dates.opensAt.getTime(), shiftRoundDates(march, 6).opensAt.getTime())
+
+  const alone = planEdit(rounds, 2, longer, false)
+  assert.deepEqual(
+    alone.updates.map((item) => item.id),
+    [2]
+  )
+  assert.equal(planEdit(rounds, 1, feb, false).problem, "Rodada fechada não muda.")
+  assert.equal(
+    planEdit(rounds, 3, { ...march, opensAt: shiftRoundDates(feb, -1).opensAt }, false).problem,
+    "A rodada não pode abrir antes da anterior."
+  )
+  assert.equal(
+    planEdit(rounds, 2, { ...feb, opensAt: feb.blueClosesAt }, false).problem,
+    "A rodada deve iniciar antes do ponto azul."
   )
 })

@@ -6,76 +6,77 @@ import { monthKeyFromValue } from "@/lib/date"
 import { db } from "@/lib/db"
 import { adminRoundsListData } from "@/lib/domain/admin-rounds-list"
 import { getAllowedRankingIds } from "@/lib/domain/collaborator-access"
-import { hasStaffAccess } from "@/lib/domain/permissions"
-import { newRoundDefaultWindows } from "@/lib/domain/round-defaults"
+import { hasAdminAccess, hasStaffAccess } from "@/lib/domain/permissions"
+import { ensureRoundsOpened } from "@/lib/domain/round-auto-open"
+import {
+  parseRoundDatesInput,
+  roundDateColumns,
+  roundDatesInputSchema,
+} from "@/lib/domain/round-dates-input"
+import {
+  lockCategory,
+  openDueRounds,
+  roundRowColumns,
+  toScheduleRoundForEdit,
+  type RoundRow,
+} from "@/lib/domain/round-lifecycle"
+import { monthLabel, programProblems, type RoundDates } from "@/lib/domain/round-schedule"
 
-const createSchema = z.object({
-  title: z.string().min(3).max(150),
-  reference_month: z.string().regex(/^\d{4}-\d{2}$/),
-  ranking_id: z.number().int().positive().optional().nullable(),
+// Admin → Rodadas (spec 2026-12-04-rodadas-independentes-design.md).
+// GET: a lista (equipe; colaborador vê as categorias dele).
+// POST: "Programar rodadas" — várias rodadas de uma categoria ou de todas as
+// categorias ativas, de uma vez, tudo ou nada (só admin).
+
+const programSchema = z.object({
+  ranking_id: z.union([z.number().int().positive(), z.literal("all")]),
+  rounds: z
+    .array(roundDatesInputSchema.extend({ reference_month: z.string().regex(/^\d{4}-\d{2}$/) }))
+    .min(1)
+    .max(12),
 })
 
 export async function GET() {
   const session = await getSessionFromCookies()
   if (!session) {
-    return NextResponse.json(
-      { ok: false, message: "Não autorizado." },
-      { status: 401 }
-    )
+    return NextResponse.json({ ok: false, message: "Não autorizado." }, { status: 401 })
   }
-
   if (!hasStaffAccess(session)) {
-    return NextResponse.json(
-      { ok: false, message: "Acesso restrito." },
-      { status: 403 }
-    )
+    return NextResponse.json({ ok: false, message: "Acesso restrito." }, { status: 403 })
   }
 
   const allowedRankingIds = await getAllowedRankingIds(session)
   if (allowedRankingIds !== null && allowedRankingIds.length === 0) {
     return NextResponse.json({
       ok: true,
-      data: adminRoundsListData([], { role: session.role, allowedRankingIds }),
+      data: adminRoundsListData([], { role: session.role, allowedRankingIds }, new Date()),
     })
   }
 
+  // Abre a programada cuja data chegou antes de mostrar a lista (R5).
+  await ensureRoundsOpened()
   const rounds = await db.rounds.findMany({
-    include: { rankings: true },
-    where:
-      allowedRankingIds === null
-        ? undefined
-        : {
-            ranking_id: {
-              in: allowedRankingIds,
-            },
-          },
+    include: { rankings: { select: { id: true, name: true } } },
+    where: allowedRankingIds === null ? undefined : { ranking_id: { in: allowedRankingIds } },
     orderBy: [{ reference_month: "desc" }, { id: "desc" }],
   })
 
   return NextResponse.json({
     ok: true,
-    data: adminRoundsListData(rounds, { role: session.role, allowedRankingIds }),
+    data: adminRoundsListData(rounds, { role: session.role, allowedRankingIds }, new Date()),
   })
 }
 
 export async function POST(request: Request) {
   const session = await getSessionFromCookies()
   if (!session) {
-    return NextResponse.json(
-      { ok: false, message: "Não autorizado." },
-      { status: 401 }
-    )
+    return NextResponse.json({ ok: false, message: "Não autorizado." }, { status: 401 })
   }
-
-  if (!hasStaffAccess(session)) {
-    return NextResponse.json(
-      { ok: false, message: "Acesso restrito." },
-      { status: 403 }
-    )
+  if (!hasAdminAccess(session)) {
+    return NextResponse.json({ ok: false, message: "Só o admin programa rodadas." }, { status: 403 })
   }
 
   const body = await request.json().catch(() => null)
-  const parsed = createSchema.safeParse(body)
+  const parsed = programSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(
       { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
@@ -83,49 +84,70 @@ export async function POST(request: Request) {
     )
   }
 
-  const allowedRankingIds = await getAllowedRankingIds(session)
-  if (allowedRankingIds !== null) {
-    const requestedRankingId = parsed.data.ranking_id
-    if (!requestedRankingId) {
+  const incomingRows: Array<{ referenceMonth: string; dates: RoundDates }> = []
+  for (const row of parsed.data.rounds) {
+    const dates = parseRoundDatesInput(row)
+    if (!dates || Number.isNaN(monthKeyFromValue(row.reference_month).getTime())) {
       return NextResponse.json(
-        { ok: false, message: "Colaborador precisa selecionar um ranking." },
-        { status: 403 }
+        { ok: false, message: `Datas inválidas em ${monthLabel(row.reference_month)}.` },
+        { status: 400 }
       )
     }
-    if (!allowedRankingIds.includes(requestedRankingId)) {
-      return NextResponse.json(
-        { ok: false, message: "Sem permissão para este ranking." },
-        { status: 403 }
+    incomingRows.push({ referenceMonth: row.reference_month, dates })
+  }
+
+  const targets =
+    parsed.data.ranking_id === "all"
+      ? await db.rankings.findMany({ where: { is_active: true }, select: { id: true, name: true }, orderBy: { id: "asc" } })
+      : await db.rankings.findMany({ where: { id: parsed.data.ranking_id }, select: { id: true, name: true } })
+  if (!targets.length) {
+    return NextResponse.json({ ok: false, message: "Categoria não encontrada." }, { status: 404 })
+  }
+  const many = parsed.data.ranking_id === "all"
+  const actorId = Number(session.userId) || null
+
+  const result = await db.$transaction(async (tx) => {
+    const problems: string[] = []
+    for (const target of targets) {
+      await lockCategory(tx, target.id)
+      const existing = (await tx.rounds.findMany({
+        where: { ranking_id: target.id },
+        select: roundRowColumns,
+      })) as RoundRow[]
+      const found = programProblems(
+        existing.map((row) => toScheduleRoundForEdit(row, target.id)),
+        incomingRows.map((row) => ({ rankingId: target.id, ...row }))
       )
+      problems.push(...found.map((text) => (many ? `${target.name}: ${text}` : text)))
     }
-  }
-
-  const monthKey = monthKeyFromValue(parsed.data.reference_month)
-  if (Number.isNaN(monthKey.getTime())) {
-    return NextResponse.json(
-      { ok: false, message: "Mês de referência inválido." },
-      { status: 400 }
-    )
-  }
-
-  // Janelas padrão no horário de Brasília (03/12/2026).
-  const windows = newRoundDefaultWindows(parsed.data.reference_month)
-
-  const created = await db.rounds.create({
-    data: {
-      title: parsed.data.title.trim(),
-      reference_month: monthKey,
-      ranking_id: parsed.data.ranking_id ?? null,
-      round_opens_at: windows.roundOpensAt,
-      blue_point_opens_at: windows.blueStart,
-      blue_point_closes_at: windows.blueEnd,
-      open_challenges_at: windows.openStart,
-      open_challenges_end_at: windows.openEnd,
-      matches_deadline: windows.deadline,
-      status: "open",
-      updated_by: Number(session.userId),
-    },
+    if (problems.length) return { problems, created: 0 }
+    let created = 0
+    for (const target of targets) {
+      for (const row of incomingRows) {
+        await tx.rounds.create({
+          data: {
+            title: `Rodada de ${monthLabel(row.referenceMonth)}`,
+            reference_month: monthKeyFromValue(row.referenceMonth),
+            ranking_id: target.id,
+            ...roundDateColumns(row.dates),
+            status: "draft",
+            updated_by: actorId,
+          },
+        })
+        created += 1
+      }
+    }
+    return { problems, created }
   })
 
-  return NextResponse.json({ ok: true, data: { id: created.id } }, { status: 201 })
+  if (result.problems.length) {
+    return NextResponse.json({ ok: false, message: result.problems.join("\n") }, { status: 422 })
+  }
+
+  // Programada com a data de abrir já passada abre agora, se puder (R5).
+  const opened = await openDueRounds(new Date(), targets.map((target) => target.id))
+  return NextResponse.json(
+    { ok: true, data: { created: result.created, opened: opened.opened.length } },
+    { status: 201 }
+  )
 }

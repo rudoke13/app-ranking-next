@@ -915,6 +915,9 @@ export default function AdminUsuariosPage() {
         subtitle="Gerencie acessos e permissoes"
         action={
           <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline">
+              <Link href="/admin/rodadas">Rodadas</Link>
+            </Button>
             {viewerRole === "admin" ? (
               <Button asChild variant="outline">
                 <Link href="/admin/notificacoes">Notificações</Link>

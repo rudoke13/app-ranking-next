@@ -24,6 +24,28 @@ export type ScheduleRound = {
   dates: RoundDates
 }
 
+// Datas de uma linha de `rounds`. Rodadas antigas podem não ter abertura,
+// fim do ponto azul ou fim dos livres: valem as datas seguintes.
+export type RoundDateColumns = {
+  round_opens_at: Date | null
+  blue_point_opens_at: Date
+  blue_point_closes_at: Date | null
+  open_challenges_at: Date
+  open_challenges_end_at: Date | null
+  matches_deadline: Date
+}
+
+export function datesFromRoundRow(row: RoundDateColumns): RoundDates {
+  return {
+    opensAt: row.round_opens_at ?? row.blue_point_opens_at,
+    blueOpensAt: row.blue_point_opens_at,
+    blueClosesAt: row.blue_point_closes_at ?? row.open_challenges_at,
+    freeOpensAt: row.open_challenges_at,
+    freeClosesAt: row.open_challenges_end_at ?? row.matches_deadline,
+    closesAt: row.matches_deadline,
+  }
+}
+
 const MONTHS = [
   "janeiro",
   "fevereiro",
@@ -254,4 +276,90 @@ export function closeAllProblem(
     .map((item) => closeBlockReason({ rankingName: item.name, saved: item.saved, changedAfterSave: [] }))
     .filter((reason): reason is string => Boolean(reason))
   return unsaved.length ? unsaved.join("\n") : null
+}
+
+const ORDER_PROBLEM = "A rodada não pode abrir antes da anterior."
+
+type Dated = { id?: number; referenceMonth: string; dates: RoundDates }
+
+// Pares seguidos da categoria (pela ordem do mês) em que a de depois abre antes
+// (ou junto) da anterior. Só conta par em que uma das duas mudou.
+const orderBreaks = <T extends Dated>(list: T[], changed: (item: T) => boolean): T[] => {
+  const sorted = [...list].sort((a, b) => a.referenceMonth.localeCompare(b.referenceMonth))
+  const breaks: T[] = []
+  for (let index = 1; index < sorted.length; index++) {
+    const before = sorted[index - 1]
+    const after = sorted[index]
+    if (!changed(before) && !changed(after)) continue
+    if (after.dates.opensAt.getTime() <= before.dates.opensAt.getTime()) breaks.push(after)
+  }
+  return breaks
+}
+
+// "Programar rodadas" (R13): valida as novas contra as que já existem.
+export function programProblems(
+  existing: ScheduleRound[],
+  incoming: Array<{ rankingId: number; referenceMonth: string; dates: RoundDates }>
+): string[] {
+  const monthsOf = (rankingId: number) => [
+    ...existing.filter((item) => item.rankingId === rankingId).map((item) => item.referenceMonth),
+    ...incoming.filter((item) => item.rankingId === rankingId).map((item) => item.referenceMonth),
+  ]
+  const labelOf = (rankingId: number, month: string) =>
+    roundLabel(roundNumber(monthsOf(rankingId), month), month)
+
+  const problems: string[] = []
+  const seen = new Set<string>()
+  for (const item of incoming) {
+    const key = `${item.rankingId}:${item.referenceMonth}`
+    const label = labelOf(item.rankingId, item.referenceMonth)
+    const repeated =
+      seen.has(key) ||
+      existing.some((round) => round.rankingId === item.rankingId && round.referenceMonth === item.referenceMonth)
+    seen.add(key)
+    if (repeated) {
+      const text = `Já existe a ${label} nesta categoria.`
+      if (!problems.includes(text)) problems.push(text)
+      continue
+    }
+    const datesProblem = roundDatesProblem(item.dates)
+    if (datesProblem) problems.push(`${label}: ${datesProblem}`)
+  }
+  if (problems.length) return problems
+
+  for (const rankingId of new Set(incoming.map((item) => item.rankingId))) {
+    const list = [
+      ...existing.filter((item) => item.rankingId === rankingId).map((item) => ({ ...item, isNew: false })),
+      ...incoming.filter((item) => item.rankingId === rankingId).map((item) => ({ ...item, isNew: true })),
+    ]
+    for (const item of orderBreaks(list, (entry) => entry.isNew)) {
+      problems.push(`${labelOf(rankingId, item.referenceMonth)}: ${ORDER_PROBLEM}`)
+    }
+  }
+  return problems
+}
+
+// "Editar datas" (R6 e R12): a rodada (programada ou aberta) com as datas novas
+// e, se pedido, as programadas seguintes empurradas pela mudança do encerramento.
+export function planEdit(
+  rounds: ScheduleRound[],
+  roundId: number,
+  dates: RoundDates,
+  cascade: boolean
+): { problem: string | null; updates: Array<{ id: number; dates: RoundDates }>; days: number } {
+  const target = rounds.find((item) => item.id === roundId)
+  if (!target) return { problem: "Rodada não encontrada.", updates: [], days: 0 }
+  if (target.status === "closed") return { problem: "Rodada fechada não muda.", updates: [], days: 0 }
+  const datesProblem = roundDatesProblem(dates)
+  if (datesProblem) return { problem: datesProblem, updates: [], days: 0 }
+
+  const days = Math.round((dates.closesAt.getTime() - target.dates.closesAt.getTime()) / DAY_MS)
+  const following = cascade && days !== 0 ? cascadeShift(rounds, roundId, days) : []
+  const updates = [{ id: roundId, dates }, ...following]
+  const changed = new Map(updates.map((item) => [item.id, item.dates]))
+  const category = rounds
+    .filter((item) => item.rankingId === target.rankingId)
+    .map((item) => ({ ...item, dates: changed.get(item.id) ?? item.dates }))
+  const problem = orderBreaks(category, (item) => changed.has(item.id)).length ? ORDER_PROBLEM : null
+  return { problem, updates: problem ? [] : updates, days }
 }

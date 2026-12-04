@@ -18,6 +18,7 @@ import { db } from "@/lib/db"
 import { canManageRanking } from "@/lib/domain/collaborator-access"
 import { isMonthSaved } from "@/lib/domain/round-actions"
 import { ensureRoundsOpened } from "@/lib/domain/round-auto-open"
+import { roundLabelsFor, roundStateFor } from "@/lib/domain/round-lifecycle"
 import {
   bluePointUsersOfMonth,
   estimatedSourceMonth,
@@ -851,6 +852,10 @@ export async function GET(
         estimated: estimatedRows.length > 0,
       },
       currentMonth: openMonthValue ?? requestedMonthValue,
+      // Rodada aberta e próxima programada (painel do admin) e o nome de cada
+      // mês de rodada ("1ª rodada de 2027 · fevereiro").
+      roundState: await roundStateFor(ranking.id, now),
+      roundLabels: Object.fromEntries(await roundLabelsFor(ranking.id)),
       months,
       estimatedMonths: pastMonthOptions
         .filter((option) => option.estimated)

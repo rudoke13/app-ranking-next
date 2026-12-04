@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client"
 
 import { db } from "@/lib/db"
 import {
+  datesFromRoundRow,
   manualOpenProblem,
   planOpenings,
   roundLabel,
@@ -27,7 +28,7 @@ export type OpenRound = {
   closesAt: Date | null
 }
 
-type RoundRow = {
+export type RoundRow = {
   id: number
   ranking_id: number | null
   reference_month: Date
@@ -70,14 +71,7 @@ const toScheduleRound = (row: RoundRow): ScheduleRound | null => {
     rankingId: row.ranking_id,
     referenceMonth: monthValueOfKey(row.reference_month),
     status: row.status,
-    dates: {
-      opensAt: row.round_opens_at ?? row.blue_point_opens_at,
-      blueOpensAt: row.blue_point_opens_at,
-      blueClosesAt: row.blue_point_closes_at ?? row.open_challenges_at,
-      freeOpensAt: row.open_challenges_at,
-      freeClosesAt: row.open_challenges_end_at ?? row.matches_deadline,
-      closesAt: row.matches_deadline,
-    },
+    dates: datesFromRoundRow(row),
   }
 }
 
@@ -122,8 +116,22 @@ export async function findOpenRound(rankingId: number): Promise<OpenRound | null
   return general ? toOpenRound(general) : null
 }
 
-const lockCategory = (tx: Prisma.TransactionClient, rankingId: number) =>
+// Trava por categoria para abrir, programar e editar rodadas.
+export const lockCategory = (tx: Prisma.TransactionClient, rankingId: number) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(CAST(${ROUND_OPEN_LOCK_NAMESPACE} AS integer), CAST(${rankingId} AS integer))`
+
+// Rodadas da categoria no formato das regras puras (todas, para número e ordem).
+export function toScheduleRoundForEdit(row: RoundRow, rankingKey: number): ScheduleRound {
+  return {
+    id: row.id,
+    rankingId: rankingKey,
+    referenceMonth: monthValueOfKey(row.reference_month),
+    status: row.status,
+    dates: datesFromRoundRow(row),
+  }
+}
+
+export const roundRowColumns = roundRowSelect
 
 const categoryRounds = (tx: Prisma.TransactionClient, rankingId: number) =>
   tx.rounds.findMany({

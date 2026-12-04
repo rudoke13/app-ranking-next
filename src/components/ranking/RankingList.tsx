@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/select"
 import { apiGet, apiPatch, apiPost, type ApiResult } from "@/lib/http"
 import { prefetchApiGet } from "@/lib/http-prefetch"
-import { formatMonthYearPt, shiftMonthValue } from "@/lib/date"
+import { formatMonthYearPt } from "@/lib/date"
 import { accessApplies } from "@/lib/domain/access-rules"
 import { pickInitialRankingId } from "@/lib/domain/dashboard-categories"
 import { splitPreviewRows } from "@/lib/domain/month-flow"
@@ -63,6 +63,7 @@ import {
   type ChallengeViewer,
 } from "@/lib/domain/challenge-eligibility"
 import { savedMonthBlockReason } from "@/lib/domain/challenge-month"
+import { formatRoundMoment } from "@/lib/domain/round-schedule"
 import { challengeStatusLine } from "@/lib/ui/challenge-reason"
 import { windowOpensLabel } from "@/lib/ui/window-label"
 import { useDialog } from "@/components/app/DialogProvider"
@@ -143,6 +144,18 @@ type PlayersResponse = {
   ranking: RankingItem
   month: { value: string; label: string; saved?: boolean; isPast?: boolean; estimated?: boolean }
   currentMonth?: string
+  // Rodada aberta e próxima programada da categoria; nome de cada mês de rodada.
+  roundState?: {
+    open: { id: number; referenceMonth: string; label: string } | null
+    next: {
+      id: number
+      referenceMonth: string
+      label: string
+      opensAt: string
+      state: "programada" | "esperando" | "atrasada"
+    } | null
+  }
+  roundLabels?: Record<string, string>
   months?: string[]
   estimatedMonths?: string[]
   accessThreshold: number | null
@@ -184,7 +197,6 @@ const formatAdminIssues = (issues: unknown) => {
   return lines.join("\n")
 }
 
-const nextMonthValue = (value: string) => shiftMonthValue(value, 1)
 const isUnauthorizedMessage = (message: string) =>
   /nao autorizado|não autorizado|unauthorized/i.test(message)
 
@@ -681,7 +693,6 @@ export default function RankingList() {
   const [draggingId, setDraggingId] = useState<number | null>(null)
   const [adminMonth, setAdminMonth] = useState("")
   const [highlightedUserId, setHighlightedUserId] = useState<number | null>(null)
-  const [nextRoundMonth, setNextRoundMonth] = useState("")
   const [adminActionError, setAdminActionError] = useState<string | null>(null)
   const [adminActionSuccess, setAdminActionSuccess] = useState<string | null>(null)
   const [adminActionLoading, setAdminActionLoading] = useState<
@@ -720,7 +731,6 @@ export default function RankingList() {
     setAdminActionSuccess(null)
     setAdminActionLoading(null)
     setAdminMonth("")
-    setNextRoundMonth("")
     setRolloverAll(false)
     setSelectedPlayerId(null)
     setHistoryModalOpen(false)
@@ -1011,7 +1021,10 @@ export default function RankingList() {
   // Item 2.3: mês passado é só consulta (sem Desafiar e sem contagem).
   const isPastMonth = Boolean(playersData?.month?.isPast)
   const canRestore = Boolean(selectedAdminMonth) && isOpenMonthSelected
-  const canCloseMonth = Boolean(selectedAdminMonth) && isOpenMonthSelected
+  // Fechar rodada: só a rodada aberta da categoria (não abre a próxima).
+  const openRoundMonth = playersData?.roundState?.open?.referenceMonth ?? null
+  const canCloseMonth = Boolean(openRoundMonth) && selectedAdminMonth === openRoundMonth
+  const nextRound = playersData?.roundState?.next ?? null
   // Fluxo do mês: Atualizar (prévia) → Salvar → ajustes manuais → Fechar mes.
   const monthSaved = Boolean(playersData?.month?.saved)
   // Mesma trava do servidor: com o mês salvo, só o admin ainda cria desafio.
@@ -1247,28 +1260,6 @@ export default function RankingList() {
     }
     return options
   }, [playersData, adminMonth, allowedMax])
-
-  const closeTargetOptions = useMemo(() => {
-    if (!selectedAdminMonth) return []
-    const options: Array<{ value: string; label: string }> = []
-    let cursor = nextMonthValue(selectedAdminMonth)
-    for (let index = 0; index < 12; index += 1) {
-      options.push({ value: cursor, label: formatMonthYearPt(cursor) })
-      cursor = nextMonthValue(cursor)
-    }
-    return options
-  }, [selectedAdminMonth])
-
-  useEffect(() => {
-    if (!selectedAdminMonth) return
-    const defaultNext = nextMonthValue(selectedAdminMonth)
-    setNextRoundMonth((current) => {
-      if (!current || current <= selectedAdminMonth) {
-        return defaultNext
-      }
-      return current
-    })
-  }, [selectedAdminMonth])
 
   const refreshPlayers = useCallback(async (
     rankingId?: number,
@@ -1577,17 +1568,13 @@ export default function RankingList() {
     if (!playersData) return
     const month = selectedAdminMonth
     if (!month) {
-      setAdminActionError("Informe o mês de referência.")
+      setAdminActionError("Escolha a rodada.")
       return
     }
     if (action === "restore" && !canRestore) {
       setAdminActionError(
-        "Restaurar só está disponível para o mês aberto."
+        "Restaurar só está disponível para a rodada aberta."
       )
-      return
-    }
-    if (action === "rollover" && !nextRoundMonth) {
-      setAdminActionError("Informe o mês que deve abrir a nova rodada.")
       return
     }
 
@@ -1595,9 +1582,9 @@ export default function RankingList() {
 
     if (action === "rollover" && includeAll) {
       const confirmed = await dialog.confirm({
-        title: "Abrir rodadas de todas as categorias?",
+        title: "Fechar a rodada de todas as categorias?",
         description:
-          "Isso vai fechar e abrir rodadas de TODAS as categorias. Deseja continuar?",
+          "Isso fecha a rodada aberta de TODAS as categorias. A próxima rodada programada de cada uma abre na data dela. Deseja continuar?",
         confirmLabel: "Continuar",
         destructive: true,
       })
@@ -1606,9 +1593,9 @@ export default function RankingList() {
 
     if (action === "restore") {
       const confirmed = await dialog.confirm({
-        title: "Restaurar o ranking do mês?",
+        title: "Restaurar o ranking da rodada?",
         description:
-          "Volta o ranking do início do mês e apaga o resultado salvo. Os W.O. automáticos continuam gravados nos desafios.",
+          "Volta o ranking do início da rodada e apaga o resultado salvo. Os W.O. automáticos continuam gravados nos desafios.",
         confirmLabel: "Restaurar",
         destructive: true,
       })
@@ -1619,11 +1606,10 @@ export default function RankingList() {
     setAdminActionError(null)
     setAdminActionSuccess(null)
 
-    const payload: { referenceMonth: string; targetMonth?: string; includeAll?: boolean } = {
+    const payload: { referenceMonth: string; includeAll?: boolean } = {
       referenceMonth: month,
     }
     if (action === "rollover") {
-      payload.targetMonth = nextRoundMonth
       payload.includeAll = includeAll
     }
 
@@ -1654,14 +1640,18 @@ export default function RankingList() {
     }
     setMonthPreview(null)
     if (action === "rollover") {
-      const nextMonth = nextRoundMonth || nextMonthValue(month)
-      setAdminMonth(nextMonth)
-      await refreshPlayers(playersData.ranking.id, nextMonth, { bypassCache: true })
+      // Mostra a rodada que abriu; se nenhuma abriu, continua na que fechou.
+      setAdminMonth("")
+      const fresh = await refreshPlayers(playersData.ranking.id, "", { bypassCache: true })
+      if (!fresh?.roundState?.open) {
+        setAdminMonth(month)
+        await refreshPlayers(playersData.ranking.id, month, { bypassCache: true })
+      }
     } else {
       await refreshPlayers(playersData.ranking.id, month, { bypassCache: true })
     }
     setAdminActionLoading(null)
-  }, [canManageAll, canRestore, dialog, nextRoundMonth, playersData, refreshPlayers, rolloverAll, selectedAdminMonth])
+  }, [canManageAll, canRestore, dialog, playersData, refreshPlayers, rolloverAll, selectedAdminMonth])
 
   const handleSaveMonth = useCallback(async () => {
     if (!playersData || !visiblePreview) return
@@ -2067,23 +2057,19 @@ export default function RankingList() {
                       Administração da rodada
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Programe datas e mantenha o ranking atualizado.
+                      Programe as rodadas e mantenha o ranking atualizado.
                     </p>
                   </div>
                   {canManageAll ? (
                     <Button asChild size="sm" variant="outline">
-                      <Link
-                        href={`/admin/config?rankingId=${playersData.ranking.id}`}
-                      >
-                        Programar datas
-                      </Link>
+                      <Link href="/admin/rodadas">Programar rodadas</Link>
                     </Button>
                   ) : null}
                 </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(220px,_2fr)_auto] sm:items-end">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-2">
-                      <Label htmlFor="admin-month">Mês referência</Label>
+                      <Label htmlFor="admin-month">Rodada</Label>
                       <Select
                         value={selectedAdminMonth}
                         onValueChange={setAdminMonth}
@@ -2094,39 +2080,44 @@ export default function RankingList() {
                         <SelectContent>
                           {monthOptions.map((option) => (
                             <SelectItem key={option.value} value={option.value}>
-                              {option.label}
+                              {playersData.roundLabels?.[option.value] ?? option.label}
+                              {option.value === openRoundMonth ? " (aberta)" : ""}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="next-round-month">Abrir rodada em</Label>
-                      <Select
-                        value={nextRoundMonth}
-                        onValueChange={setNextRoundMonth}
-                        disabled={!closeTargetOptions.length || !canCloseMonth}
-                      >
-                        <SelectTrigger id="next-round-month">
-                          <SelectValue placeholder="Selecione" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {closeTargetOptions.length ? (
-                            closeTargetOptions.map((option) => (
-                              <SelectItem
-                                key={option.value}
-                                value={option.value}
-                              >
-                                {option.label}
-                              </SelectItem>
-                            ))
-                          ) : (
-                            <SelectItem key="empty" value="empty" disabled>
-                              Sem opções
-                            </SelectItem>
-                          )}
-                        </SelectContent>
-                      </Select>
+                    <div className="text-xs text-muted-foreground sm:self-end sm:pb-2">
+                      {nextRound ? (
+                        <p>
+                          Próxima: {nextRound.label}
+                          {nextRound.state === "programada"
+                            ? `, abre em ${formatRoundMoment(new Date(nextRound.opensAt))}`
+                            : nextRound.state === "esperando"
+                              ? `, abre quando esta fechar (era ${formatRoundMoment(new Date(nextRound.opensAt))})`
+                              : " está atrasada: o ponto azul já passou."}
+                          {nextRound.state === "atrasada" && canManageAll ? (
+                            <>
+                              {" "}
+                              <Link href="/admin/rodadas" className="font-medium text-primary underline">
+                                Ajustar datas
+                              </Link>
+                            </>
+                          ) : null}
+                        </p>
+                      ) : (
+                        <p>
+                          Nenhuma rodada programada
+                          {canManageAll ? (
+                            <>
+                              {" · "}
+                              <Link href="/admin/rodadas" className="font-medium text-primary underline">
+                                Programar
+                              </Link>
+                            </>
+                          ) : null}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="space-y-2">
@@ -2168,7 +2159,7 @@ export default function RankingList() {
                     >
                       {adminActionLoading === "rollover"
                         ? "Fechando..."
-                        : "Fechar mês"}
+                        : "Fechar rodada"}
                     </Button>
                     <Button
                       size="sm"
@@ -2199,8 +2190,8 @@ export default function RankingList() {
                 {isOpenMonthSelected && !visiblePreview ? (
                   <p className="mt-2 text-xs text-muted-foreground">
                     {monthSaved
-                      ? "Ranking do mês salvo. Ajuste a ordem no Modo edição se precisar e depois feche o mês."
-                      : "Use Atualizar ranking para ver a prévia e depois Salvar. Fechar mês libera depois do Salvar."}
+                      ? "Ranking da rodada salvo. Ajuste a ordem no Modo edição se precisar e depois feche a rodada."
+                      : "Use Atualizar ranking para ver a prévia e depois Salvar. Fechar rodada libera depois do Salvar."}
                   </p>
                 ) : null}
                 {visiblePreview && previewSplit ? (
