@@ -54,6 +54,7 @@ import { cn } from "@/lib/utils"
 import { playerCardClassName, rankingRowActions, rankingRowTone } from "@/lib/ui/ranking-card-class"
 import {
   canChallengeNow,
+  challengeBlockReason,
   challengeTypeAllowed,
   showChallengeTo,
   type ChallengePhase,
@@ -332,6 +333,8 @@ type ActivePlayerCardView = {
   showAdminEdit: boolean
   cardClassName: string
   monthChange: MonthChangeBadge | null
+  // Item 4.2: por que não dá para desafiar este jogador (null quando dá).
+  reasonFor: ((windowLabel: string | null) => string | null) | null
 }
 
 const RankingCategoryCard = memo(function RankingCategoryCard({
@@ -395,6 +398,8 @@ type RankingPlayerCardProps = {
   isDragging: boolean
   isActionLoading: boolean
   countdownText: string
+  reasonText: string | null
+  onToggleReason: (playerId: number) => void
   onOpenHistory: (playerId: number) => void
   onChallenge: (playerId: number) => void
   onOpenEdit: (player: PlayerItem) => void
@@ -415,6 +420,8 @@ const RankingPlayerCard = memo(
     isDragging,
     isActionLoading,
     countdownText,
+    reasonText,
+    onToggleReason,
     onOpenHistory,
     onChallenge,
     onOpenEdit,
@@ -446,6 +453,12 @@ const RankingPlayerCard = memo(
         onDragEnd={onDragEnd}
         aria-grabbed={editing && isDragging}
         data-ranking-user={row.player.userId}
+        onClick={(event) => {
+          // Item 4.2: tocar na linha mostra o motivo; botões e links seguem o seu.
+          if (editing || !row.reasonFor) return
+          if ((event.target as HTMLElement).closest("button, a, input, select")) return
+          onToggleReason(row.player.userId)
+        }}
       >
         <CardContent className="flex items-start justify-between gap-2 px-3 sm:items-center sm:gap-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-4">
@@ -578,11 +591,21 @@ const RankingPlayerCard = memo(
                 <Button
                   className={cn(
                     "h-10 w-10 px-0 text-[11px] sm:h-9 sm:w-auto sm:px-4 sm:text-sm",
-                    challengeButtonClassName
+                    challengeButtonClassName,
+                    row.challengeDisabled && !row.challengeClaimed && row.reasonFor
+                      ? "opacity-50"
+                      : undefined
                   )}
-                  disabled={row.challengeDisabled || isActionLoading}
+                  // Apagado com motivo: recebe o toque para mostrar o motivo (item 4.2).
+                  disabled={isActionLoading || (row.challengeDisabled && !row.reasonFor)}
+                  aria-disabled={row.challengeDisabled || undefined}
+                  aria-expanded={row.challengeDisabled && row.reasonFor ? Boolean(reasonText) : undefined}
                   onClick={(event) => {
                     event.stopPropagation()
+                    if (row.challengeDisabled) {
+                      if (row.reasonFor) onToggleReason(row.player.userId)
+                      return
+                    }
                     onChallenge(row.player.userId)
                   }}
                   aria-label={row.challengeClaimed ? "Jogador já desafiado" : "Desafiar"}
@@ -611,6 +634,14 @@ const RankingPlayerCard = memo(
             </div>
           ) : null}
         </CardContent>
+        {reasonText ? (
+          <p
+            className="mx-3 -mt-4 rounded-md border bg-muted px-3 py-2 text-xs text-foreground sm:mx-6 sm:-mt-3"
+            aria-live="polite"
+          >
+            <span className="font-semibold">Por que não dá para desafiar:</span> {reasonText}
+          </p>
+        ) : null}
       </Card>
     )
   },
@@ -621,13 +652,20 @@ const RankingPlayerCard = memo(
     prev.editing === next.editing &&
     prev.isDragging === next.isDragging &&
     prev.isActionLoading === next.isActionLoading &&
-    prev.countdownText === next.countdownText
+    prev.countdownText === next.countdownText &&
+    prev.reasonText === next.reasonText &&
+    prev.onToggleReason === next.onToggleReason
 )
 
 export default function RankingList() {
   const [rankings, setRankings] = useState<RankingItem[]>([])
   const [selectedId, setSelectedId] = useState<string>("")
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null)
+  // Item 4.2: linha com o motivo de não poder desafiar aberto.
+  const [reasonUserId, setReasonUserId] = useState<number | null>(null)
+  const handleToggleReason = useCallback((playerId: number) => {
+    setReasonUserId((current) => (current === playerId ? null : playerId))
+  }, [])
   const [playersData, setPlayersData] = useState<PlayersResponse | null>(null)
   const [historyModalOpen, setHistoryModalOpen] = useState(false)
   const [loadingRankings, setLoadingRankings] = useState(true)
@@ -1020,6 +1058,9 @@ export default function RankingList() {
   })
   const viewerIsSuspended = Boolean(viewerEntry?.isSuspended)
   const viewerHasChallenge = Boolean(viewerEntry?.summary)
+  // Item 4.2: o motivo de não poder desafiar só aparece para quem está na
+  // categoria (na lista ou em licença).
+  const viewerListed = Boolean(viewerEntry)
   const viewerChallengeTargetId =
     optimisticChallengeTargetId ?? playersData?.viewerChallengeTargetId ?? null
   const maxUp = playersData?.maxPositionsUp ?? 10
@@ -1757,6 +1798,12 @@ export default function RankingList() {
         !targetHasChallenge &&
         !viewerCanChallengeNow
       const rowTone = rankingRowTone({ index, isBluePoint: player.isBluePoint })
+      // Item 4.2: só para quem está na lista desta categoria, no mês aberto.
+      const reasonFor =
+        showChallenge && viewerListed && !canChallenge && player.userId !== viewer.userId
+          ? (windowLabel: string | null) =>
+              challengeBlockReason(viewer, { ...target, name: player.firstName }, rules, windowLabel)
+          : null
 
       return {
         player,
@@ -1773,6 +1820,7 @@ export default function RankingList() {
         showAdminEdit: rowActions.adminEdit,
         cardClassName: rowTone,
         monthChange: isPastMonth ? monthChangeBadge(player.monthChange) : null,
+        reasonFor,
       } satisfies ActivePlayerCardView
     })
   }, [
@@ -1788,6 +1836,7 @@ export default function RankingList() {
     viewerHasChallenge,
     viewerIsAccess,
     viewerIsBlue,
+    viewerListed,
     viewerBlueCanChallengeInOpen,
     viewerIsSuspended,
     viewerChallengeTargetId,
@@ -1807,6 +1856,12 @@ export default function RankingList() {
           isDragging={draggingId === row.player.userId}
           isActionLoading={actionLoading === row.player.userId}
           countdownText={row.showCountdown ? countdownText : ""}
+          reasonText={
+            reasonUserId === row.player.userId && row.reasonFor
+              ? row.reasonFor(countdownText || null)
+              : null
+          }
+          onToggleReason={handleToggleReason}
           onOpenHistory={handleSelectPlayer}
           onChallenge={handleChallenge}
           onOpenEdit={openEditModal}
@@ -1821,6 +1876,8 @@ export default function RankingList() {
     [
       actionLoading,
       activePlayerViews,
+      reasonUserId,
+      handleToggleReason,
       countdownText,
       draggingId,
       editing,

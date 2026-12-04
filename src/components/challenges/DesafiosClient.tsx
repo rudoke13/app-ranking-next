@@ -28,6 +28,11 @@ import {
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { apiGet, apiPost } from "@/lib/http"
+import {
+  onlyMineEmptyText,
+  summaryCards,
+  visibleChallenges,
+} from "@/lib/ui/challenge-summary"
 import { prefetchApiGet } from "@/lib/http-prefetch"
 import {
   consumeRankingVisibilityRefreshMarker,
@@ -40,7 +45,6 @@ import {
   markChallengesUpdated,
   readChallengesRefreshMarker,
 } from "@/lib/preferences/challenge-refresh-client"
-import { resolveChallengeWinner } from "@/lib/challenges/result"
 import { pickDefaultChallengeMonth } from "@/lib/ui/challenge-months"
 import {
   formatMonthYearInAppTz,
@@ -154,6 +158,15 @@ const defaultMonthFor = (
   )
 }
 
+// Item 4.1: ícone e cor de cada cartão de resumo.
+const metricIcons = { games: Swords, pending: Clock, wins: Trophy, losses: CircleX } as const
+const metricIconClass = {
+  games: "text-primary",
+  pending: "text-warning",
+  wins: "text-success",
+  losses: "text-destructive",
+} as const
+
 const DESAFIOS_CACHE_TTL_MS = 30_000
 const MAX_CHALLENGES_CACHE_ENTRIES = 120
 const MAX_RANKING_PLAYERS_CACHE_ENTRIES = 80
@@ -257,6 +270,8 @@ export default function DesafiosClient() {
   const [createPlayersLoading, setCreatePlayersLoading] = useState(false)
   const [monthOptions, setMonthOptions] = useState<MonthOption[]>([])
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+  // Item 4.1: o jogador começa vendo só os desafios dele.
+  const [onlyMine, setOnlyMine] = useState(true)
   const [visibilityRefreshToken, setVisibilityRefreshToken] = useState(0)
   const initializedRef = useRef(false)
   const lastVisibilityMarkerRef = useRef<string | null>(null)
@@ -306,36 +321,20 @@ export default function DesafiosClient() {
     [createPlayers]
   )
 
-  const challengeMetrics = useMemo(() => {
-    let games = 0
-    let wins = 0
-    let losses = 0
-    let pending = 0
-
-    deferredChallenges.forEach((challenge) => {
-      if (challenge.status === "scheduled" || challenge.status === "accepted") {
-        pending += 1
-      }
-      if (challenge.status !== "completed") return
-      games += 1
-      const winner = resolveChallengeWinner({
-        winner: challenge.winner,
-        challengerGames: challenge.challengerGames,
-        challengedGames: challenge.challengedGames,
-        challengerWalkover: challenge.challengerWalkover,
-        challengedWalkover: challenge.challengedWalkover,
-      })
-      if (!winner) return
-
-      if (winner === "challenger") {
-        wins += 1
-      } else if (winner === "challenged") {
-        losses += 1
-      }
-    })
-
-    return { games, wins, losses, pending }
-  }, [deferredChallenges])
+  // Item 4.1: cartões do jogador (os números dele) ou do clube (admin).
+  const metricCards = useMemo(
+    () => summaryCards(deferredChallenges, isAdmin ? "club" : "mine"),
+    [deferredChallenges, isAdmin]
+  )
+  const showOnlyMine = !isAdmin && onlyMine
+  const listedChallenges = useMemo(
+    () => visibleChallenges(deferredChallenges, showOnlyMine),
+    [deferredChallenges, showOnlyMine]
+  )
+  const mineCount = useMemo(
+    () => deferredChallenges.filter((challenge) => challenge.isViewerChallenge).length,
+    [deferredChallenges]
+  )
 
   useEffect(() => {
     filtersRef.current = {
@@ -625,7 +624,7 @@ export default function DesafiosClient() {
 
   const challengeCards = useMemo(
     () =>
-      [...deferredChallenges]
+      [...listedChallenges]
         .sort((a, b) => {
           if (a.isViewerChallenge === b.isViewerChallenge) return 0
           return a.isViewerChallenge ? -1 : 1
@@ -645,7 +644,7 @@ export default function DesafiosClient() {
           }
         />
       )),
-    [deferredChallenges, handleChallengeActionComplete, isAdmin]
+    [listedChallenges, handleChallengeActionComplete, isAdmin]
   )
 
   useEffect(() => {
@@ -1364,6 +1363,36 @@ export default function DesafiosClient() {
         </div>
       ) : null}
 
+      {!isAdmin ? (
+        <div
+          className="grid grid-cols-2 gap-1 rounded-lg border bg-card p-1"
+          role="group"
+          aria-label="Quais desafios mostrar"
+        >
+          {[
+            { value: true, label: `Só os meus (${mineCount})` },
+            { value: false, label: `Todos (${deferredChallenges.length})` },
+          ].map((option) => {
+            const active = onlyMine === option.value
+            return (
+              <button
+                key={option.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setOnlyMine(option.value)}
+                className={
+                  active
+                    ? "rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"
+                    : "rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted"
+                }
+              >
+                {option.label}
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+
       {refreshing ? (
         <p className="text-xs text-muted-foreground">Atualizando desafios...</p>
       ) : null}
@@ -1375,56 +1404,19 @@ export default function DesafiosClient() {
               <Skeleton key={`challenge-metric-${index}`} className="h-24 w-full" />
             ))
           ) : (
-            <>
-              <div className="rounded-lg border bg-muted/50 p-4">
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                  <span>Jogos</span>
-                  <Swords className="size-4 text-primary" />
+            metricCards.map((card) => {
+              const Icon = metricIcons[card.key]
+              return (
+                <div key={card.key} className="rounded-lg border bg-muted/50 p-4">
+                  <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+                    <span>{card.label}</span>
+                    <Icon className={`size-4 shrink-0 ${metricIconClass[card.key]}`} />
+                  </div>
+                  <p className="mt-2 text-2xl font-semibold">{card.value}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{card.hint}</p>
                 </div>
-                <p className="mt-2 text-2xl font-semibold">
-                  {challengeMetrics.games}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Concluídos no filtro
-                </p>
-              </div>
-              <div className="rounded-lg border bg-muted/50 p-4">
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                  <span>Pendentes</span>
-                  <Clock className="size-4 text-warning" />
-                </div>
-                <p className="mt-2 text-2xl font-semibold">
-                  {challengeMetrics.pending}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Desafios marcados
-                </p>
-              </div>
-              <div className="rounded-lg border bg-muted/50 p-4">
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                  <span>Vitórias</span>
-                  <Trophy className="size-4 text-success" />
-                </div>
-                <p className="mt-2 text-2xl font-semibold">
-                  {challengeMetrics.wins}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Resultados confirmados
-                </p>
-              </div>
-              <div className="rounded-lg border bg-muted/50 p-4">
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                  <span>Derrotas</span>
-                  <CircleX className="size-4 text-destructive" />
-                </div>
-                <p className="mt-2 text-2xl font-semibold">
-                  {challengeMetrics.losses}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Resultados confirmados
-                </p>
-              </div>
-            </>
+              )
+            })
           )}
         </CardContent>
       </Card>
@@ -1440,10 +1432,17 @@ export default function DesafiosClient() {
           title="Não foi possível carregar os desafios"
           description={error}
         />
-      ) : deferredChallenges.length ? (
+      ) : listedChallenges.length ? (
         <div className="space-y-4">
           {challengeCards}
         </div>
+      ) : showOnlyMine && deferredChallenges.length ? (
+        <EmptyState
+          {...onlyMineEmptyText(
+            months.find((month) => month.value === monthFilter)?.label ?? monthFilter
+          )}
+          icon={<Swords className="size-5" />}
+        />
       ) : (
         <EmptyState
           title="Nenhum desafio encontrado"
