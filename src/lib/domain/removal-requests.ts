@@ -1,4 +1,5 @@
 import { db } from "@/lib/db"
+import { diffPositions, logAction, readPositions } from "@/lib/domain/admin-log"
 import { removeRankingMembership } from "@/lib/domain/memberships"
 import { createNotification } from "@/lib/domain/notifications"
 
@@ -199,9 +200,20 @@ export async function approveRemovalRequest(
       },
     })
     if (updated.count === 0) return false
+    const positionsBefore = await readPositions(tx, [request.ranking_id])
     await removeRankingMembership(tx, {
       userId: request.user_id,
       rankingId: request.ranking_id,
+    })
+    const positions = diffPositions(positionsBefore, await readPositions(tx, [request.ranking_id]))
+    const own = positions.find((row) => row.userId === request.user_id)
+    await logAction(tx, {
+      action: "removal_approved",
+      actorId: adminId,
+      rankingId: request.ranking_id,
+      targetUserId: request.user_id,
+      details: own?.from != null ? { from: own.from } : undefined,
+      positions,
     })
     return true
   })
@@ -237,13 +249,24 @@ export async function rejectRemovalRequest(
   })
   const rankingName = ranking?.name ?? "o ranking"
 
-  const updated = await db.ranking_removal_requests.updateMany({
-    where: { id: requestId, status: "pending" },
-    data: {
-      status: "rejected",
-      resolved_by: adminId,
-      resolved_at: new Date(),
-    },
+  const updated = await db.$transaction(async (tx) => {
+    const changed = await tx.ranking_removal_requests.updateMany({
+      where: { id: requestId, status: "pending" },
+      data: {
+        status: "rejected",
+        resolved_by: adminId,
+        resolved_at: new Date(),
+      },
+    })
+    if (changed.count) {
+      await logAction(tx, {
+        action: "removal_rejected",
+        actorId: adminId,
+        rankingId: request.ranking_id,
+        targetUserId: request.user_id,
+      })
+    }
+    return changed
   })
   if (updated.count === 0) {
     return { ok: false, code: "not_pending" }

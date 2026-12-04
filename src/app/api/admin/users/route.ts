@@ -9,6 +9,7 @@ import {
   validateNewPassword,
 } from "@/lib/auth/password-policy"
 import { db } from "@/lib/db"
+import { logAction } from "@/lib/domain/admin-log"
 import { accessOnJoin } from "@/lib/domain/access"
 import { getAllowedRankingIds } from "@/lib/domain/collaborator-access"
 import { hasStaffAccess } from "@/lib/domain/permissions"
@@ -306,6 +307,26 @@ export async function POST(request: Request) {
             user_id: user.id,
           })),
           skipDuplicates: true,
+        })
+      }
+
+      // Registro (spec 2026-12-04-historico-acoes): cadastro e entrada em cada
+      // categoria, no fim da lista (ninguém mais muda de posição).
+      const actorId = Number(session.userId) || null
+      await logAction(tx, {
+        action: "user_created",
+        actorId,
+        targetUserId: user.id,
+        rankingIds: createdMemberships.map((row) => row.ranking_id),
+      })
+      for (const row of createdMemberships) {
+        await logAction(tx, {
+          action: "member_added",
+          actorId,
+          rankingId: row.ranking_id,
+          targetUserId: user.id,
+          details: { to: row.position },
+          positions: [{ rankingId: row.ranking_id, userId: user.id, from: null, to: row.position }],
         })
       }
 

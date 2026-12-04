@@ -12,6 +12,8 @@ import { db } from "@/lib/db"
 import { accessOnJoin, accessToggleBlockReason } from "@/lib/domain/access"
 import { getAllowedRankingIds } from "@/lib/domain/collaborator-access"
 import { removeRankingMembership } from "@/lib/domain/memberships"
+import { POSITION_EDIT_REFUSED_MESSAGE, readPositions } from "@/lib/domain/admin-log"
+import { logUserPatch, readUserState } from "@/lib/domain/user-patch-log"
 import { hasStaffAccess } from "@/lib/domain/permissions"
 
 type MembershipUpdate = {
@@ -216,6 +218,14 @@ export async function PATCH(
     return NextResponse.json(
       { ok: false, message: "Dados inválidos.", issues: parsed.error.flatten() },
       { status: 400 }
+    )
+  }
+  // R5 (spec 2026-12-04-historico-acoes): mexer na posição na mão só pela
+  // Ordenação manual, que pede o motivo. Nenhuma tela manda este campo.
+  if (parsed.data.membership?.position !== undefined) {
+    return NextResponse.json(
+      { ok: false, message: POSITION_EDIT_REFUSED_MESSAGE },
+      { status: 422 }
     )
   }
 
@@ -515,6 +525,7 @@ export async function PATCH(
   }
 
   const hasMembershipIntent = Boolean(membershipInput)
+  const actorId = Number(session.userId) || null
   if (
     Object.keys(updates).length === 0 &&
     uniquePlayerRankingIds === null &&
@@ -541,14 +552,27 @@ export async function PATCH(
 
   try {
     if (hasSimpleUserUpdateOnly) {
-      const updatedUser = await db.users.update({
-        where: { id: userId },
-        data: updates,
-        include: {
-          ranking_memberships: {
-            select: { id: true, ranking_id: true },
+      const updatedUser = await db.$transaction(async (tx) => {
+        const before = await readUserState(tx, userId)
+        const positionsBefore = await readPositions(tx, [])
+        const user = await tx.users.update({
+          where: { id: userId },
+          data: updates,
+          include: {
+            ranking_memberships: {
+              select: { id: true, ranking_id: true },
+            },
           },
-        },
+        })
+        await logUserPatch(tx, {
+          actorId: actorId,
+          userId,
+          before,
+          positionsBefore,
+          rankingScope: [],
+          opts: { tempPassword: wantsPassword, movedFrom: null },
+        })
+        return user
       })
       // Só depois da escrita efetivada (ver session.ts).
       if (revokesSessions) clearSessionTokenCache(userId)
@@ -566,6 +590,20 @@ export async function PATCH(
     }
 
     const result = await db.$transaction(async (tx) => {
+      // Registro (spec 2026-12-04-historico-acoes): estado e posições antes.
+      const before = await readUserState(tx, userId)
+      const rankingScope = Array.from(
+        new Set(
+          [
+            ...before.memberships.map((row) => row.rankingId),
+            moveToRankingId,
+            membershipInput?.ranking_id,
+            ...(uniquePlayerRankingIds ?? []),
+          ].filter((value): value is number => typeof value === "number")
+        )
+      )
+      const positionsBefore = await readPositions(tx, rankingScope)
+      let movedFromRankingId: number | null = null
       let updatedUser = existing
       if (Object.keys(updates).length > 0) {
         updatedUser = await tx.users.update({
@@ -677,10 +715,29 @@ export async function PATCH(
                 ? Boolean(membershipUpdates.is_suspended)
                 : Boolean(membership.is_suspended)
 
+            // R6 (spec 2026-12-04-historico-acoes): quem estava abaixo na
+            // categoria antiga sobe 1, como na saída; na nova, entra no fim.
+            if (!membership.is_suspended && membership.position && membership.position > 0) {
+              await tx.ranking_memberships.updateMany({
+                where: {
+                  ranking_id: membership.ranking_id,
+                  NOT: { is_suspended: true },
+                  id: { not: membership.id },
+                  position: { gt: membership.position },
+                },
+                data: { position: { decrement: 1 } },
+              })
+            }
+            const targetMax = await tx.ranking_memberships.aggregate({
+              where: { ranking_id: moveToRankingId },
+              _max: { position: true },
+            })
+            movedFromRankingId = membership.ranking_id
+
             membershipUpdates = {
               ...membershipUpdates,
               ranking_id: moveToRankingId,
-              position: null,
+              position: (targetMax._max.position ?? 0) + 1,
               is_blue_point: false,
               // R10 (02/12/2026): quem muda de categoria entra na nova como quem
               // e cadastrado: com acesso, se nao jogou nela nos ultimos 6 meses.
@@ -769,10 +826,9 @@ export async function PATCH(
           .filter((membership) => !desiredRankingSet.has(membership.ranking_id))
           .map((membership) => membership.id)
 
-        if (membershipIdsToDelete.length) {
-          await tx.ranking_memberships.deleteMany({
-            where: { id: { in: membershipIdsToDelete } },
-          })
+        // R6: sair pela lista de categorias fecha o buraco, como a saída.
+        for (const membershipId of membershipIdsToDelete) {
+          await removeRankingMembership(tx, { userId, membershipId })
         }
 
         const rankingIdsToCreate = uniquePlayerRankingIds.filter(
@@ -867,6 +923,15 @@ export async function PATCH(
           where: { user_id: userId },
         })
       }
+
+      await logUserPatch(tx, {
+        actorId,
+        userId,
+        before,
+        positionsBefore,
+        rankingScope,
+        opts: { tempPassword: wantsPassword, movedFrom: movedFromRankingId, active: activeInput },
+      })
 
       return { updatedUser, updatedMembership, removedMembership }
     })
