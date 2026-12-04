@@ -1,7 +1,10 @@
+import { Prisma } from "@prisma/client"
 import { NextResponse } from "next/server"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
+import { hasStaffAccess } from "@/lib/domain/permissions"
+import { viewerOpenMonth } from "@/lib/ui/challenge-months"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -32,24 +35,9 @@ type MonthsPayload = {
   monthsWithChallenges: string[]
 }
 
-type MonthsCacheEntry = {
-  cachedAt: number
-  data: MonthsPayload
-}
-
-const MONTHS_CACHE_TTL_MS = 0
-let monthsCache: MonthsCacheEntry | null = null
-let monthsInFlight: Promise<MonthsPayload> | null = null
-
-const readMonthsCache = () => {
-  if (MONTHS_CACHE_TTL_MS <= 0) return null
-  if (!monthsCache) return null
-  if (Date.now() - monthsCache.cachedAt > MONTHS_CACHE_TTL_MS) {
-    monthsCache = null
-    return null
-  }
-  return monthsCache.data
-}
+// Pedido em andamento por quem está vendo: o jogador recebe o mês das
+// categorias dele (item 4.1), então a resposta não pode ir para outra pessoa.
+const monthsInFlight = new Map<string, Promise<MonthsPayload>>()
 
 export async function GET(request: Request) {
   const session = await getSessionFromCookies()
@@ -65,20 +53,31 @@ export async function GET(request: Request) {
   const forceFresh =
     freshParam === "1" || freshParam === "true" || freshParam === "yes"
 
-  if (!forceFresh) {
-    const cached = readMonthsCache()
-    if (cached) {
-      return jsonResponse({ ok: true, data: cached })
-    }
+  const isStaff = hasStaffAccess(session)
+  const scope = isStaff ? "staff" : `user:${session.userId}`
 
-    if (monthsInFlight) {
-      const data = await monthsInFlight
+  if (!forceFresh) {
+    const pending = monthsInFlight.get(scope)
+    if (pending) {
+      const data = await pending
       return jsonResponse({ ok: true, data })
     }
   }
 
   const loadMonths = async (): Promise<MonthsPayload> => {
-    const [rounds, challenges, openRound, challengeMonths] = await Promise.all([
+    // Jogador: só as categorias dele (staff: todas).
+    const rankingIds = isStaff
+      ? null
+      : (
+          await db.ranking_memberships.findMany({
+            where: { user_id: Number(session.userId) },
+            select: { ranking_id: true },
+          })
+        ).map((membership) => membership.ranking_id)
+    const rankingFilter =
+      rankingIds === null ? Prisma.empty : Prisma.sql`AND ranking_id = ANY(${rankingIds}::int[])`
+
+    const [rounds, challenges, openRounds, challengeMonths] = await Promise.all([
       db.rounds.findMany({
         distinct: ["reference_month"],
         select: { reference_month: true },
@@ -99,15 +98,14 @@ export async function GET(request: Request) {
         ORDER BY month_start DESC
         LIMIT 24
       `,
-      db.rounds.findFirst({
+      db.rounds.findMany({
         where: { status: "open" },
-        select: { reference_month: true },
-        orderBy: { reference_month: "desc" },
+        select: { ranking_id: true, reference_month: true },
       }),
       db.$queryRaw<Array<{ month: string }>>`
         SELECT DISTINCT to_char(scheduled_for AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM') AS month
         FROM challenges
-        WHERE scheduled_for IS NOT NULL AND status <> 'cancelled'
+        WHERE scheduled_for IS NOT NULL AND status <> 'cancelled' ${rankingFilter}
         ORDER BY month DESC
         LIMIT 24
       `,
@@ -125,9 +123,13 @@ export async function GET(request: Request) {
       monthSet.add(monthValueFromDateOnly(challenge.month_start))
     })
 
-    const currentMonth = openRound?.reference_month
-      ? monthValueFromDateOnly(openRound.reference_month)
-      : null
+    const currentMonth = viewerOpenMonth(
+      openRounds.map((round) => ({
+        rankingId: round.ranking_id,
+        referenceMonth: monthValueFromDateOnly(round.reference_month),
+      })),
+      rankingIds
+    )
 
     if (currentMonth) {
       monthSet.add(currentMonth)
@@ -146,20 +148,13 @@ export async function GET(request: Request) {
 
   const inFlight = loadMonths()
   if (!forceFresh) {
-    monthsInFlight = inFlight
+    monthsInFlight.set(scope, inFlight)
   }
   const payload = await inFlight.finally(() => {
-    if (monthsInFlight === inFlight) {
-      monthsInFlight = null
+    if (monthsInFlight.get(scope) === inFlight) {
+      monthsInFlight.delete(scope)
     }
   })
-
-  if (MONTHS_CACHE_TTL_MS > 0) {
-    monthsCache = {
-      cachedAt: Date.now(),
-      data: payload,
-    }
-  }
 
   return jsonResponse({ ok: true, data: payload })
 }
