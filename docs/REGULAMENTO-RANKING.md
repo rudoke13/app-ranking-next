@@ -17,7 +17,7 @@ Versão de 02/12/2026, confirmada pelo responsável do ranking.
 ## 2. A rodada
 
 1. Cada rodada tem um **período próprio**, da abertura ao encerramento, com três janelas, nesta ordem:
-   - a **janela do ponto azul**, em que só desafia quem tem ponto azul;
+   - a **janela do ponto azul**, em que só desafia quem tem ponto azul (o desafio de volta da licença, criado pelo app, também vale nela; veja 7.10);
    - os **desafios livres**, em que qualquer jogador desafia;
    - o **prazo dos jogos**.
 2. **O desafio pertence à rodada que estava aberta quando ele foi criado**, para sempre. Remarcar ou lançar o resultado depois não muda a rodada. Exemplo: a rodada de fevereiro vai de 28/01 a 28/02; um jogo marcado para 29/01 conta em fevereiro.
@@ -29,7 +29,7 @@ Versão de 02/12/2026, confirmada pelo responsável do ranking.
 ## 3. Criar, cancelar e remarcar um desafio
 
 1. O desafio vale automaticamente depois de 5 minutos. Não existe aceite nem recusa.
-2. O desafiante pode **cancelar em até 5 minutos**. Depois disso, só o admin cancela.
+2. O desafiante pode **cancelar em até 5 minutos**. Depois disso, só o admin cancela. O desafio de volta da licença (7.10) só o admin cancela.
 3. Os jogadores só lançam o resultado **depois de 5 minutos** da criação. O admin pode a qualquer momento.
 4. O jogador pode remarcar **dentro do período da rodada** (da abertura ao encerramento). Fora disso, só o admin. A rodada do desafio não muda com a data.
 
@@ -131,6 +131,19 @@ Quem foi desafiado e perdeu termina sempre atrás de quem o venceu, a não ser q
 - Os ativos ficam numerados de 1 até o último, **sem buracos**.
 - O suspenso guarda a posição de volta.
 - Um jogo já feito contra alguém que depois foi suspenso continua valendo para o adversário.
+
+### 7.10. Volta da licença
+
+- Quem está de licença marca a volta pelo app, no Início, e escolhe:
+  - **voltar 1 posição abaixo** de onde saiu (saiu em 12º, volta em 13º); ou
+  - **voltar desafiando** quem estiver na posição de onde saiu.
+- A volta acontece na **abertura da próxima rodada** da categoria, antes de qualquer jogo. Até lá, dá para desistir.
+- No desafio de volta, o app cria o jogo sozinho, com data a combinar. Ele vale também na janela do ponto azul, e só o admin cancela. O adversário fica com esse jogo na rodada, mesmo que tenha ponto azul ou desafio de acesso.
+- Quem volta e **vence** fica com a posição do adversário, e o adversário desce 1.
+- Quem volta e **perde**, no placar ou por W.O., **não cai** por essa derrota: continua 1 abaixo de onde saiu e só muda pela oscilação dos outros resultados.
+- **W.O. duplo** no desafio de volta, inclusive o jogo sem resultado no fechamento: quem volta não cai pelo jogo, e o adversário cai 1, como em qualquer W.O. duplo.
+- O W.O. no desafio de volta conta para a penalidade de W.O. (7.8).
+- Duas voltas para a mesma posição na mesma abertura: fica na frente quem marcou antes, e o outro entra logo abaixo, sem desafio de volta. Também fica sem desafio de volta quem tem logo acima alguém que também voltou nessa abertura ou que já tem jogo na rodada.
 
 ## 8. Como o admin fecha a rodada
 

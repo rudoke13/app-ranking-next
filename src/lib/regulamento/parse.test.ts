@@ -40,12 +40,25 @@ test("item numerado com sub-itens não quebra a lista", () => {
   assert.equal(list.items[1].children.length, 0)
 })
 
-test("subitens 7.1 a 7.9 viram subtítulos", () => {
+test("subitens 7.1 a 7.10 viram subtítulos", () => {
   const subheadings = section(7).blocks.filter((block) => block.type === "subheading")
   assert.deepEqual(
     subheadings.map((block) => (block.type === "subheading" ? block.id : "")),
-    Array.from({ length: 9 }, (_, index) => `item-7-${index + 1}`)
+    Array.from({ length: 10 }, (_, index) => `item-7-${index + 1}`)
   )
+})
+
+// Volta da licença (spec 2026-12-04-volta-licenca-design.md, R9): o link
+// "7.10" do "Por que mudou?" aponta para cá.
+test("7.10 Volta da licença: quem volta e perde o desafio de volta não cai", () => {
+  const blocks = section(7).blocks
+  const at = blocks.findIndex((block) => block.type === "subheading" && block.id === "item-7-10")
+  assert.ok(at >= 0)
+  const heading = blocks[at]
+  assert.equal(heading.type === "subheading" ? heading.text : "", "7.10. Volta da licença")
+  const body = JSON.stringify(blocks.slice(at + 1))
+  assert.match(body, /não cai/)
+  assert.match(body, /abertura da próxima rodada/)
 })
 
 test("jogador não vê as seções 8 e 10; admin e colaborador veem tudo", () => {
