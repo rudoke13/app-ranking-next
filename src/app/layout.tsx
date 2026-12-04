@@ -1,9 +1,9 @@
-import type { Metadata, Viewport } from "next"
+import type { Metadata } from "next"
 import Script from "next/script"
 import "./globals.css"
 
 import { getAppBranding } from "@/lib/branding"
-import { THEME_BAR_COLORS } from "@/lib/ui/theme-colors"
+import { THEME_BAR_COLORS, THEME_BAR_META_ID } from "@/lib/ui/theme-colors"
 
 export async function generateMetadata(): Promise<Metadata> {
   const branding = await getAppBranding()
@@ -23,11 +23,6 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export const viewport: Viewport = {
-  // O app abre no modo escuro; o script abaixo e o botão de tema acertam a cor.
-  themeColor: THEME_BAR_COLORS.dark,
-}
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -43,8 +38,15 @@ export default function RootLayout({
         } else {
           document.documentElement.classList.remove("dark");
         }
-        var bar = document.querySelector('meta[name="theme-color"]');
-        if (bar) bar.setAttribute("content", theme === "dark" ? "${THEME_BAR_COLORS.dark}" : "${THEME_BAR_COLORS.light}");
+        // Barra do navegador: tag do próprio app (ver setThemeBarMeta).
+        var bar = document.getElementById("${THEME_BAR_META_ID}");
+        if (!bar) {
+          bar = document.createElement("meta");
+          bar.id = "${THEME_BAR_META_ID}";
+          bar.setAttribute("name", "theme-color");
+          document.head.appendChild(bar);
+        }
+        bar.setAttribute("content", theme === "dark" ? "${THEME_BAR_COLORS.dark}" : "${THEME_BAR_COLORS.light}");
       } catch (e) {}
     })();
   `

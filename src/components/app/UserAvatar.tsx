@@ -36,7 +36,7 @@ export default function UserAvatar({
   return (
     <div
       className={cn(
-        "relative flex items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xs font-semibold text-primary",
+        "relative flex items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xs font-semibold text-secondary-foreground dark:text-primary",
         className
       )}
       style={{ width: sizeValue, height: sizeValue }}

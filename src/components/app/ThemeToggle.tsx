@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { Moon, Sun } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { themeBarColor, type ThemeMode } from "@/lib/ui/theme-colors"
+import { setThemeBarMeta, type ThemeMode } from "@/lib/ui/theme-colors"
 
 const getStoredTheme = (): ThemeMode => {
   if (typeof window === "undefined") return "dark"
@@ -16,7 +16,7 @@ const applyTheme = (theme: ThemeMode) => {
   if (typeof document === "undefined") return
   document.documentElement.classList.toggle("dark", theme === "dark")
   // Barra do navegador no celular acompanha o tema do app
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeBarColor(theme))
+  setThemeBarMeta(document, theme)
   window.localStorage.setItem("theme", theme)
 }
 

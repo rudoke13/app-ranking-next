@@ -12,6 +12,21 @@ export function themeBarColor(theme: ThemeMode): string {
   return THEME_BAR_COLORS[theme]
 }
 
+// A <meta name="theme-color"> é do próprio app (este id). A que viria do
+// `viewport` do Next o React recria a cada troca de tela, com a cor fixa.
+export const THEME_BAR_META_ID = "app-theme-color"
+
+export function setThemeBarMeta(doc: Document, theme: ThemeMode) {
+  let meta = doc.getElementById(THEME_BAR_META_ID)
+  if (!meta) {
+    meta = doc.createElement("meta")
+    meta.id = THEME_BAR_META_ID
+    meta.setAttribute("name", "theme-color")
+    doc.head.appendChild(meta)
+  }
+  meta.setAttribute("content", themeBarColor(theme))
+}
+
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((index) => {
     const value = parseInt(hex.slice(index, index + 2), 16) / 255

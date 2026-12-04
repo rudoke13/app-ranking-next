@@ -77,3 +77,50 @@ test("cabeçalho e barra de baixo usam a cor do tema no escuro, sem cor fixa", (
     assert.doesNotMatch(source, /dark:bg-\[#/, file)
   }
 })
+
+// Revisão final das cores.
+const source = (file: string) => readFileSync(join(process.cwd(), file), "utf8")
+
+// Mistura a cor `top` com opacidade `alpha` sobre `base` (#rrggbb).
+const blend = (top: string, alpha: number, base: string) =>
+  "#" +
+  [1, 3, 5]
+    .map((index) => {
+      const value =
+        alpha * parseInt(top.slice(index, index + 2), 16) +
+        (1 - alpha) * parseInt(base.slice(index, index + 2), 16)
+      return Math.round(value).toString(16).padStart(2, "0")
+    })
+    .join("")
+
+test("barra do navegador: tag do próprio app, que o Next não recria ao trocar de tela", () => {
+  // A tag que vem do `viewport` do Next volta para a cor fixa a cada troca
+  // de tela; o app cria e atualiza a sua, pelo id.
+  const layout = source("src/app/layout.tsx")
+  assert.doesNotMatch(layout, /themeColor\s*:/)
+  assert.match(layout, /THEME_BAR_META_ID/)
+  assert.match(layout, /createElement\("meta"\)/)
+  const toggle = source("src/components/app/ThemeToggle.tsx")
+  assert.match(toggle, /setThemeBarMeta\(/)
+})
+
+test("barra de baixo no claro: rótulos brancos inteiros e item ativo numa caixa mais escura", () => {
+  const nav = source("src/components/app/BottomNav.tsx")
+  // sem rótulo branco transparente sobre o azul (#12799f): 3,15:1
+  assert.doesNotMatch(nav, /(^|[\s"])text-primary-foreground\/\d+/)
+  assert.match(nav, /bg-black\/15 text-primary-foreground/)
+  const white = light("primary-foreground")
+  assert.ok(contrastRatio(white, light("primary")) >= 4.5)
+  assert.ok(contrastRatio(white, blend("#000000", 0.15, light("primary"))) >= 4.5)
+})
+
+test("selo azul e iniciais do avatar no claro: azul escuro #0b5a78 sobre o fundo claro", () => {
+  const pill = source("src/components/app/StatPill.tsx")
+  assert.match(pill, /info: "[^"]*text-secondary-foreground dark:text-primary"/)
+  const avatar = source("src/components/app/UserAvatar.tsx")
+  assert.match(avatar, /text-secondary-foreground dark:text-primary/)
+  // fundo do selo: azul a 10% sobre o cartão claro
+  const pillBg = blend(light("primary"), 0.1, light("card"))
+  assert.ok(contrastRatio(light("secondary-foreground"), pillBg) >= 4.5)
+  assert.ok(contrastRatio(dark("primary"), blend(dark("primary"), 0.1, dark("card"))) >= 4.5)
+})

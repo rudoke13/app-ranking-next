@@ -38,8 +38,10 @@ export default function BottomNav({ role }: BottomNavProps) {
               className={cn(
                 "flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg px-2 py-2 text-xs font-medium transition-colors",
                 isActive
-                  ? "bg-primary-foreground/15 text-primary-foreground shadow-sm dark:bg-primary/15 dark:text-primary"
-                  : "text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
+                  ? // claro: caixa mais escura, rótulo branco (6:1); escuro: azul
+                    "bg-black/15 text-primary-foreground shadow-sm dark:bg-primary/15 dark:text-primary"
+                  : // branco inteiro: transparente ficava em 3,2:1 sobre o azul
+                    "text-primary-foreground hover:bg-primary-foreground/10 dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
               )}
             >
               <Icon className="size-5" />

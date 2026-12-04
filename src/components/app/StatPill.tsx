@@ -10,7 +10,7 @@ export type StatPillProps = {
 }
 
 const toneStyles: Record<StatPillTone, string> = {
-  info: "border-primary/20 bg-primary/10 text-primary",
+  info: "border-primary/20 bg-primary/10 text-secondary-foreground dark:text-primary",
   success: "border-success/20 bg-success/10 text-success",
   warning: "border-warning/30 bg-warning/15 text-warning",
   danger: "border-destructive/20 bg-destructive/10 text-destructive",
