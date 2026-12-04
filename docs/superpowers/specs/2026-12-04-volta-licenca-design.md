@@ -1,6 +1,6 @@
 # Volta da licença pelo próprio jogador
 
-Regra decidida pelo usuário em 03/12/2026: "Sua recomendação está boa", e "se ele perde esse desafio ele fica na posição atrás [...] ele não pode perder mais caso perca o jogo". O momento da volta foi confirmado em 04/12/2026 ("Isso mesmo"): a volta acontece sempre na abertura da próxima rodada.
+Regra decidida pelo usuário em 03/12/2026: "Sua recomendação está boa", e "se ele perde esse desafio ele fica na posição atrás [...] ele não pode perder mais caso perca o jogo". O momento da volta foi confirmado em 04/12/2026 ("Isso mesmo"): a volta acontece sempre na abertura da próxima rodada. As dúvidas da revisão (ponto azul e acesso do adversário; jogador inativado) foram respondidas em 04/12/2026: "Pode ser o A sua recomendação".
 
 ## Por quê
 
@@ -41,7 +41,7 @@ Regra decidida pelo usuário em 03/12/2026: "Sua recomendação está boa", e "s
 ### R1. Quem marca a volta
 
 - O próprio jogador, na categoria em que está de licença: `is_suspended = true` e `license_position` preenchida.
-- No app não existe conta "inativa" separada. "Inativo" em Admin → Usuários quer dizer que o jogador está de licença em todas as categorias, porque inativar coloca todas em licença. Quem está suspenso sem `license_position` (dado antigo) aparece como "inativo" no Dashboard e não pode marcar a volta.
+- No app não existe conta "inativa" separada. "Inativo" em Admin → Usuários quer dizer que o jogador está de licença em todas as categorias, porque inativar coloca todas em licença. **Quem foi inativado também pode marcar a volta sozinho** (decisão do usuário em 04/12: "Pode ser o A"). A equipe vê a volta marcada em Admin → Usuários e pode desfazer antes da abertura. Quem está suspenso sem `license_position` (dado antigo) aparece como "inativo" no Dashboard e não pode marcar a volta.
 - Cada categoria tem no máximo uma volta marcada por jogador.
 - Até a rodada abrir, ele pode desistir. Para trocar o jeito, desiste e marca de novo.
 - A volta marcada some se, antes da abertura, a equipe tirar a licença na mão (ou reativar o jogador), tirar o jogador da categoria ou trocá-lo de categoria.
@@ -81,6 +81,7 @@ Regra decidida pelo usuário em 03/12/2026: "Sua recomendação está boa", e "s
   - quem está logo acima também voltou nesta abertura, ou já tem jogo nesta rodada. Só acontece quando duas voltas caem encostadas.
 - **Durante a rodada:**
   - nenhum dos dois pode ter outro jogo nesta rodada, pela regra que já existe ("já tem desafio nesta rodada");
+  - **vale também quando o adversário tem ponto azul ou desafio de acesso** (decisão do usuário em 04/12: "Pode ser o A"). Ele não usa o ponto azul ou o acesso nessa rodada. O jogo conta como "foi desafiado" na regra do ponto azul, como qualquer desafio;
   - o jogo de volta vale mesmo na janela do ponto azul, porque é criado pelo app;
   - remarcar e lançar resultado funcionam como em qualquer desafio;
   - o jogador que volta não tem os 5 minutos para cancelar; só a equipe cancela;
