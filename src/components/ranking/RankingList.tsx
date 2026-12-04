@@ -64,6 +64,7 @@ import {
 } from "@/lib/domain/challenge-eligibility"
 import { savedMonthBlockReason } from "@/lib/domain/challenge-month"
 import { formatRoundMoment } from "@/lib/domain/round-schedule"
+import { noRoundText } from "@/lib/ui/no-round-text"
 import { challengeStatusLine } from "@/lib/ui/challenge-reason"
 import { windowOpensLabel } from "@/lib/ui/window-label"
 import { useDialog } from "@/components/app/DialogProvider"
@@ -1025,6 +1026,10 @@ export default function RankingList() {
   const openRoundMonth = playersData?.roundState?.open?.referenceMonth ?? null
   const canCloseMonth = Boolean(openRoundMonth) && selectedAdminMonth === openRoundMonth
   const nextRound = playersData?.roundState?.next ?? null
+  // Sem rodada aberta na categoria: posições de hoje, sem Desafiar (R9).
+  const hasOpenRound = Boolean(playersData?.roundState?.open)
+  const noRound =
+    playersData?.roundState && !hasOpenRound && !isPastMonth ? noRoundText(nextRound) : null
   // Fluxo do mês: Atualizar (prévia) → Salvar → ajustes manuais → Fechar mes.
   const monthSaved = Boolean(playersData?.month?.saved)
   // Mesma trava do servidor: com o mês salvo, só o admin ainda cria desafio.
@@ -1747,7 +1752,7 @@ export default function RankingList() {
         }
       }
 
-      const rowActions = rankingRowActions({ canManage, editing, isPastMonth })
+      const rowActions = rankingRowActions({ canManage, editing, isPastMonth, hasOpenRound })
       const showChallenge = rowActions.challenge
       // Regra compartilhada com as sugestões do Dashboard (challenge-eligibility.ts).
       const viewer: ChallengeViewer = {
@@ -1817,6 +1822,7 @@ export default function RankingList() {
     deferredActivePlayers,
     canManage,
     isPastMonth,
+    hasOpenRound,
     clientCanChallenge,
     editing,
     effectivePhase,
@@ -1922,17 +1928,25 @@ export default function RankingList() {
     return () => window.clearTimeout(timer)
   }, [highlightedUserId])
 
-  // Item 2.3: o jogador escolhe o mês atual ou um mês anterior.
+  // Item 2.3: o jogador escolhe a rodada atual ou uma anterior, pelo nome
+  // ("1ª rodada de 2027 · fevereiro"); sem rodada aberta, "Agora" são as
+  // posições de hoje.
   const playerMonthOptions = useMemo(() => {
     const estimated = new Set(playersData?.estimatedMonths ?? [])
-    return monthOptions.map((option) => ({
-      value: option.value,
-      label:
-        option.value === openMonthValue
-          ? `Atual (${monthSlashYear(option.value)})`
-          : `${monthSlashYear(option.value)}${estimated.has(option.value) ? " (estimado)" : ""}`,
-    }))
-  }, [monthOptions, openMonthValue, playersData?.estimatedMonths])
+    const labels = playersData?.roundLabels ?? {}
+    return monthOptions.map((option) => {
+      const name = labels[option.value] ?? monthSlashYear(option.value)
+      return {
+        value: option.value,
+        label:
+          option.value === openMonthValue
+            ? hasOpenRound
+              ? `${name} (atual)`
+              : "Agora (sem rodada aberta)"
+            : `${name}${estimated.has(option.value) ? " (estimado)" : ""}`,
+      }
+    })
+  }, [hasOpenRound, monthOptions, openMonthValue, playersData?.estimatedMonths, playersData?.roundLabels])
 
   if (loadingRankings) {
     return (
@@ -2199,7 +2213,9 @@ export default function RankingList() {
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                       <div>
                         <p className="text-sm font-semibold text-foreground">
-                          Previa de {formatMonthYearPt(visiblePreview.month)}
+                          {playersData.roundLabels?.[visiblePreview.month]
+                            ? `Prévia da ${playersData.roundLabels[visiblePreview.month]}`
+                            : `Previa de ${formatMonthYearPt(visiblePreview.month)}`}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           Nada foi gravado ainda. Confira e clique em Salvar.
@@ -2367,10 +2383,10 @@ export default function RankingList() {
             {!canManage && playerMonthOptions.length > 1 ? (
               <div className="flex items-center gap-2">
                 <Label htmlFor="player-month" className="shrink-0 text-sm">
-                  Mês
+                  Rodada
                 </Label>
                 <Select value={selectedAdminMonth} onValueChange={setAdminMonth}>
-                  <SelectTrigger id="player-month" className="w-full sm:w-64">
+                  <SelectTrigger id="player-month" className="w-full sm:w-80">
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
                   <SelectContent>
@@ -2384,12 +2400,23 @@ export default function RankingList() {
               </div>
             ) : null}
 
+            {noRound ? (
+              <div className="rounded-lg border bg-muted/40 px-3 py-2" role="status">
+                <p className="text-sm font-semibold text-foreground">{noRound.title}</p>
+                <p className="text-xs text-muted-foreground sm:text-sm">{noRound.description}</p>
+              </div>
+            ) : null}
+
             {isPastMonth && playersData.month ? (
               <p
                 className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs font-medium text-foreground sm:text-sm"
                 role="status"
               >
-                {pastMonthNotice(playersData.month.value, Boolean(playersData.month.estimated))}
+                {pastMonthNotice(
+                  playersData.month.value,
+                  Boolean(playersData.month.estimated),
+                  playersData.roundLabels?.[playersData.month.value]
+                )}
               </p>
             ) : null}
 

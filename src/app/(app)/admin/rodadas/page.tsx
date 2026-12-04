@@ -29,6 +29,7 @@ import {
   inputsToDates,
   inputsToPayload,
   itemDates,
+  lateSuggestion,
   periodText,
   roundSummary,
   takenMonths,
@@ -119,6 +120,8 @@ export default function AdminRodadasPage() {
     inputs: RoundDateInputs
     original: RoundDateInputs
     cascade: boolean
+    // Dias empurrados pela sugestão de rodada atrasada (R5); 0 sem sugestão.
+    suggestedDays: number
   } | null>(null)
   const [editSaving, setEditSaving] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
@@ -249,9 +252,19 @@ export default function AdminRodadasPage() {
     await load()
   }
 
-  const startEdit = (item: AdminRoundItem) => {
+  // "Ajustar datas e abrir" (atrasada): já vem com as datas empurradas pelo
+  // atraso e com as seguintes marcadas para empurrar junto (R5, R12).
+  const startEdit = (item: AdminRoundItem, suggest = false) => {
     const original = datesToInputs(itemDates(item))
-    setEditing({ id: item.id, inputs: original, original, cascade: false })
+    const suggestion = suggest ? lateSuggestion(item, new Date()) : null
+    const days = suggestion?.days ?? 0
+    setEditing({
+      id: item.id,
+      inputs: days && suggestion ? suggestion.inputs : original,
+      original,
+      cascade: days > 0,
+      suggestedDays: days,
+    })
     setEditError(null)
     setActionError(null)
   }
@@ -328,8 +341,9 @@ export default function AdminRodadasPage() {
         </p>
         {item.late ? (
           <p className="text-xs text-muted-foreground">
-            O ponto azul já passou. Ajuste as datas: ao salvar, a rodada abre se a data de abrir já
-            tiver chegado.
+            {editing.suggestedDays
+              ? `O ponto azul já passou: as datas abaixo vêm empurradas ${editing.suggestedDays} dia(s). Confira e salve; a rodada abre se a data de abrir já tiver chegado.`
+              : "O ponto azul já passou. Ajuste as datas: ao salvar, a rodada abre se a data de abrir já tiver chegado."}
           </p>
         ) : null}
         <DateFields
@@ -476,7 +490,7 @@ export default function AdminRodadasPage() {
                       <Link href="/ranking">Ir para o Ranking</Link>
                     </Button>
                   ) : isAdmin && item ? (
-                    <Button size="sm" variant="outline" onClick={() => startEdit(item)}>
+                    <Button size="sm" variant="outline" onClick={() => startEdit(item, true)}>
                       Ajustar datas e abrir
                     </Button>
                   ) : null}

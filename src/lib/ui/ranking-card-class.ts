@@ -28,9 +28,11 @@ export function rankingRowActions(input: {
   canManage: boolean
   editing: boolean
   isPastMonth: boolean
+  // Sem rodada aberta na categoria ninguém desafia (R9, rodadas independentes).
+  hasOpenRound: boolean
 }): { challenge: boolean; adminEdit: boolean } {
   const open = !input.editing && !input.isPastMonth
-  return { challenge: open, adminEdit: open && input.canManage }
+  return { challenge: open && input.hasOpenRound, adminEdit: open && input.canManage }
 }
 
 // Cor da linha do Ranking (bloco 5, spec 2026-12-03-cores-design.md): linhas

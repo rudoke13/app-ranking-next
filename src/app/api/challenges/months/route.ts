@@ -5,7 +5,7 @@ import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
 import { hasStaffAccess } from "@/lib/domain/permissions"
 import { ensureRoundsOpened } from "@/lib/domain/round-auto-open"
-import { viewerOpenMonth } from "@/lib/ui/challenge-months"
+import { challengeMonthLabels, viewerNextRound, viewerOpenMonth } from "@/lib/ui/challenge-months"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -34,6 +34,10 @@ type MonthsPayload = {
   // Meses (do agendamento, como no cálculo do ranking) com algum desafio não
   // cancelado: a tela abre no último deles enquanto a rodada aberta está vazia.
   monthsWithChallenges: string[]
+  // Nome curto de cada mês de rodada da lista ("1ª/2027 · fev").
+  labels: Record<string, string>
+  // Sem rodada aberta nas categorias de quem vê: a próxima programada (R9).
+  nextRound: { label: string; opensAt: string } | null
 }
 
 // Pedido em andamento por quem está vendo: o jogador recebe o mês das
@@ -80,7 +84,9 @@ export async function GET(request: Request) {
 
     // Abre a programada cuja data chegou antes de ler a rodada (R5).
     await ensureRoundsOpened()
-    const [rounds, challenges, openRounds, challengeMonths] = await Promise.all([
+    const viewerRounds =
+      rankingIds === null ? {} : { OR: [{ ranking_id: { in: rankingIds } }, { ranking_id: null }] }
+    const [rounds, challenges, openRounds, challengeMonths, roundMonthRows, drafts] = await Promise.all([
       // Rodadas programadas (ainda sem jogo) não entram na lista de meses.
       db.rounds.findMany({
         where: { status: { not: "draft" } },
@@ -109,7 +115,26 @@ export async function GET(request: Request) {
         ORDER BY month DESC
         LIMIT 24
       `,
+      // Meses de rodada de quem vê (programadas incluídas), para o número.
+      db.rounds.findMany({
+        where: viewerRounds,
+        distinct: ["reference_month"],
+        select: { reference_month: true },
+      }),
+      db.rounds.findMany({
+        where: {
+          status: "draft",
+          ...(rankingIds === null ? {} : { ranking_id: { in: rankingIds } }),
+        },
+        select: {
+          ranking_id: true,
+          reference_month: true,
+          round_opens_at: true,
+          blue_point_opens_at: true,
+        },
+      }),
     ])
+    const roundMonths = roundMonthRows.map((row) => monthValueFromDateOnly(row.reference_month))
 
     const monthSet = new Set<string>()
 
@@ -143,6 +168,18 @@ export async function GET(request: Request) {
       months,
       currentMonth,
       monthsWithChallenges: challengeMonths.map((row) => row.month),
+      labels: challengeMonthLabels(roundMonths, months),
+      nextRound: currentMonth
+        ? null
+        : viewerNextRound(
+            drafts.map((round) => ({
+              rankingId: round.ranking_id,
+              referenceMonth: monthValueFromDateOnly(round.reference_month),
+              opensAt: round.round_opens_at ?? round.blue_point_opens_at,
+            })),
+            rankingIds,
+            roundMonths
+          ),
     }
   }
 

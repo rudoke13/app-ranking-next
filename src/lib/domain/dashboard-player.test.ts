@@ -400,3 +400,18 @@ test("sugestões só aparecem quando o O que fazer agora não diz licença, mês
   assert.equal(visible({ roundGame: game() }, 8), false)
   assert.equal(visible({ roundGame: game(win()) }, 8), false)
 })
+
+// Rodadas independentes (spec 2026-12-04, R9 e R11): sem rodada aberta o cartão
+// mostra a próxima; o nome da rodada vai junto onde aparecia só o mês.
+test("O que fazer agora: próxima rodada e nome da rodada", () => {
+  const next = { label: "1ª rodada de 2027 · fevereiro", opensAt: "2027-01-28T10:00:00.000Z" }
+  assert.deepEqual(nextAction({ ...base, phase: null, windows: null, nextRound: next }), { kind: "no_round", next })
+  assert.deepEqual(nextAction({ ...base, phase: null, windows: null, nextRound: null }), { kind: "no_round", next: null })
+  assert.deepEqual(nextAction({ ...base, monthSaved: true, roundLabel: "1ª rodada de 2027 · fevereiro" }), {
+    kind: "saved",
+    month: "2027-02",
+    label: "1ª rodada de 2027 · fevereiro",
+  })
+  const before = nextAction({ ...base, phase: "waiting_blue", roundLabel: "1ª rodada de 2027 · fevereiro" })
+  assert.equal(before.kind === "before_round" ? before.label : null, "1ª rodada de 2027 · fevereiro")
+})

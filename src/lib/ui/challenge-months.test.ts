@@ -1,7 +1,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { pickDefaultChallengeMonth, viewerOpenMonth } from "./challenge-months"
+import { appWallTime } from "@/lib/app-month"
+
+import {
+  challengeMonthLabels,
+  pickDefaultChallengeMonth,
+  viewerNextRound,
+  viewerOpenMonth,
+} from "./challenge-months"
 
 // Decidido em 03/12/2026 (opção B): a tela Desafios abre no último mês com jogos
 // enquanto a rodada aberta ainda não tem nenhum desafio.
@@ -61,4 +68,37 @@ test("mês aberto do jogador: o mais recente entre as categorias dele ou rodada 
   assert.equal(viewerOpenMonth(openRounds, null), "2027-02")
   assert.equal(viewerOpenMonth([], [8]), null)
   assert.equal(viewerOpenMonth([{ rankingId: 8, referenceMonth: "2027-02" }], [9]), null)
+})
+
+// Rodadas independentes (spec 2026-12-04, R9 e R11): o filtro lista as rodadas
+// pelo nome curto e, sem rodada aberta, o aviso mostra a próxima.
+const ROUND_MONTHS = [
+  ...["02", "03", "04", "05", "06", "07", "08", "09", "10", "11"].map((m) => `2026-${m}`),
+  "2027-02",
+  "2027-03",
+]
+
+test("filtro dos Desafios: nome curto de cada rodada", () => {
+  assert.deepEqual(challengeMonthLabels(ROUND_MONTHS, ["2027-02", "2026-11", "2026-10", "2025-12"]), {
+    "2027-02": "1ª/2027 · fev",
+    "2026-11": "10ª/2026 · nov",
+    "2026-10": "9ª/2026 · out",
+  })
+})
+
+test("próxima rodada das categorias de quem vê", () => {
+  const drafts = [
+    { rankingId: 1, referenceMonth: "2027-03", opensAt: appWallTime(2027, 2, 28, 7, 0) },
+    { rankingId: 1, referenceMonth: "2027-02", opensAt: appWallTime(2027, 1, 28, 7, 0) },
+    { rankingId: 2, referenceMonth: "2027-02", opensAt: appWallTime(2027, 1, 25, 7, 0) },
+  ]
+  assert.deepEqual(viewerNextRound(drafts, [1], ROUND_MONTHS), {
+    label: "1ª rodada de 2027 · fevereiro",
+    opensAt: appWallTime(2027, 1, 28, 7, 0).toISOString(),
+  })
+  assert.deepEqual(viewerNextRound(drafts, null, ROUND_MONTHS), {
+    label: "1ª rodada de 2027 · fevereiro",
+    opensAt: appWallTime(2027, 1, 25, 7, 0).toISOString(),
+  })
+  assert.equal(viewerNextRound(drafts, [3], ROUND_MONTHS), null)
 })

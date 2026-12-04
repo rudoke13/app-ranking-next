@@ -46,6 +46,7 @@ test("Admin → Rodadas: programar, editar, abrir agora e excluir", () => {
     "cascade",
     "buildProgramRows",
     "editPreview",
+    "lateSuggestion",
   ]) {
     assert.ok(page.includes(text), `falta "${text}"`)
   }

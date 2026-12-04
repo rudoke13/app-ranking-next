@@ -24,6 +24,7 @@ import {
   estimatedSourceMonth,
   listPastMonths,
   pastMonthRows,
+  rankingMonthView,
 } from "@/lib/domain/ranking-past-months"
 import {
   resolveChallengeWinner,
@@ -360,12 +361,14 @@ export async function GET(
     ? monthValueUtc(openRound.reference_month)
     : null
 
-  let requestedMonthValue =
-    monthParam.data ?? openMonthValue ?? appMonthOf(now)
-
-  if (openMonthValue && requestedMonthValue > openMonthValue) {
-    requestedMonthValue = openMonthValue
-  }
+  // "live" = agora: a rodada aberta ou, sem ela, as posições de hoje (R9).
+  const monthView = rankingMonthView({
+    openMonth: openMonthValue,
+    calendarMonth: appMonthOf(now),
+    requested: monthParam.data ?? null,
+  })
+  const requestedMonthValue = monthView.requested
+  const liveMonthValue = monthView.live
 
   const monthStart = monthKeyFromValue(requestedMonthValue)
   if (Number.isNaN(monthStart.getTime())) {
@@ -383,7 +386,7 @@ export async function GET(
   }
   const nextMonth = new Date(monthStart)
   nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1)
-  const shouldUseSnapshot = !openMonthValue || requestedMonthValue !== openMonthValue
+  const shouldUseSnapshot = monthView.isPast
   const challengeWindowPromise = resolveChallengeWindows(rankingId, now, {
     openRankingRound,
     openGlobalRound,
@@ -456,7 +459,7 @@ export async function GET(
   ])
 
   // Item 2.3: mês passado é só consulta, com as posições do fechamento.
-  const isPastMonth = Boolean(openMonthValue) && requestedMonthValue !== openMonthValue
+  const isPastMonth = monthView.isPast
   const endMonthValues = snapshotMonthRows
     .filter((row) => row.snapshot_type === "end")
     .map((row) => monthValueUtc(row.round_month))
@@ -466,7 +469,7 @@ export async function GET(
   const pastMonthOptions = listPastMonths({
     endMonths: endMonthValues,
     startMonths: startMonthValues,
-    openMonth: openMonthValue,
+    openMonth: liveMonthValue,
   })
   // Sem foto de fim (set a nov/2025): início do próximo mês com foto de início.
   const estimatedFrom =
@@ -625,7 +628,7 @@ export async function GET(
       // Item 2.3: o jogador escolhe o mês atual ou um mês anterior.
       return Array.from(
         new Set([
-          openMonthValue ?? requestedMonthValue,
+          liveMonthValue,
           ...pastMonthOptions.map((option) => option.value),
         ])
       )
@@ -637,11 +640,9 @@ export async function GET(
     playedMonths.forEach((row) => {
       monthSet.add(monthValueUtc(row.month_start))
     })
-    if (openMonthValue) {
-      monthSet.add(openMonthValue)
-    }
     monthSet.add(requestedMonthValue)
-    const maxMonthValue = openMonthValue ?? requestedMonthValue
+    monthSet.add(liveMonthValue)
+    const maxMonthValue = liveMonthValue
     return Array.from(monthSet)
       .filter((value) => value <= maxMonthValue)
       .sort((a, b) => b.localeCompare(a))
@@ -851,7 +852,7 @@ export async function GET(
         isPast: isPastMonth,
         estimated: estimatedRows.length > 0,
       },
-      currentMonth: openMonthValue ?? requestedMonthValue,
+      currentMonth: liveMonthValue,
       // Rodada aberta e próxima programada (painel do admin) e o nome de cada
       // mês de rodada ("1ª rodada de 2027 · fevereiro").
       roundState: await roundStateFor(ranking.id, now),

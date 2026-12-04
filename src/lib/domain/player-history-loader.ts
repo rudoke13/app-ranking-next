@@ -20,6 +20,7 @@ import {
   type YearSummary,
 } from "@/lib/domain/player-history"
 import { loadPositionChanges } from "@/lib/domain/position-change-loader"
+import { roundLabelsFor } from "@/lib/domain/round-lifecycle"
 import {
   getPlayerWalkoverPenaltyHistory,
   resolveChallengeMonthValue,
@@ -353,16 +354,20 @@ export async function loadPlayerHistory(input: {
       : Promise.resolve(null),
   ])
 
-  const positionChanges = await loadPositionChanges({
-    rankingId,
-    userId,
-    months: explainedMonths,
-    penaltyReasonsByMonth: new Map(
-      (penalties?.months ?? [])
-        .filter((month) => month.penaltyStatus === "applied")
-        .map((month) => [month.month.value, month.penaltyReasons])
-    ),
-  })
+  const [positionChanges, roundLabels] = await Promise.all([
+    loadPositionChanges({
+      rankingId,
+      userId,
+      months: explainedMonths,
+      penaltyReasonsByMonth: new Map(
+        (penalties?.months ?? [])
+          .filter((month) => month.penaltyStatus === "applied")
+          .map((month) => [month.month.value, month.penaltyReasons])
+      ),
+    }),
+    // "1ª rodada de 2027 · fevereiro" em cada bloco (rodadas independentes, R11).
+    roundLabelsFor(rankingId),
+  ])
 
   const opponentStartOf = new Map(
     opponentStarts.map((row) => [`${monthValueOf(row.round_month)}:${row.user_id}`, row.position])
@@ -387,7 +392,7 @@ export async function loadPlayerHistory(input: {
 
   const monthView = (item: HistoryMonthPositions): HistoryMonthView => ({
     ...item,
-    label: formatMonthYearPt(item.month),
+    label: roundLabels.get(item.month) ?? formatMonthYearPt(item.month),
     bluePoint:
       bluePointMonths.has(item.month) || (item.month === openMonth && Boolean(membership?.is_blue_point)),
     games: shownGames

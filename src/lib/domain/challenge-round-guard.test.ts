@@ -21,6 +21,10 @@ const FORBIDDEN: Array<[string, RegExp]> = [
   ["período do mês pela data do resultado", /played_at: \{\s*gte:/],
 ]
 
+// Única exceção: a migração que liga os jogos antigos à rodada (round_id) usa
+// o mês da data marcada, que era como eles contavam antes.
+const ALLOWED = new Set(["lib/domain/round-backfill.ts"])
+
 const sourceFiles = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)
@@ -32,6 +36,7 @@ const sourceFiles = (dir: string): string[] =>
 test("nada em src decide o mês do jogo pela data", () => {
   const found: string[] = []
   for (const file of sourceFiles(SRC)) {
+    if (ALLOWED.has(relative(SRC, file))) continue
     const text = readFileSync(file, "utf8")
     for (const [label, pattern] of FORBIDDEN) {
       if (pattern.test(text)) found.push(`${relative(SRC, file)}: ${label}`)

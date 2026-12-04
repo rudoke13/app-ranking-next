@@ -2,6 +2,7 @@ import { db } from "@/lib/db"
 import type { CategorySummary } from "@/lib/domain/dashboard-categories"
 import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import { dashboardMonthRange, openRoundQuery } from "@/lib/domain/dashboard-round"
+import { roundLabelsFor } from "@/lib/domain/round-lifecycle"
 
 // Item 1.1: uma linha por categoria ativa, com a rodada aberta de cada uma.
 // "Jogos sem resultado" segue a mesma conta do card do jogador: pendentes da
@@ -31,10 +32,12 @@ export async function loadCategorySummaries(now: Date): Promise<CategorySummary[
           },
         }),
       ])
+      const roundMonth = round ? round.reference_month.toISOString().slice(0, 7) : null
       return {
         id: ranking.id,
         name: ranking.name,
-        roundMonth: round ? round.reference_month.toISOString().slice(0, 7) : null,
+        roundMonth,
+        roundLabel: roundMonth ? (await roundLabelsFor(ranking.id)).get(roundMonth) ?? null : null,
         activePlayers,
         pendingCount,
       }

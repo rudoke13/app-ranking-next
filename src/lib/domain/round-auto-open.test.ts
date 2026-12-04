@@ -28,7 +28,7 @@ test("as telas que leem a rodada conferem a abertura antes", () => {
   const routes: Array<[string, string]> = [
     ["../../app/api/rankings/[id]/players/route.ts", "const [openRankingRound, openGlobalRound, canManage]"],
     ["../../app/api/dashboard/route.ts", "openGlobalRound, receivedChallenges"],
-    ["../../app/api/challenges/months/route.ts", "const [rounds, challenges, openRounds, challengeMonths]"],
+    ["../../app/api/challenges/months/route.ts", "const [rounds, challenges, openRounds, challengeMonths, roundMonthRows, drafts]"],
     ["../../app/api/challenges/route.ts", "const openRound = await findOpenRound(rankingId)"],
   ]
   for (const [path, roundRead] of routes) {

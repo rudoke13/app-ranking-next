@@ -39,25 +39,37 @@ export type NextActionInput = {
   matchesDeadline: string | null
   isBlue: boolean
   challengeableCount: number
+  // Rodadas independentes (spec 2026-12-04): nome da rodada do mês e, sem
+  // rodada aberta, a próxima programada.
+  roundLabel?: string | null
+  nextRound?: { label: string; opensAt: string } | null
 }
 
 export type NextAction =
   | { kind: "suspended" }
-  | { kind: "saved"; month: string | null }
+  | { kind: "saved"; month: string | null; label?: string }
   | { kind: "game_done"; game: RoundGame; matchesDeadline: string | null }
   | { kind: "game_pending"; game: RoundGame; matchesDeadline: string | null }
-  | { kind: "before_round"; month: string | null; opensAt: string; blueUntil: string; openFrom: string }
+  | {
+      kind: "before_round"
+      month: string | null
+      label?: string
+      opensAt: string
+      blueUntil: string
+      openFrom: string
+    }
   | { kind: "blue_self"; until: string }
   | { kind: "blue_other"; until: string; openFrom: string }
   | { kind: "waiting_open"; openFrom: string }
   | { kind: "open"; count: number; until: string | null }
   | { kind: "closed" }
-  | { kind: "no_round" }
+  | { kind: "no_round"; next?: { label: string; opensAt: string } | null }
 
 // O primeiro estado que valer, na ordem da tabela do spec.
 export function nextAction(input: NextActionInput): NextAction {
   if (input.suspended) return { kind: "suspended" }
-  if (input.monthSaved) return { kind: "saved", month: input.roundMonth }
+  const label = input.roundLabel ? { label: input.roundLabel } : {}
+  if (input.monthSaved) return { kind: "saved", month: input.roundMonth, ...label }
   if (input.roundGame) {
     return {
       kind: input.roundGame.outcome.result === "pending" ? "game_pending" : "game_done",
@@ -66,7 +78,9 @@ export function nextAction(input: NextActionInput): NextAction {
     }
   }
   const windows = input.windows
-  if (!windows || !input.phase) return { kind: "no_round" }
+  if (!windows || !input.phase) {
+    return input.nextRound === undefined ? { kind: "no_round" } : { kind: "no_round", next: input.nextRound }
+  }
   const blueUntil = windows.blueEnd ?? windows.openStart
   switch (input.phase) {
     case "before":
@@ -74,6 +88,7 @@ export function nextAction(input: NextActionInput): NextAction {
       return {
         kind: "before_round",
         month: input.roundMonth,
+        ...label,
         opensAt: input.phase === "before" ? windows.roundStart : windows.blueStart,
         blueUntil,
         openFrom: windows.openStart,

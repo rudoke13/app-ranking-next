@@ -20,6 +20,21 @@ export function estimatedSourceMonth(month: string, startMonths: string[]): stri
   return later[0] ?? null
 }
 
+// Qual mês o Ranking mostra. "live" é o de agora: o da rodada aberta ou, sem
+// rodada aberta, o do calendário (posições de hoje, sem Desafiar). Qualquer
+// outro mês pedido é consulta (posições do fechamento). Pedido depois da
+// rodada aberta volta para ela.
+export function rankingMonthView(input: {
+  openMonth: string | null
+  calendarMonth: string
+  requested: string | null
+}): { requested: string; live: string; isPast: boolean } {
+  const live = input.openMonth ?? input.calendarMonth
+  let requested = input.requested ?? live
+  if (input.openMonth && requested > input.openMonth) requested = input.openMonth
+  return { requested, live, isPast: requested !== live }
+}
+
 // Meses com foto de fim e, sem ela, os que têm foto de início e um mês seguinte
 // com foto de início (estimados). O mês aberto fica de fora: é o "Atual".
 export function listPastMonths(input: {
@@ -90,8 +105,8 @@ const MONTH_NAMES = [
 export const monthSlashYear = (month: string) =>
   `${MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? month}/${month.slice(0, 4)}`
 
-export function pastMonthNotice(month: string, estimated: boolean): string {
-  return `Ranking de ${monthSlashYear(month)} · ${
+export function pastMonthNotice(month: string, estimated: boolean, roundLabel?: string): string {
+  return `Ranking ${roundLabel ? `da ${roundLabel}` : `de ${monthSlashYear(month)}`} · ${
     estimated ? "estimado: posições do início do mês seguinte" : "posições do fechamento"
   } · só consulta`
 }

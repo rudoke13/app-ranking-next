@@ -5,6 +5,7 @@ import {
   monthLabel,
   planEdit,
   roundNumber,
+  shiftRoundDates,
   suggestRoundDates,
   type RoundDates,
   type ScheduleRound,
@@ -230,4 +231,15 @@ export function editPreview(
         `${item.number}ª · ${monthName(item.referenceMonth)}: abre ${formatRoundMoment(moved.opensAt)} → encerra ${dayOf(moved.closesAt)}`
     ),
   }
+}
+
+const DAY_MS = 86_400_000
+
+// R5: rodada atrasada (ponto azul já começou) — sugere empurrar todas as datas
+// pelos dias de atraso, para o ponto azul cair no futuro.
+export function lateSuggestion(item: AdminRoundItem, now: Date): { days: number; inputs: RoundDateInputs } {
+  const dates = itemDates(item)
+  const late = now.getTime() - dates.blueOpensAt.getTime()
+  const days = late >= 0 ? Math.floor(late / DAY_MS) + 1 : 0
+  return { days, inputs: datesToInputs(days ? shiftRoundDates(dates, days) : dates) }
 }

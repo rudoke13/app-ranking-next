@@ -3,6 +3,7 @@ import type { NextAction, PlayerStats, RoundGame, Suggestion } from "@/lib/domai
 import type { GameOutcome } from "@/lib/domain/player-history"
 import type { HistorySituation } from "@/lib/domain/player-history-loader"
 import { monthSlashYear } from "@/lib/domain/ranking-past-months"
+import { noRoundText } from "@/lib/ui/no-round-text"
 import { formatDateInAppTz, formatDateTimeInAppTz } from "@/lib/timezone-client"
 
 // Textos do Dashboard do jogador (spec 2026-12-03-dashboard-jogador-design.md).
@@ -74,9 +75,11 @@ export function nextActionText(action: NextAction, now: Date): { text: string; d
       return { text: "Você está em licença neste ranking.", detail: null }
     case "saved":
       return {
-        text: action.month
-          ? `Ranking de ${monthSlashYear(action.month)} salvo. Aguardando o fechamento.`
-          : "Ranking do mês salvo. Aguardando o fechamento.",
+        text: action.label
+          ? `Ranking da ${action.label} salvo. Aguardando o fechamento.`
+          : action.month
+            ? `Ranking de ${monthSlashYear(action.month)} salvo. Aguardando o fechamento.`
+            : "Ranking do mês salvo. Aguardando o fechamento.",
         detail: null,
       }
     case "game_done": {
@@ -93,7 +96,7 @@ export function nextActionText(action: NextAction, now: Date): { text: string; d
     }
     case "before_round":
       return {
-        text: `${action.month ? `Rodada de ${monthSlashYear(action.month)}` : "A rodada"} abre em ${day(action.opensAt)}. Ponto azul até ${at(action.blueUntil)}; desafios livres a partir de ${at(action.openFrom)}.`,
+        text: `${action.label ?? (action.month ? `Rodada de ${monthSlashYear(action.month)}` : "A rodada")} abre em ${day(action.opensAt)}. Ponto azul até ${at(action.blueUntil)}; desafios livres a partir de ${at(action.openFrom)}.`,
         detail: null,
       }
     case "blue_self":
@@ -112,8 +115,10 @@ export function nextActionText(action: NextAction, now: Date): { text: string; d
       }
     case "closed":
       return { text: "Você não tem jogo nesta rodada.", detail: null }
-    case "no_round":
-      return { text: "Nenhuma rodada aberta no momento.", detail: null }
+    case "no_round": {
+      const notice = noRoundText(action.next ?? null, now)
+      return { text: `${notice.title}.`, detail: notice.description }
+    }
   }
 }
 

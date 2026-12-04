@@ -131,7 +131,7 @@ test("O que fazer agora: um texto por estado", () => {
   )
   assert.equal(text({ kind: "open", count: 1, until: null }).text, "Você pode desafiar 1 jogador.")
   assert.equal(text({ kind: "closed" }).text, "Você não tem jogo nesta rodada.")
-  assert.equal(text({ kind: "no_round" }).text, "Nenhuma rodada aberta no momento.")
+  assert.equal(text({ kind: "no_round" }).text, "Sem rodada aberta.")
 })
 
 const stats = (overrides: Partial<PlayerStats> = {}): PlayerStats => ({
@@ -251,5 +251,39 @@ test("desafio pendente em outra categoria: categoria, adversário e data do jogo
   assert.deepEqual(
     otherGameText({ rankingName: "Master 45+", game: roundGame({ dateToBeAgreed: true, opponentPosition: null }) }, NOW),
     { text: "Master 45+: desafio marcado com Pedro Souza", detail: "Jogo: A combinar" }
+  )
+})
+
+// Rodadas independentes (spec 2026-12-04, R9 e R11).
+test("Início: sem rodada aberta mostra a próxima; nome da rodada", () => {
+  assert.deepEqual(
+    nextActionText(
+      { kind: "no_round", next: { label: "1ª rodada de 2027 · fevereiro", opensAt: "2027-01-28T10:00:00.000Z" } },
+      NOW
+    ),
+    { text: "Sem rodada aberta.", detail: "Próxima: 1ª rodada de 2027 · fevereiro, abre em 28/01 às 07:00" }
+  )
+  assert.deepEqual(nextActionText({ kind: "no_round", next: null }, NOW), {
+    text: "Sem rodada aberta.",
+    detail: "Nenhuma rodada programada.",
+  })
+  assert.equal(
+    nextActionText({ kind: "saved", month: "2027-02", label: "1ª rodada de 2027 · fevereiro" }, NOW).text,
+    "Ranking da 1ª rodada de 2027 · fevereiro salvo. Aguardando o fechamento."
+  )
+  assert.equal(
+    nextActionText(
+      {
+        kind: "before_round",
+        month: "2027-02",
+        label: "1ª rodada de 2027 · fevereiro",
+        opensAt: "2027-02-01T10:00:00.000Z",
+        blueUntil: "2027-02-02T02:59:00.000Z",
+        openFrom: "2027-02-02T10:00:00.000Z",
+      },
+      NOW
+    ).text,
+    // Data de outro ano sai com o ano, como nos outros textos.
+    "1ª rodada de 2027 · fevereiro abre em 01/02/2027. Ponto azul até 01/02/2027 às 23:59; desafios livres a partir de 02/02/2027 às 07:00."
   )
 })

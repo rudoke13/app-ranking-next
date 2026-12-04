@@ -29,19 +29,19 @@ test("sem destaque, a linha fica como antes (selecionada, azul ou sem anel)", ()
 })
 
 test("mês passado é só consulta: sem Desafiar e sem Editar", () => {
-  assert.deepEqual(rankingRowActions({ canManage: true, editing: false, isPastMonth: true }), {
+  assert.deepEqual(rankingRowActions({ canManage: true, editing: false, isPastMonth: true, hasOpenRound: true }), {
     challenge: false,
     adminEdit: false,
   })
-  assert.deepEqual(rankingRowActions({ canManage: true, editing: false, isPastMonth: false }), {
+  assert.deepEqual(rankingRowActions({ canManage: true, editing: false, isPastMonth: false, hasOpenRound: true }), {
     challenge: true,
     adminEdit: true,
   })
-  assert.deepEqual(rankingRowActions({ canManage: true, editing: true, isPastMonth: false }), {
+  assert.deepEqual(rankingRowActions({ canManage: true, editing: true, isPastMonth: false, hasOpenRound: true }), {
     challenge: false,
     adminEdit: false,
   })
-  assert.deepEqual(rankingRowActions({ canManage: false, editing: false, isPastMonth: false }), {
+  assert.deepEqual(rankingRowActions({ canManage: false, editing: false, isPastMonth: false, hasOpenRound: true }), {
     challenge: true,
     adminEdit: false,
   })
@@ -59,4 +59,17 @@ test("linhas do Ranking: alternadas nas cores do tema; ponto azul mais escuro co
   assert.match(blue, /(^| )dark:bg-\[#1a2328\]( |$)/)
   assert.match(blue, /(^| )dark:border-primary( |$)/)
   assert.doesNotMatch(`${even} ${odd} ${blue}`, /slate-|sky-900/)
+})
+
+// R9 (spec 2026-12-04-rodadas-independentes): sem rodada aberta, as posições de
+// hoje aparecem sem o botão Desafiar; o admin ainda edita o jogador.
+test("sem rodada aberta: sem Desafiar", () => {
+  assert.deepEqual(
+    rankingRowActions({ canManage: true, editing: false, isPastMonth: false, hasOpenRound: false }),
+    { challenge: false, adminEdit: true }
+  )
+  assert.deepEqual(
+    rankingRowActions({ canManage: false, editing: false, isPastMonth: false, hasOpenRound: false }),
+    { challenge: false, adminEdit: false }
+  )
 })

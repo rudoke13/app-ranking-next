@@ -14,21 +14,24 @@ Versão de 02/12/2026, confirmada pelo responsável do ranking.
 - Quem desafia é sempre quem está abaixo; o desafiado está acima.
 - O admin pode criar desafios fora dessas regras.
 
-## 2. A rodada (o mês)
+## 2. A rodada
 
-1. Cada mês é uma rodada, com três janelas, nesta ordem:
+1. Cada rodada tem um **período próprio**, da abertura ao encerramento, com três janelas, nesta ordem:
    - a **janela do ponto azul**, em que só desafia quem tem ponto azul;
    - os **desafios livres**, em que qualquer jogador desafia;
    - o **prazo dos jogos**.
-2. **O desafio pertence ao mês em que está agendado**, mesmo que o resultado seja lançado depois. Exemplo: um jogo agendado em 28/11 e lançado em 01/12 conta para novembro. O mês vira à **meia-noite de Brasília**: um jogo agendado para 30/11 às 22h também conta para novembro.
+2. **O desafio pertence à rodada que estava aberta quando ele foi criado**, para sempre. Remarcar ou lançar o resultado depois não muda a rodada. Exemplo: a rodada de fevereiro vai de 28/01 a 28/02; um jogo marcado para 29/01 conta em fevereiro.
 3. Cada jogador desafia ou é desafiado **uma vez por rodada** em cada categoria. O mesmo confronto não se repete na mesma rodada.
+4. As rodadas são **numeradas no ano** e levam o nome do mês a que se referem: "1ª rodada de 2027 · fevereiro", "2ª rodada de 2027 · março", e assim por diante.
+5. Cada categoria tem **no máximo uma rodada aberta** por vez. O admin pode programar as rodadas do ano: cada uma abre sozinha na data marcada, se a anterior já tiver sido fechada.
+6. **Sem rodada aberta, ninguém desafia.** O Ranking, o Início e os Desafios mostram quando abre a próxima.
 
 ## 3. Criar, cancelar e remarcar um desafio
 
 1. O desafio vale automaticamente depois de 5 minutos. Não existe aceite nem recusa.
 2. O desafiante pode **cancelar em até 5 minutos**. Depois disso, só o admin cancela.
 3. Os jogadores só lançam o resultado **depois de 5 minutos** da criação. O admin pode a qualquer momento.
-4. O jogador pode remarcar **dentro do mês do desafio e até o prazo dos jogos**. Fora disso, só o admin.
+4. O jogador pode remarcar **dentro do período da rodada** (da abertura ao encerramento). Fora disso, só o admin. A rodada do desafio não muda com a data.
 
 ## 4. Ponto azul
 
@@ -38,15 +41,15 @@ Versão de 02/12/2026, confirmada pelo responsável do ranking.
 2. Com o ponto azul, o jogador desafia na janela exclusiva do início da rodada.
 3. **Na janela do ponto azul, um ponto azul não desafia outro ponto azul.**
 4. Quem tem ponto azul e já desafiou na janela azul não desafia de novo na janela livre.
-5. **Ponto azul não usado vence.** Não acumula para o mês seguinte.
+5. **Ponto azul não usado vence.** Não acumula para a rodada seguinte.
 6. O admin pode dar ou tirar o ponto azul.
 
 ## 5. Desafio de acesso (Masculino Geral, Feminino A e Master 45+)
 
 1. O **1º desafio do jogador novo é o de acesso**. Ele pode desafiar qualquer posição a partir do limite da categoria (30ª, 10ª ou 20ª para baixo), sem a regra das 10 posições.
 2. Se vencer, assume a posição de quem venceu. **Se perder, vai para o último lugar.**
-3. **O acesso vale só na rodada em que o jogador entrou.** Acaba no Fechar mês, tenha ele usado ou não.
-4. Quem entrou depois que o mês foi salvo leva o acesso para a rodada seguinte.
+3. **O acesso vale só na rodada em que o jogador entrou.** Acaba no Fechar rodada, tenha ele usado ou não.
+4. Quem entrou depois que a rodada foi salva leva o acesso para a rodada seguinte.
 5. Quem é cadastrado numa categoria com acesso **já entra com o acesso**. Quem **muda de categoria** também ganha o acesso na nova.
 6. **Quem sai do ranking e volta só tem acesso de novo depois de 6 meses sem jogar** naquela categoria, contados do último jogo dele ali, com qualquer resultado. Se voltar antes, entra no fim da lista, sem acesso, e joga normal.
 7. O admin pode desligar o acesso de qualquer um. Não consegue ligar o acesso de quem jogou na categoria nos últimos 6 meses.
@@ -59,9 +62,9 @@ Versão de 02/12/2026, confirmada pelo responsável do ranking.
 4. **Desafio sem resultado quando o admin salva o mês vira W.O. duplo**, automaticamente. Desafios cancelados não contam.
 5. **Desistência:** quem desiste perde o jogo, como uma derrota normal. O desafiante que desiste cai a distância do desafio; o desafiado que desiste perde a posição para o desafiante. Desistência **não conta como W.O.** para a penalidade.
 
-## 7. Como o ranking do mês é calculado
+## 7. Como o ranking da rodada é calculado
 
-O ponto de partida é o **ranking do início do mês**. Quem entrou no ranking durante o mês vai para o fim dessa lista, na ordem de inscrição. **Todas as posições e distâncias desta seção são contadas nesse ranking de início.**
+O ponto de partida é o **ranking do início da rodada**. Quem entrou no ranking durante a rodada vai para o fim dessa lista, na ordem de inscrição. **Todas as posições e distâncias desta seção são contadas nesse ranking de início.**
 
 ### 7.1. O que cada resultado faz
 
@@ -116,9 +119,9 @@ Quem foi desafiado e perdeu termina sempre atrás de quem o venceu, a não ser q
 ### 7.8. Penalidade de W.O. (perde 10 posições)
 
 - Conta para quem **deu W.O.** (não compareceu). No W.O. duplo, conta para os dois.
-- O jogador é penalizado se tiver **2 W.O. em rodadas seguidas** ou **3 W.O. no mesmo ano** (janeiro a dezembro).
+- O jogador é penalizado se tiver **2 W.O. em rodadas seguidas** ou **3 W.O. no mesmo ano** (janeiro a dezembro), contando pelo **mês da rodada**: a rodada de fevereiro de 2027 conta em 2027, mesmo que tenha aberto em 28/01.
 - A regra dos 3 no ano **começa a contar em janeiro de 2027**. Os W.O. de 2026 não contam para ela. Em 2026 vale só a regra dos 2 seguidos.
-- Perde 10 posições **uma vez só no mês**, mesmo que caia nas duas regras.
+- Perde 10 posições **uma vez só na rodada**, mesmo que caia nas duas regras.
 - Quando é penalizado pela regra dos 3 no ano, **a conta do ano zera**.
 - A penalidade é aplicada **depois de todos os jogos** e não é devolvida pelos itens 7.3 a 7.6.
 
@@ -129,7 +132,7 @@ Quem foi desafiado e perdeu termina sempre atrás de quem o venceu, a não ser q
 - O suspenso guarda a posição de volta.
 - Um jogo já feito contra alguém que depois foi suspenso continua valendo para o adversário.
 
-## 8. Como o admin fecha o mês
+## 8. Como o admin fecha a rodada
 
 1. **Atualizar ranking:** mostra a prévia, sem gravar nada. A prévia traz:
    - quem mudou, com a posição de início e a posição nova;
@@ -138,15 +141,16 @@ Quem foi desafiado e perdeu termina sempre atrás de quem o venceu, a não ser q
 2. **Salvar:** grava o resultado e os W.O. automáticos e recalcula o ponto azul. Não fecha a rodada. Recusa se:
    - algum desafio está fora da regra (o admin corrige ou cancela antes);
    - algum resultado mudou depois da prévia (é preciso Atualizar de novo);
-   - o mês já foi salvo.
+   - a rodada já foi salva.
 3. **Modo edição:** depois do Salvar, o admin pode ajustar posições à mão.
-4. **Fechar mês:** só com o mês salvo. Fecha a rodada e abre a próxima com as posições como estão, sem recalcular. Recusa se algum desafio do mês foi criado ou alterado depois do Salvar, ou ainda está sem resultado. Nesse caso: Restaurar, depois Atualizar, depois Salvar.
-5. **Restaurar:** volta o ranking ao início do mês e apaga o resultado salvo. Os W.O. automáticos continuam gravados nos desafios.
-6. Com o mês salvo e ainda aberto, o admin não apaga nem tira um desafio do mês sem Restaurar antes. Num mês já fechado, apaga e move normalmente.
+4. **Fechar rodada:** só com a rodada salva. Fecha a rodada com as posições como estão, sem recalcular, e **não abre a próxima**: a próxima programada abre na data dela (ou na hora, se a data já passou e o ponto azul dela ainda não começou). Recusa se algum desafio da rodada foi criado ou alterado depois do Salvar, ou ainda está sem resultado. Nesse caso: Restaurar, depois Atualizar, depois Salvar.
+5. **Restaurar:** volta o ranking ao início da rodada e apaga o resultado salvo. Os W.O. automáticos continuam gravados nos desafios.
+6. Com a rodada salva e ainda aberta, o admin não apaga um desafio dela sem Restaurar antes. Numa rodada já fechada, apaga normalmente.
+7. **Programar rodadas** (Admin → Rodadas): o admin programa as rodadas do ano (de uma categoria ou de todas), estende uma rodada aberta mudando o encerramento, muda as datas de uma programada (e, se quiser, empurra as seguintes junto), abre uma programada na hora ou a exclui. Se a data de abrir chega com a anterior ainda aberta, a nova espera e o admin é avisado. Se o ponto azul dela já passou, ela não abre sozinha: o admin ajusta as datas e abre.
 
-## 9. Depois que o admin salva o resultado do mês
+## 9. Depois que o admin salva o resultado da rodada
 
-O jogador **não cria desafio, não lança resultado, não muda placar e não remarca** naquele mês. Só o admin.
+O jogador **não cria desafio, não lança resultado, não muda placar e não remarca** naquela rodada. Só o admin.
 
 ## 10. Pontos a confirmar
 

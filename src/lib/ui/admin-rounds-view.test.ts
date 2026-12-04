@@ -10,6 +10,7 @@ import {
   datesToInputs,
   editPreview,
   fromDateInput,
+  lateSuggestion,
   periodText,
   roundSummary,
   takenMonths,
@@ -180,4 +181,16 @@ test("período de cada rodada nas listas", () => {
   const fechada = { ...item(3, 7, "2026-10", "closed", 9, monthDates(2026, 10)), closedAt: at(2026, 11, 1, 10, 0).toISOString() }
   assert.equal(periodText(fechada), "fechada em 01/11")
   assert.equal(periodText(item(4, 7, "2026-09", "closed", 8, monthDates(2026, 9))), "fechada (encerrava 28/09)")
+})
+
+test("atrasada: sugere empurrar as datas pelo atraso (R5)", () => {
+  const feb = item(1, 7, "2027-02", "draft", 1, monthDates(2027, 2))
+  // Ponto azul era 01/02 07:00; agora é 03/02 12:00: empurra 3 dias.
+  const suggestion = lateSuggestion(feb, at(2027, 2, 3, 12, 0))
+  assert.equal(suggestion.days, 3)
+  assert.equal(suggestion.inputs.blueOpensAt, "2027-02-04T07:00")
+  assert.equal(suggestion.inputs.opensAt, "2027-01-31T07:00")
+  assert.equal(suggestion.inputs.closesAt, "2027-03-03T23:59")
+  // Sem atraso, nada muda.
+  assert.equal(lateSuggestion(feb, at(2027, 1, 20, 12, 0)).days, 0)
 })

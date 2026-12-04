@@ -6,6 +6,8 @@ export type CategorySummary = {
   id: number
   name: string
   roundMonth: string | null
+  // "1ª rodada de 2027 · fevereiro" (rodadas independentes, R11).
+  roundLabel?: string | null
   activePlayers: number
   pendingCount: number
 }
@@ -19,10 +21,13 @@ const monthSlashYear = (value: string) => {
 
 export function categorySummaryText(input: {
   roundMonth: string | null
+  roundLabel?: string | null
   activePlayers: number
   pendingCount: number
 }): string {
-  const round = input.roundMonth ? `${monthSlashYear(input.roundMonth)} · aberta` : "sem rodada aberta"
+  const round = input.roundMonth
+    ? `${input.roundLabel ?? monthSlashYear(input.roundMonth)} · aberta`
+    : "sem rodada aberta"
   const players = `${input.activePlayers} ${input.activePlayers === 1 ? "jogador" : "jogadores"}`
   const pending =
     input.pendingCount === 0

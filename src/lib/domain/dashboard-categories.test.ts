@@ -23,6 +23,18 @@ test("linha da categoria: singular e nenhum", () => {
   )
 })
 
+test("linha da categoria: nome da rodada (rodadas independentes, R11)", () => {
+  assert.equal(
+    categorySummaryText({
+      roundMonth: "2027-02",
+      roundLabel: "1ª rodada de 2027 · fevereiro",
+      activePlayers: 100,
+      pendingCount: 3,
+    }),
+    "1ª rodada de 2027 · fevereiro · aberta · 100 jogadores · 3 jogos sem resultado"
+  )
+})
+
 test("linha da categoria: sem rodada aberta", () => {
   assert.equal(
     categorySummaryText({ roundMonth: null, activePlayers: 1, pendingCount: 0 }),

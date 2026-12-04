@@ -33,7 +33,7 @@ test("item numerado com sub-itens não quebra a lista", () => {
   const list = section(2).blocks[0] as ListBlock
   assert.equal(list.type, "list")
   assert.equal(list.ordered, true)
-  assert.equal(list.items.length, 3)
+  assert.equal(list.items.length, 6)
   assert.equal(list.items[0].children.length, 1)
   assert.equal(list.items[0].children[0].items.length, 3)
   assert.equal(list.items[0].children[0].ordered, false)
@@ -76,7 +76,7 @@ test("negrito e código no meio do texto", () => {
 // Revisão de 03/12/2026: quem editar o .md não pode, sem perceber, mostrar ao
 // jogador a parte do admin nem mudar os números dos itens.
 test("as seções só do admin são mesmo a 8 e a 10", () => {
-  assert.equal(section(8).title, "Como o admin fecha o mês")
+  assert.equal(section(8).title, "Como o admin fecha a rodada")
   assert.equal(section(10).title, "Pontos a confirmar")
 })
 

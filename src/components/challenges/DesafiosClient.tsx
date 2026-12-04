@@ -48,6 +48,7 @@ import {
   readChallengesRefreshMarker,
 } from "@/lib/preferences/challenge-refresh-client"
 import { pickDefaultChallengeMonth } from "@/lib/ui/challenge-months"
+import { noRoundText } from "@/lib/ui/no-round-text"
 import {
   formatMonthYearInAppTz,
   nowInAppTimeZone,
@@ -84,9 +85,9 @@ const monthDateFromValue = (value: string) => {
   return new Date(year, month - 1, 1)
 }
 
-const mapMonthsToOptions = (values: string[]) =>
+const mapMonthsToOptions = (values: string[], labels: Record<string, string> = {}) =>
   values
-    .map((value) => ({ value, label: monthLabel(monthDateFromValue(value)) }))
+    .map((value) => ({ value, label: labels[value] ?? monthLabel(monthDateFromValue(value)) }))
     .sort((a, b) => b.value.localeCompare(a.value))
 
 const formatName = (
@@ -142,7 +143,15 @@ type MonthsResponse = {
   months: string[]
   currentMonth?: string | null
   monthsWithChallenges?: string[]
+  // Nome curto de cada rodada ("1ª/2027 · fev") e, sem rodada aberta, a próxima.
+  labels?: Record<string, string>
+  nextRound?: { label: string; opensAt: string } | null
 }
+
+// R9 (rodadas independentes): aviso acima do filtro sem rodada aberta nas
+// categorias de quem vê.
+const noRoundFor = (data: MonthsResponse) =>
+  data.currentMonth ? null : noRoundText(data.nextRound ?? null)
 
 // Mês em que a tela abre: a rodada aberta se ela já tem desafio; senão o último
 // mês com jogos (decisão de 03/12/2026). Só escolhe meses que estão na lista.
@@ -274,6 +283,7 @@ export default function DesafiosClient() {
   const [createSuccess, setCreateSuccess] = useState<string | null>(null)
   const [createPlayersLoading, setCreatePlayersLoading] = useState(false)
   const [monthOptions, setMonthOptions] = useState<MonthOption[]>([])
+  const [noRound, setNoRound] = useState<{ title: string; description: string } | null>(null)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   // Item 4.1: o jogador começa vendo só os desafios dele.
   const [onlyMine, setOnlyMine] = useState(true)
@@ -460,11 +470,12 @@ export default function DesafiosClient() {
     if (monthsCache && isFresh(monthsCache.cachedAt)) {
       const current =
         monthsCache.data.currentMonth ?? monthValue(nowInAppTimeZone())
-      const list = mapMonthsToOptions(monthsCache.data.months)
+      const list = mapMonthsToOptions(monthsCache.data.months, monthsCache.data.labels)
 
       const defaultMonth = defaultMonthFor(monthsCache.data, list, current)
 
       setMonthOptions(list)
+      setNoRound(noRoundFor(monthsCache.data))
       if (defaultMonth) {
         setMonthFilter(defaultMonth)
         return defaultMonth
@@ -479,9 +490,10 @@ export default function DesafiosClient() {
         return monthValue(new Date())
       }
       const current = inflightData.currentMonth ?? monthValue(nowInAppTimeZone())
-      const list = mapMonthsToOptions(inflightData.months)
+      const list = mapMonthsToOptions(inflightData.months, inflightData.labels)
       const defaultMonth = defaultMonthFor(inflightData, list, current)
       setMonthOptions(list)
+      setNoRound(noRoundFor(inflightData))
       if (defaultMonth) {
         setMonthFilter(defaultMonth)
         return defaultMonth
@@ -507,7 +519,7 @@ export default function DesafiosClient() {
     }
 
     const current = data.currentMonth ?? monthValue(nowInAppTimeZone())
-    const list = mapMonthsToOptions(data.months)
+    const list = mapMonthsToOptions(data.months, data.labels)
 
     monthsCache = {
       data,
@@ -517,6 +529,7 @@ export default function DesafiosClient() {
     const defaultMonth = defaultMonthFor(data, list, current)
 
     setMonthOptions(list)
+    setNoRound(noRoundFor(data))
     if (defaultMonth) {
       setMonthFilter(defaultMonth)
       return defaultMonth
@@ -1181,6 +1194,13 @@ export default function DesafiosClient() {
         </Card>
       ) : null}
 
+      {noRound ? (
+        <div className="rounded-lg border bg-muted/40 px-3 py-2" role="status">
+          <p className="text-sm font-semibold text-foreground">{noRound.title}</p>
+          <p className="text-xs text-muted-foreground sm:text-sm">{noRound.description}</p>
+        </div>
+      ) : null}
+
       <Card className="hidden sm:block">
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="space-y-2">
@@ -1200,7 +1220,7 @@ export default function DesafiosClient() {
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="desktop-month-select">Mês</Label>
+            <Label htmlFor="desktop-month-select">Rodada</Label>
             <Select value={monthFilter} onValueChange={handleMonthFilterChange}>
               <SelectTrigger id="desktop-month-select" className="w-full">
                 <SelectValue placeholder="Selecione" />
@@ -1302,7 +1322,7 @@ export default function DesafiosClient() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="mobile-month-select">Mês</Label>
+                <Label htmlFor="mobile-month-select">Rodada</Label>
                 <Select value={monthFilter} onValueChange={handleMonthFilterChange}>
                   <SelectTrigger id="mobile-month-select" className="w-full">
                     <SelectValue placeholder="Selecione" />

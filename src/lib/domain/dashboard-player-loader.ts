@@ -40,6 +40,7 @@ import {
 import { getAccessThreshold, maxPositionsUp } from "@/lib/domain/ranking"
 import { rankingUpdatedAtQuery } from "@/lib/domain/ranking-updated-at"
 import { isMonthSaved } from "@/lib/domain/round-actions"
+import { roundLabelsFor, roundStateFor } from "@/lib/domain/round-lifecycle"
 import {
   lastMonthChangeFromRow,
   type LastMonthChange,
@@ -359,7 +360,18 @@ export async function loadDashboardPlayer(input: {
     isMember: true,
   })
 
+  // Nome da rodada e, sem rodada aberta, a próxima programada (spec 2026-12-04).
+  const [roundLabels, nextRound] = await Promise.all([
+    roundLabelsFor(rankingId),
+    openRound
+      ? Promise.resolve(undefined)
+      : roundStateFor(rankingId, now).then((state) =>
+          state.next ? { label: state.next.label, opensAt: state.next.opensAt } : null
+        ),
+  ])
   const action = nextAction({
+    roundLabel: roundLabels.get(roundMonth) ?? null,
+    nextRound,
     suspended: viewerState.isSuspended,
     monthSaved,
     roundMonth,

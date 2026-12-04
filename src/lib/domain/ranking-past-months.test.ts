@@ -8,6 +8,7 @@ import {
   monthChangeBadge,
   pastMonthNotice,
   pastMonthRows,
+  rankingMonthView,
 } from "./ranking-past-months"
 
 // Ranking de meses anteriores (item 2.3, spec 2026-12-03-ranking-meses-anteriores-design.md).
@@ -94,4 +95,22 @@ test("aviso do mês passado: fechamento ou estimado, sempre só consulta", () =>
     pastMonthNotice("2025-10", true),
     "Ranking de outubro/2025 · estimado: posições do início do mês seguinte · só consulta"
   )
+  // Com o nome da rodada (rodadas independentes, R11).
+  assert.equal(
+    pastMonthNotice("2026-11", false, "10ª rodada de 2026 · novembro"),
+    "Ranking da 10ª rodada de 2026 · novembro · posições do fechamento · só consulta"
+  )
+})
+
+// Spec 2026-12-04-rodadas-independentes (R9): sem rodada aberta, o Ranking
+// mostra as posições de hoje (o "agora", no mês do calendário) e as rodadas
+// fechadas ficam como consulta, igual a quando há rodada aberta.
+test("qual mês o Ranking mostra, com e sem rodada aberta", () => {
+  const view = (openMonth: string | null, requested: string | null) =>
+    rankingMonthView({ openMonth, calendarMonth: "2026-12", requested })
+  assert.deepEqual(view("2027-02", null), { requested: "2027-02", live: "2027-02", isPast: false })
+  assert.deepEqual(view("2027-02", "2026-11"), { requested: "2026-11", live: "2027-02", isPast: true })
+  assert.deepEqual(view("2027-02", "2027-03"), { requested: "2027-02", live: "2027-02", isPast: false })
+  assert.deepEqual(view(null, null), { requested: "2026-12", live: "2026-12", isPast: false })
+  assert.deepEqual(view(null, "2026-11"), { requested: "2026-11", live: "2026-12", isPast: true })
 })
