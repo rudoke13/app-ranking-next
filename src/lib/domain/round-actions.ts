@@ -552,27 +552,34 @@ export async function restoreMonth(rankingId: number, referenceMonth: string, ac
   })
 
   await db.$transaction(async (tx) => {
+    // Mesma trava do Salvar: dois Restaurar (ou Restaurar e Salvar) da categoria
+    // ao mesmo tempo rodam um depois do outro.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(CAST(${MONTH_SAVE_LOCK_NAMESPACE} AS integer), CAST(${rankingId} AS integer))`
     const positionsBefore = await readPositions(tx, [rankingId])
     await applyMembershipPositions(
       tx,
       rankingId,
       positionsFromOrder([...result.active, ...result.suspended])
     )
-    await logAction(tx, {
-      action: "month_restored",
-      actorId,
-      rankingId,
-      roundMonth: monthKey,
-      details: { month: referenceMonth },
-      positions: diffPositions(positionsBefore, await readPositions(tx, [rankingId])),
-    })
-    await tx.ranking_snapshots.deleteMany({
+    const positions = diffPositions(positionsBefore, await readPositions(tx, [rankingId]))
+    const removedEnds = await tx.ranking_snapshots.deleteMany({
       where: { ranking_id: rankingId, round_month: monthKey, snapshot_type: "end" },
     })
     await tx.round_logs.deleteMany({
       where: { ranking_id: rankingId, reference_month: monthKey },
     })
-  })
+    // Sem posição mudada e sem Salvar desfeito (segundo clique), nada a registrar.
+    if (positions.length || removedEnds.count) {
+      await logAction(tx, {
+        action: "month_restored",
+        actorId,
+        rankingId,
+        roundMonth: monthKey,
+        details: { month: referenceMonth },
+        positions,
+      })
+    }
+  }, { timeout: 60_000 })
 }
 
 const rolloverTargetIds = async (rankingId: number, includeAll?: boolean) => {
@@ -709,10 +716,17 @@ export async function closeRound(
 
   // Fechar, limpar o acesso e registrar numa transação só (spec 2026-12-04-historico-acoes).
   await db.$transaction(async (tx) => {
-    await tx.rounds.updateMany({
-      where: { id: { in: roundIds }, status: "open" },
-      data: { status: "closed", closed_at: closedAt, updated_at: closedAt, updated_by: actorId ?? null },
-    })
+    // Um update por rodada, só se ainda aberta: num clique duplo, o segundo
+    // espera o primeiro e não acha mais nada aberto.
+    const closedRoundIds = new Set<number>()
+    for (const roundId of roundIds) {
+      const closed = await tx.rounds.updateMany({
+        where: { id: roundId, status: "open" },
+        data: { status: "closed", closed_at: closedAt, updated_at: closedAt, updated_by: actorId ?? null },
+      })
+      if (closed.count) closedRoundIds.add(roundId)
+    }
+    if (!closedRoundIds.size) return
     if (clear.length) {
       await tx.ranking_memberships.updateMany({
         where: { is_access_challenge: true, OR: clear },
@@ -720,6 +734,7 @@ export async function closeRound(
       })
     }
     for (const target of targets) {
+      if (!target.openRound || !closedRoundIds.has(target.openRound.id)) continue
       await logAction(tx, {
         action: "month_closed",
         actorId,
