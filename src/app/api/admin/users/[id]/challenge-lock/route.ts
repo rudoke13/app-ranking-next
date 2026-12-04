@@ -4,6 +4,8 @@ import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
+import { logAction } from "@/lib/domain/admin-log"
+import { SCORE_SELECT, scoreText } from "@/lib/domain/challenge-log"
 import { monthKeyFromValue } from "@/lib/date"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 import {
@@ -274,16 +276,16 @@ export async function POST(
       const ids = pendingChallenges.map((challenge) => challenge.id)
       const now = new Date()
 
-      await db.$transaction([
-        db.challenges.updateMany({
+      await db.$transaction(async (tx) => {
+        await tx.challenges.updateMany({
           where: { id: { in: ids } },
           data: {
             status: "cancelled",
             cancelled_by_admin: true,
             updated_at: now,
           },
-        }),
-        db.challenge_events.createMany({
+        })
+        await tx.challenge_events.createMany({
           data: ids.map((challengeId) => ({
             challenge_id: challengeId,
             event_type: "cancelled",
@@ -295,8 +297,16 @@ export async function POST(
             },
             created_by: Number.isFinite(actorUserId) ? actorUserId : undefined,
           })),
-        }),
-      ])
+        })
+        // Registro (spec 2026-12-04-historico-acoes): "Destravar pendentes".
+        await logAction(tx, {
+          action: "pending_unlocked",
+          actorId: Number.isFinite(actorUserId) ? actorUserId : null,
+          rankingId,
+          targetUserId: userId,
+          details: { challengeIds: ids, month: monthKey },
+        })
+      })
 
       return NextResponse.json({
         ok: true,
@@ -324,7 +334,16 @@ export async function POST(
         ranking_id: rankingId,
         AND: [userChallengeScope(userId), buildRoundPeriodFilter(monthStart, monthEnd)],
       },
-      select: { id: true, ...challengeRoundSelect },
+      select: {
+        id: true,
+        challenger_id: true,
+        challenged_id: true,
+        status: true,
+        scheduled_for: true,
+        round_id: true,
+        ...SCORE_SELECT,
+        ...challengeRoundSelect,
+      },
     })
 
     if (!challenge) {
@@ -348,7 +367,26 @@ export async function POST(
       )
     }
 
-    await db.challenges.delete({ where: { id: challenge.id } })
+    // Registro antes do delete, na mesma transação ("Excluir desafio (ID)").
+    await db.$transaction(async (tx) => {
+      await logAction(tx, {
+        action: "challenge_deleted",
+        actorId: Number.isFinite(actorUserId) ? actorUserId : null,
+        rankingId,
+        challengeId: challenge.id,
+        roundId: challenge.round_id,
+        roundMonth: challenge.rounds?.reference_month ?? null,
+        targetUserId: userId,
+        details: {
+          challengerId: challenge.challenger_id,
+          challengedId: challenge.challenged_id,
+          status: challenge.status,
+          scheduledFor: challenge.scheduled_for.toISOString(),
+          score: scoreText(challenge),
+        },
+      })
+      await tx.challenges.delete({ where: { id: challenge.id } })
+    })
 
     return NextResponse.json({
       ok: true,

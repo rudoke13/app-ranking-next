@@ -4,6 +4,9 @@ import { z } from "zod"
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { resolveChallengeStatus } from "@/lib/challenges/result"
 import { db } from "@/lib/db"
+import { logAction } from "@/lib/domain/admin-log"
+import { isStaffActingForOthers, SCORE_SELECT, scoreText, type ScoreRow } from "@/lib/domain/challenge-log"
+import { formatDayTimeInAppTz } from "@/lib/timezone-client"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 import {
   challengeRoundMonth,
@@ -267,6 +270,51 @@ export async function PATCH(
         created_by: userId,
       },
     })
+
+    // Registro (spec 2026-12-04-historico-acoes): edição pela equipe no jogo
+    // dos outros. A data vira "desafio editado"; o placar, "placar lançado/editado".
+    if (
+      isStaffActingForOthers({
+        staff: isAdmin,
+        actorId: userId,
+        challengerId: challenge.challenger_id,
+        challengedId: challenge.challenged_id,
+      })
+    ) {
+      const pair = { challengerId: challenge.challenger_id, challengedId: challenge.challenged_id }
+      const newDate = updates.scheduled_for as Date | undefined
+      if (newDate && newDate.getTime() !== challenge.scheduled_for.getTime()) {
+        await logAction(tx, {
+          action: "challenge_edited",
+          actorId: userId,
+          rankingId: challenge.ranking_id,
+          challengeId,
+          details: {
+            ...pair,
+            changes: [
+              {
+                field: "data",
+                before: formatDayTimeInAppTz(challenge.scheduled_for),
+                after: formatDayTimeInAppTz(newDate),
+              },
+            ],
+          },
+        })
+      }
+      if (payloadResult) {
+        await logAction(tx, {
+          action: "challenge_result",
+          actorId: userId,
+          rankingId: challenge.ranking_id,
+          challengeId,
+          details: {
+            ...pair,
+            before: challenge.status === "completed" ? scoreText(challenge) : null,
+            after: scoreText(updates as unknown as ScoreRow),
+          },
+        })
+      }
+    }
   })
 
   return NextResponse.json({ ok: true, data: { status: "updated" } })
@@ -302,7 +350,16 @@ export async function DELETE(
 
   const challenge = await db.challenges.findUnique({
     where: { id: challengeId },
-    select: { id: true, ranking_id: true, rounds: { select: { reference_month: true } } },
+    select: {
+      id: true,
+      ranking_id: true,
+      challenger_id: true,
+      challenged_id: true,
+      status: true,
+      scheduled_for: true,
+      ...SCORE_SELECT,
+      rounds: { select: { reference_month: true } },
+    },
   })
 
   if (!challenge) {
@@ -326,7 +383,25 @@ export async function DELETE(
     )
   }
 
-  await db.challenges.delete({ where: { id: challengeId } })
+  // Registro antes do delete, na mesma transação: o desafio some, o registro fica.
+  await db.$transaction(async (tx) => {
+    await logAction(tx, {
+      action: "challenge_deleted",
+      actorId: Number(session.userId) || null,
+      rankingId: challenge.ranking_id,
+      challengeId,
+      // O mês da rodada do jogo (não o da rodada aberta hoje).
+      roundMonth: challenge.rounds?.reference_month ?? null,
+      details: {
+        challengerId: challenge.challenger_id,
+        challengedId: challenge.challenged_id,
+        status: challenge.status,
+        scheduledFor: challenge.scheduled_for.toISOString(),
+        score: scoreText(challenge),
+      },
+    })
+    await tx.challenges.delete({ where: { id: challengeId } })
+  })
 
   return NextResponse.json({ ok: true, data: { status: "deleted" } })
 }

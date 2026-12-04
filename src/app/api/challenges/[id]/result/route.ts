@@ -3,6 +3,8 @@ import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
+import { logAction } from "@/lib/domain/admin-log"
+import { isStaffActingForOthers, scoreText } from "@/lib/domain/challenge-log"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 import {
   challengeRoundMonth,
@@ -202,6 +204,30 @@ export async function POST(
         created_by: userId,
       },
     })
+
+    // Registro (spec 2026-12-04-historico-acoes): placar lançado ou editado
+    // pela equipe no jogo dos outros, com o antes e o depois.
+    if (
+      isStaffActingForOthers({
+        staff: isAdmin,
+        actorId: userId,
+        challengerId: challenge.challenger_id,
+        challengedId: challenge.challenged_id,
+      })
+    ) {
+      await logAction(tx, {
+        action: "challenge_result",
+        actorId: userId,
+        rankingId: challenge.ranking_id,
+        challengeId,
+        details: {
+          challengerId: challenge.challenger_id,
+          challengedId: challenge.challenged_id,
+          before: challenge.status === "completed" ? scoreText(challenge) : null,
+          after: scoreText(updatePayload),
+        },
+      })
+    }
 
     // Beneficio de desafio de acesso vale apenas ate o primeiro jogo concluido.
     // Assim que o jogador participa de uma partida (como desafiante ou desafiado),

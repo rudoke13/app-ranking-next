@@ -2,6 +2,8 @@ import { NextResponse } from "next/server"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
+import { logAction } from "@/lib/domain/admin-log"
+import { isStaffActingForOthers } from "@/lib/domain/challenge-log"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 
 export async function POST(
@@ -88,6 +90,24 @@ export async function POST(
         created_by: userId,
       },
     })
+
+    // Registro (spec 2026-12-04-historico-acoes): cancelamento pela equipe.
+    if (
+      isStaffActingForOthers({
+        staff: isAdmin,
+        actorId: userId,
+        challengerId: challenge.challenger_id,
+        challengedId: challenge.challenged_id,
+      })
+    ) {
+      await logAction(tx, {
+        action: "challenge_cancelled",
+        actorId: userId,
+        rankingId: challenge.ranking_id,
+        challengeId,
+        details: { challengerId: challenge.challenger_id, challengedId: challenge.challenged_id },
+      })
+    }
   })
 
   return NextResponse.json({ ok: true, data: { status: "cancelled" } })

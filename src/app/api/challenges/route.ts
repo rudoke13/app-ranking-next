@@ -4,6 +4,8 @@ import type { Prisma } from "@prisma/client"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
+import { logAction } from "@/lib/domain/admin-log"
+import { isStaffActingForOthers } from "@/lib/domain/challenge-log"
 import {
   resolveChallengeStatus,
   resolveChallengeWinner,
@@ -1169,6 +1171,20 @@ const handleCreateChallenge = async (request: Request) => {
         created_by: challengerId,
       },
     })
+
+    // Registro (spec 2026-12-04-historico-acoes): desafio criado pela equipe
+    // para outros jogadores.
+    const actorId = Number(session.userId)
+    if (isStaffActingForOthers({ staff: isAdmin, actorId, challengerId, challengedId })) {
+      await logAction(tx, {
+        action: "challenge_created",
+        actorId,
+        rankingId,
+        challengeId: challenge.id,
+        roundId: openRound.id,
+        details: { challengerId, challengedId },
+      })
+    }
 
     return { ok: true as const, challenge }
   })
