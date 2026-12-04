@@ -17,6 +17,7 @@ import { getAccessThreshold, maxPositionsUp } from "@/lib/domain/ranking"
 import { db } from "@/lib/db"
 import { canManageRanking } from "@/lib/domain/collaborator-access"
 import { isMonthSaved } from "@/lib/domain/round-actions"
+import { ensureRoundsOpened } from "@/lib/domain/round-auto-open"
 import {
   bluePointUsersOfMonth,
   estimatedSourceMonth,
@@ -312,6 +313,8 @@ export async function GET(
     return compactResponse
   }
 
+  // Abre a programada cuja data chegou antes de ler a rodada (R5).
+  await ensureRoundsOpened()
   const [openRankingRound, openGlobalRound, canManage] = await Promise.all([
     db.rounds.findFirst({
       where: {

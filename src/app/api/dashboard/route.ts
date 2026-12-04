@@ -7,6 +7,7 @@ import {
   resolveChallengeWinner,
 } from "@/lib/challenges/result"
 import { openRoundQuery } from "@/lib/domain/dashboard-round"
+import { ensureRoundsOpened } from "@/lib/domain/round-auto-open"
 import { loadDashboardPlayer } from "@/lib/domain/dashboard-player-loader"
 import { isDateToBeAgreed } from "@/lib/domain/challenge-schedule"
 import { challengeRoundMonthValue, challengeRoundSelect } from "@/lib/domain/challenge-month"
@@ -68,6 +69,8 @@ const writeDashboardCache = (cacheKey: string, data: unknown) => {
 // Sem categoria (o admin): o mesmo de hoje. Sem vínculo, os números do clube,
 // licença e inativos ficam vazios, como já ficavam.
 async function loadWithoutCategory(userId: number, now: Date) {
+  // Abre a programada cuja data chegou antes de ler a rodada (R5).
+  await ensureRoundsOpened()
   const [openGlobalRound, receivedChallenges, myChallenges, recentResults, categories] = await Promise.all([
     db.rounds.findFirst(openRoundQuery(null)),
     db.challenges.findMany({

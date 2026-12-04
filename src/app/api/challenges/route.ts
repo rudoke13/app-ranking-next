@@ -10,6 +10,7 @@ import {
 } from "@/lib/challenges/result"
 import { resolveChallengeWindows } from "@/lib/domain/challenges"
 import { findOpenRound } from "@/lib/domain/round-lifecycle"
+import { ensureRoundsOpened } from "@/lib/domain/round-auto-open"
 import { notifyChallengeReceived } from "@/lib/domain/notifications"
 import { maxPositionsUp, ensureBaselineSnapshot, getAccessThreshold } from "@/lib/domain/ranking"
 import { monthKeyFromValue, shiftMonthValue } from "@/lib/date"
@@ -760,6 +761,7 @@ const handleCreateChallenge = async (request: Request) => {
   const now = new Date()
   // Spec 2026-12-04 (R2): o desafio nasce na rodada aberta da categoria e fica
   // nela. Sem rodada aberta ninguém cria desafio, nem o admin (R9).
+  await ensureRoundsOpened()
   const openRound = await findOpenRound(rankingId)
   if (!openRound) {
     return NextResponse.json(

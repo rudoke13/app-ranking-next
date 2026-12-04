@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
 import { hasStaffAccess } from "@/lib/domain/permissions"
+import { ensureRoundsOpened } from "@/lib/domain/round-auto-open"
 import { viewerOpenMonth } from "@/lib/ui/challenge-months"
 
 export const dynamic = "force-dynamic"
@@ -77,6 +78,8 @@ export async function GET(request: Request) {
     const rankingFilter =
       rankingIds === null ? Prisma.empty : Prisma.sql`AND c.ranking_id = ANY(${rankingIds}::int[])`
 
+    // Abre a programada cuja data chegou antes de ler a rodada (R5).
+    await ensureRoundsOpened()
     const [rounds, challenges, openRounds, challengeMonths] = await Promise.all([
       // Rodadas programadas (ainda sem jogo) não entram na lista de meses.
       db.rounds.findMany({
