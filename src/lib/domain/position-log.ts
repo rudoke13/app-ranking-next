@@ -109,8 +109,12 @@ export function openPeriodBlock(input: {
     return lines.length ? { title: "Mudanças na sua posição", lines } : null
   }
 
-  const end = input.lastSave.endPosition
+  // O Salvar grava os ativos e, no fim da foto, quem estava de licença: se a
+  // primeira mudança do período parte de fora da lista, a posição do fim não vale.
+  const end = open.length && open[0].change.from === null ? null : input.lastSave.endPosition
   const current = input.current
+  // De licença e sem nada registrado depois do Salvar: nada a explicar.
+  if (current === null && !lines.length) return null
   const month = shortMonth(input.lastSave.month)
   let summary: string
   if (current === null) summary = "em licença"
@@ -120,16 +124,18 @@ export function openPeriodBlock(input: {
   const realChanged = end !== current
   if (!lines.length && !realChanged) return null
 
-  // O bloco não inventa motivo: se as linhas não fecham a diferença real, avisa.
-  let missing = !lines.length && realChanged
-  if (end !== null && current !== null) {
-    const explained = open.reduce(
-      (sum, item) =>
-        item.change.from !== null && item.change.to !== null ? sum + (item.change.from - item.change.to) : sum,
-      0
-    )
-    if (explained !== end - current) missing = true
+  // O bloco não inventa motivo: as linhas precisam formar a sequência do fim do
+  // mês até a posição de hoje; se não formam, avisa.
+  let running: number | null = end
+  let missing = false
+  for (const item of open) {
+    if (item.change.from !== running) {
+      missing = true
+      break
+    }
+    running = item.change.to
   }
+  if (running !== current) missing = true
   return { title: `Depois de ${month}: ${summary}`, lines: missing ? [...lines, OTHER_CHANGE_LINE] : lines }
 }
 

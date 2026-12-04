@@ -197,3 +197,38 @@ test("monthPeriodLines: ordenação manual antes do Salvar muda o início do mê
     duringRound: [],
   })
 })
+
+// Revisão final: quem estava de licença no fim do mês aparece no fim da foto (o
+// Salvar grava os ativos e depois os de licença).
+test("openPeriodBlock: de licença desde antes do Salvar, sem registro → sem bloco", () => {
+  assert.equal(openPeriodBlock({ lastSave: { month: "2026-11", endPosition: 93 }, current: null, changes: [], saves }), null)
+})
+
+test("openPeriodBlock: volta de uma licença anterior ao Salvar → 'agora em Nº', sem conta", () => {
+  const block = openPeriodBlock({
+    lastSave: { month: "2026-11", endPosition: 93 },
+    current: 19,
+    changes: [change({ action: "license_off", isTarget: true, at: at("2026-12-10"), from: null, to: 19 })],
+    saves,
+  })
+  assert.deepEqual(block, {
+    title: "Depois de novembro: agora em 19º",
+    lines: ["10/12 · Você voltou da licença (em 19º)"],
+  })
+})
+
+test("openPeriodBlock: entrou e voltou da licença no período → a sequência fecha, sem 'Outra mudança'", () => {
+  const block = openPeriodBlock({
+    lastSave: { month: "2026-11", endPosition: 18 },
+    current: 19,
+    changes: [
+      change({ isTarget: true, from: 18, to: null }),
+      change({ action: "license_off", isTarget: true, at: at("2026-12-10"), from: null, to: 19 }),
+    ],
+    saves,
+  })
+  assert.deepEqual(block, {
+    title: "Depois de novembro: desceu 1 (18º → 19º)",
+    lines: ["05/12 · Você entrou em licença (estava em 18º)", "10/12 · Você voltou da licença (em 19º)"],
+  })
+})
