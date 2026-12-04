@@ -3,15 +3,19 @@ import { test } from "node:test"
 
 import type { ChallengeTarget } from "./challenge-eligibility"
 import {
+  headToHeadByOpponent,
   nextAction,
+  pickRoundGame,
   pickSuggestions,
   playerStats,
+  recentChart,
+  recentResultsByPlayer,
   streakText,
   type NextActionInput,
   type RoundGame,
   type SuggestionInput,
 } from "./dashboard-player"
-import { gameOutcomeFor, type GameRow } from "./player-history"
+import { gameOutcomeFor, type GameRow, type HistoryMonthPositions } from "./player-history"
 
 // Dashboard do jogador (spec 2026-12-03-dashboard-jogador-design.md).
 
@@ -180,8 +184,16 @@ const candidate = (
   headToHead: { wins: h2h.wins ?? 0, losses: h2h.losses ?? 0, lastResults: h2h.lastResults ?? [] },
   recent,
 })
-const pick = (candidates: SuggestionInput[], extra: { viewerPosition?: number; isAccess?: boolean } = {}) =>
-  pickSuggestions({ viewerPosition: extra.viewerPosition ?? 18, isAccess: extra.isAccess ?? false, candidates })
+const pick = (
+  candidates: SuggestionInput[],
+  extra: { viewerPosition?: number; isAccess?: boolean; lastPosition?: number } = {}
+) =>
+  pickSuggestions({
+    viewerPosition: extra.viewerPosition ?? 18,
+    isAccess: extra.isAccess ?? false,
+    lastPosition: extra.lastPosition ?? 50,
+    candidates,
+  })
 
 test("sugestões: confronto a favor, má fase, maior ganho com retrospecto equilibrado", () => {
   const result = pick([
@@ -250,4 +262,87 @@ test("sugestões: no máximo 3 com motivo; um motivo por jogador; 1 de 1 confron
       [12, null],
     ]
   )
+})
+
+const closed = (month: string, endPosition: number | null): HistoryMonthPositions => ({
+  month,
+  kind: endPosition === null ? "recess" : "closed",
+  startPosition: null,
+  endPosition,
+  endEstimated: false,
+  awaitingClose: false,
+})
+
+test("mini-gráfico: as 6 últimas posições finais, pula recesso e o mês da rodada aberta", () => {
+  const months = [
+    closed("2026-03", 30),
+    closed("2026-04", 28),
+    closed("2026-05", null),
+    closed("2026-06", 25),
+    closed("2026-07", 24),
+    closed("2026-08", 22),
+    closed("2026-09", 21),
+    closed("2026-10", 20),
+    // salvo e ainda aberto: fica de fora, como no histórico
+    { ...closed("2026-11", 19), awaitingClose: true },
+  ]
+  assert.deepEqual(
+    recentChart(months, "2026-11").map((point) => [point.month, point.position]),
+    [
+      ["2026-04", 28],
+      ["2026-06", 25],
+      ["2026-07", 24],
+      ["2026-08", 22],
+      ["2026-09", 21],
+      ["2026-10", 20],
+    ]
+  )
+  assert.deepEqual(recentChart([closed("2026-10", 20)], null), [{ month: "2026-10", position: 20 }])
+})
+
+const gameIn = (id: number, month: string, overrides: Partial<GameRow>) => ({ ...row({ id, ...overrides }), month })
+
+test("confronto direto com cada candidato: do meu ponto de vista, do mais novo ao mais velho", () => {
+  const rows = [
+    gameIn(1, "2026-03", { challengerId: ME, challengedId: 12 }),
+    gameIn(5, "2026-09", { challengerId: 12, challengedId: ME, challengerGames: 6, challengedGames: 2 }),
+    gameIn(3, "2026-06", { challengerId: ME, challengedId: 12 }),
+    gameIn(4, "2026-07", { challengerId: ME, challengedId: 15, challengerWalkover: true, challengedWalkover: true, challengerGames: null, challengedGames: null }),
+    gameIn(6, "2026-10", { challengerId: ME, challengedId: 15, status: "scheduled", challengerGames: null, challengedGames: null }),
+  ]
+  const byOpponent = headToHeadByOpponent(ME, rows)
+  assert.deepEqual(byOpponent.get(12), { wins: 2, losses: 1, lastResults: ["loss", "win", "win"] })
+  // W.O. duplo e jogo sem resultado não contam
+  assert.deepEqual(byOpponent.get(15), { wins: 0, losses: 0, lastResults: [] })
+  assert.equal(byOpponent.get(99), undefined)
+})
+
+test("últimos resultados de cada jogador: qualquer adversário, até 3, sem W.O. duplo", () => {
+  const rows = [
+    gameIn(1, "2026-06", { challengerId: 12, challengedId: 40 }),
+    gameIn(2, "2026-07", { challengerId: 30, challengedId: 12, challengerGames: 6, challengedGames: 1 }),
+    gameIn(3, "2026-08", { challengerId: 12, challengedId: 41, challengerWalkover: true, challengedWalkover: true, challengerGames: null, challengedGames: null }),
+    gameIn(4, "2026-09", { challengerId: 12, challengedId: 42, challengerGames: 2, challengedGames: 6 }),
+    gameIn(5, "2026-10", { challengerId: 43, challengedId: 12, challengerGames: 3, challengedGames: 6 }),
+    gameIn(6, "2026-11", { challengerId: 12, challengedId: 44, status: "scheduled", challengerGames: null, challengedGames: null }),
+  ]
+  const recent = recentResultsByPlayer([12, 15], rows)
+  assert.deepEqual(recent.get(12), ["win", "loss", "loss"])
+  assert.deepEqual(recent.get(15), [])
+})
+
+test("jogo da rodada: o pendente primeiro; senão o mais recente", () => {
+  const done = { id: 1, outcome: win() }
+  const open = { id: 2, outcome: pending() }
+  assert.equal(pickRoundGame([done, open])?.id, 2)
+  assert.equal(pickRoundGame([done])?.id, 1)
+  assert.equal(pickRoundGame([]), null)
+})
+
+test("risco: não passa do último lugar da lista", () => {
+  // 38º numa lista de 40, desafiando o 30º: 38 + 8 passaria do fim da lista
+  assert.equal(pick([candidate(30)], { viewerPosition: 38, lastPosition: 40 })[0].riskText, "Se perder, você cai até 40º")
+  // já é o último: continua lá
+  assert.equal(pick([candidate(30)], { viewerPosition: 40, lastPosition: 40 })[0].riskText, "Se perder, você continua em 40º")
+  assert.equal(pick([candidate(12)], { viewerPosition: 18, lastPosition: 40 })[0].riskText, "Se perder, você cai até 24º")
 })

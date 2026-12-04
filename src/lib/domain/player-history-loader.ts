@@ -7,11 +7,10 @@ import {
   availableYears,
   canViewHistory,
   chartPoints,
-  classifyHistoryMonths,
   defaultYear,
   gameOutcomeFor,
   headToHead,
-  monthRange,
+  historyMonthsFrom,
   summarizeYear,
   type GameOutcome,
   type GameRow,
@@ -79,7 +78,7 @@ export type PlayerHistoryPayload = {
 const monthValueOf = (date: Date) =>
   `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`
 
-const gameSelect = {
+export const gameSelect = {
   id: true,
   ranking_id: true,
   status: true,
@@ -99,7 +98,7 @@ const gameSelect = {
   challenged_retired: true,
 } as const
 
-type ChallengeRecord = {
+export type ChallengeRecord = {
   id: number
   ranking_id: number
   status: string
@@ -119,7 +118,7 @@ type ChallengeRecord = {
   challenged_retired: boolean | null
 }
 
-const toGameRow = (row: ChallengeRecord): GameRow => ({
+export const toGameRow = (row: ChallengeRecord): GameRow => ({
   id: row.id,
   challengerId: row.challenger_id,
   challengedId: row.challenged_id,
@@ -135,7 +134,40 @@ const toGameRow = (row: ChallengeRecord): GameRow => ({
   challengedRetired: Boolean(row.challenged_retired),
 })
 
-const monthOfGame = (row: ChallengeRecord) => resolveChallengeMonthValue(row)
+export const monthOfGame = (row: ChallengeRecord) => resolveChallengeMonthValue(row)
+
+// O que os meses do histórico precisam além dos jogos: meses com rodada,
+// fotos de início e fim do jogador e meses da categoria com foto de início.
+export async function loadMonthInputs(rankingId: number, userId: number) {
+  const [roundRows, playerSnapshots, startMonthRows] = await Promise.all([
+    db.rounds.findMany({
+      where: { OR: [{ ranking_id: rankingId }, { ranking_id: null }] },
+      distinct: ["reference_month"],
+      select: { reference_month: true },
+    }),
+    db.ranking_snapshots.findMany({
+      where: { ranking_id: rankingId, user_id: userId },
+      select: { round_month: true, snapshot_type: true, position: true },
+    }),
+    db.ranking_snapshots.findMany({
+      where: { ranking_id: rankingId, snapshot_type: "start" },
+      distinct: ["round_month"],
+      select: { round_month: true },
+      orderBy: { round_month: "asc" },
+    }),
+  ])
+  const starts = new Map<string, number>()
+  const ends = new Map<string, number>()
+  for (const row of playerSnapshots) {
+    ;(row.snapshot_type === "end" ? ends : starts).set(monthValueOf(row.round_month), row.position)
+  }
+  return {
+    roundMonths: new Set(roundRows.map((row) => monthValueOf(row.reference_month))),
+    starts,
+    ends,
+    categoryStartMonths: startMonthRows.map((row) => monthValueOf(row.round_month)),
+  }
+}
 
 // Ranking padrão: a categoria atual do jogador (a primeira por id); sem
 // categoria, a primeira em que ele tem histórico.
@@ -230,7 +262,7 @@ export async function loadPlayerHistory(input: {
   const isSelf = userId === input.viewerId
   const todayMonth = appMonthOf(input.now)
 
-  const [ranking, user, membership, roundRows, openRankingRound, openGlobalRound, playerSnapshots, startMonthRows, games] =
+  const [ranking, user, membership, monthInputs, openRankingRound, openGlobalRound, games] =
     await Promise.all([
       db.rankings.findUniqueOrThrow({ where: { id: rankingId }, select: { id: true, name: true } }),
       db.users.findUniqueOrThrow({
@@ -241,23 +273,9 @@ export async function loadPlayerHistory(input: {
         where: { ranking_id_user_id: { ranking_id: rankingId, user_id: userId } },
         select: { position: true, is_blue_point: true },
       }),
-      db.rounds.findMany({
-        where: { OR: [{ ranking_id: rankingId }, { ranking_id: null }] },
-        distinct: ["reference_month"],
-        select: { reference_month: true },
-      }),
+      loadMonthInputs(rankingId, userId),
       db.rounds.findFirst({ ...openRoundQuery(rankingId), select: { reference_month: true } }),
       db.rounds.findFirst({ ...openRoundQuery(null), select: { reference_month: true } }),
-      db.ranking_snapshots.findMany({
-        where: { ranking_id: rankingId, user_id: userId },
-        select: { round_month: true, snapshot_type: true, position: true },
-      }),
-      db.ranking_snapshots.findMany({
-        where: { ranking_id: rankingId, snapshot_type: "start" },
-        distinct: ["round_month"],
-        select: { round_month: true },
-        orderBy: { round_month: "asc" },
-      }),
       db.challenges.findMany({
         where: {
           ranking_id: rankingId,
@@ -271,33 +289,12 @@ export async function loadPlayerHistory(input: {
 
   const openRound = openRankingRound ?? openGlobalRound
   const openMonth = openRound ? monthValueOf(openRound.reference_month) : null
-  const roundMonths = new Set(roundRows.map((row) => monthValueOf(row.reference_month)))
-  const starts = new Map<string, number>()
-  const ends = new Map<string, number>()
-  for (const row of playerSnapshots) {
-    ;(row.snapshot_type === "end" ? ends : starts).set(monthValueOf(row.round_month), row.position)
-  }
-  const categoryStartMonths = startMonthRows.map((row) => monthValueOf(row.round_month))
   const gameMonthOf = new Map(games.map((game) => [game.id, monthOfGame(game)]))
-  const gameMonths = new Set(gameMonthOf.values())
-
-  const dataMonths = [...starts.keys(), ...ends.keys(), ...gameMonths].sort()
-  const firstMonth = dataMonths[0] ?? null
-  const lastDataMonth = dataMonths[dataMonths.length - 1] ?? null
-  const lastMonth =
-    membership && openMonth && (!lastDataMonth || openMonth > lastDataMonth) ? openMonth : lastDataMonth
-
-  const allMonths = classifyHistoryMonths({
-    months: firstMonth && lastMonth ? monthRange(firstMonth, lastMonth) : [],
-    roundMonths,
+  const allMonths = historyMonthsFrom({
+    ...monthInputs,
+    gameMonths: new Set(gameMonthOf.values()),
     openMonth,
-    starts,
-    ends,
-    nextStartOf: (month) => {
-      const next = categoryStartMonths.find((value) => value > month)
-      return next ? (starts.get(next) ?? null) : null
-    },
-    gameMonths,
+    isMember: Boolean(membership),
   })
 
   const todayYear = Number(todayMonth.slice(0, 4))
@@ -432,7 +429,7 @@ async function loadCategories(userId: number) {
   return rankings.map((ranking) => ({ id: ranking.id, name: ranking.name }))
 }
 
-async function loadSituation(
+export async function loadSituation(
   rankingId: number,
   userId: number,
   baseMonth: string,

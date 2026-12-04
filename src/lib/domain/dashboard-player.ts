@@ -1,5 +1,12 @@
 import type { ChallengePhase, ChallengeTarget } from "@/lib/domain/challenge-eligibility"
-import type { GameOutcome } from "@/lib/domain/player-history"
+import {
+  chartPoints,
+  gameOutcomeFor,
+  headToHead,
+  type GameOutcome,
+  type GameRow,
+  type HistoryMonthPositions,
+} from "@/lib/domain/player-history"
 
 // Dashboard do jogador (spec 2026-12-03-dashboard-jogador-design.md), sem banco:
 // o estado do "O que fazer agora", as estatísticas, a sequência e as sugestões.
@@ -185,9 +192,19 @@ const badFormReason = (recent: SuggestionInput["recent"]) => {
 
 const BALANCED_REASON = "Maior ganho de posições com retrospecto equilibrado"
 
+// Risco da derrota: cai a mesma distância, sem passar do último lugar da lista.
+const riskText = (viewerPosition: number, distance: number, lastPosition: number) => {
+  const fallsTo = Math.min(viewerPosition + distance, Math.max(lastPosition, viewerPosition))
+  return fallsTo === viewerPosition
+    ? `Se perder, você continua em ${viewerPosition}º`
+    : `Se perder, você cai até ${fallsTo}º`
+}
+
 export function pickSuggestions(input: {
   viewerPosition: number
   isAccess: boolean
+  // Última posição da lista (quem não está de licença)
+  lastPosition: number
   candidates: SuggestionInput[]
 }): Suggestion[] {
   const items = input.candidates.map((candidate) => {
@@ -198,7 +215,7 @@ export function pickSuggestions(input: {
       reason: null as string | null,
       riskText: input.isAccess
         ? "Se perder, você vai para o último lugar"
-        : `Se perder, você cai até ${input.viewerPosition + distance}º`,
+        : riskText(input.viewerPosition, distance, input.lastPosition),
     }
   })
   const byGain = (a: Suggestion, b: Suggestion) => b.distance - a.distance || a.target.position - b.target.position
@@ -222,4 +239,73 @@ export function pickSuggestions(input: {
   }
   const rest = items.filter((item) => !picked.includes(item)).sort((a, b) => a.target.position - b.target.position)
   return [...picked, ...rest]
+}
+
+// Jogo da rodada (lista do mais novo ao mais velho): o pendente primeiro, que é
+// o que pede ação; senão o mais recente.
+export function pickRoundGame<T extends { outcome: GameOutcome }>(games: T[]): T | null {
+  return games.find((game) => game.outcome.result === "pending") ?? games[0] ?? null
+}
+
+// Mini-gráfico: as últimas posições finais (pula recesso), sem o mês da rodada
+// aberta, como o gráfico do histórico.
+export function recentChart(
+  months: HistoryMonthPositions[],
+  openMonth: string | null,
+  limit = 6
+): Array<{ month: string; position: number }> {
+  return chartPoints(months.filter((item) => item.month !== openMonth)).slice(-limit)
+}
+
+type DatedGame = GameRow & { month: string }
+
+const newestFirst = (a: DatedGame, b: DatedGame) => b.month.localeCompare(a.month) || b.id - a.id
+
+const decided = (result: GameOutcome["result"]): result is "win" | "loss" =>
+  result === "win" || result === "loss"
+
+// Confronto direto com cada adversário, do meu ponto de vista (contas do
+// histórico); W.O. duplo e jogo sem resultado ficam fora.
+export function headToHeadByOpponent(
+  viewerId: number,
+  rows: DatedGame[]
+): Map<number, SuggestionInput["headToHead"]> {
+  const byOpponent = new Map<number, DatedGame[]>()
+  for (const row of rows) {
+    const opponentId = row.challengerId === viewerId ? row.challengedId : row.challengerId
+    byOpponent.set(opponentId, [...(byOpponent.get(opponentId) ?? []), row])
+  }
+  return new Map(
+    [...byOpponent].map(([opponentId, games]) => {
+      const result = headToHead(viewerId, games)
+      return [
+        opponentId,
+        {
+          wins: result.wins,
+          losses: result.losses,
+          lastResults: result.items.map((item) => item.result).filter(decided),
+        },
+      ]
+    })
+  )
+}
+
+// Últimos resultados de cada jogador, contra qualquer adversário, do mais novo
+// ao mais velho; W.O. duplo e jogo sem resultado ficam fora.
+export function recentResultsByPlayer(
+  playerIds: number[],
+  rows: DatedGame[],
+  limit = 3
+): Map<number, Array<"win" | "loss">> {
+  const sorted = [...rows].sort(newestFirst)
+  return new Map(
+    playerIds.map((playerId) => [
+      playerId,
+      sorted
+        .filter((row) => row.challengerId === playerId || row.challengedId === playerId)
+        .map((row) => gameOutcomeFor(playerId, row).result)
+        .filter(decided)
+        .slice(0, limit),
+    ])
+  )
 }

@@ -10,6 +10,7 @@ import {
   gameOutcomeFor,
   headToHead,
   headToHeadRoleLabel,
+  historyMonthsFrom,
   monthPositionLabel,
   monthRange,
   summarizeYear,
@@ -255,4 +256,42 @@ test("textos da tela: quem desafiou no confronto (sem ele/ela) e a posição do 
   assert.equal(monthPositionLabel(19, 18), "19º → 18º")
   assert.equal(monthPositionLabel(null, 30), "Entrou no ranking → 30º")
   assert.equal(monthPositionLabel(19, null), "19º → —")
+})
+
+test("meses do histórico a partir dos dados gravados (o mesmo para o Dashboard)", () => {
+  const input = {
+    starts: new Map([
+      ["2025-11", 22],
+      ["2026-02", 20],
+    ]),
+    ends: new Map([["2026-02", 21]]),
+    gameMonths: new Set(["2026-03"]),
+    roundMonths: new Set(["2025-11", "2026-02", "2026-03", "2026-05"]),
+    // fora de ordem de propósito
+    categoryStartMonths: ["2026-02", "2025-11"],
+    openMonth: "2026-05",
+    isMember: true,
+  }
+  const months = historyMonthsFrom(input)
+  assert.deepEqual(
+    months.map((item) => [item.month, item.kind, item.endPosition, item.endEstimated]),
+    [
+      // sem foto de fim: início do mês seguinte com foto de início
+      ["2025-11", "closed", 20, true],
+      ["2025-12", "recess", null, false],
+      ["2026-01", "recess", null, false],
+      ["2026-02", "closed", 21, false],
+      // jogou e não há mês seguinte com foto de início
+      ["2026-03", "closed", null, false],
+      ["2026-04", "recess", null, false],
+      // membro: vai até o mês da rodada aberta
+      ["2026-05", "in_progress", null, false],
+    ]
+  )
+  // quem não está mais na categoria para no último mês com dados
+  assert.equal(historyMonthsFrom({ ...input, isMember: false }).at(-1)?.month, "2026-03")
+  assert.deepEqual(
+    historyMonthsFrom({ ...input, starts: new Map(), ends: new Map(), gameMonths: new Set(), isMember: false }),
+    []
+  )
 })

@@ -110,6 +110,41 @@ export function classifyHistoryMonths(input: {
   })
 }
 
+// Os meses do histórico a partir do que está gravado: do primeiro mês com dado
+// até o último (para quem está na categoria, até o mês da rodada aberta). Usado
+// pelo histórico e pelo Dashboard, para as posições finais serem as mesmas.
+export function historyMonthsFrom(input: {
+  starts: Map<string, number>
+  ends: Map<string, number>
+  gameMonths: Set<string>
+  roundMonths: Set<string>
+  // Meses da categoria com foto de início
+  categoryStartMonths: string[]
+  openMonth: string | null
+  isMember: boolean
+}): HistoryMonthPositions[] {
+  const dataMonths = [...input.starts.keys(), ...input.ends.keys(), ...input.gameMonths].sort()
+  const firstMonth = dataMonths[0] ?? null
+  const lastDataMonth = dataMonths[dataMonths.length - 1] ?? null
+  const lastMonth =
+    input.isMember && input.openMonth && (!lastDataMonth || input.openMonth > lastDataMonth)
+      ? input.openMonth
+      : lastDataMonth
+  const startMonths = [...input.categoryStartMonths].sort()
+  return classifyHistoryMonths({
+    months: firstMonth && lastMonth ? monthRange(firstMonth, lastMonth) : [],
+    roundMonths: input.roundMonths,
+    openMonth: input.openMonth,
+    starts: input.starts,
+    ends: input.ends,
+    nextStartOf: (month) => {
+      const next = startMonths.find((value) => value > month)
+      return next ? (input.starts.get(next) ?? null) : null
+    },
+    gameMonths: input.gameMonths,
+  })
+}
+
 const scoreFor = (mine: number | null, theirs: number | null, tbMine: number | null, tbTheirs: number | null) => {
   if (mine === null || theirs === null) return null
   const tiebreak = tbMine !== null && tbTheirs !== null ? ` (${tbMine}/${tbTheirs})` : ""
