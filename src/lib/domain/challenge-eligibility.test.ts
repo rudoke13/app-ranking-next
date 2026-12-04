@@ -3,6 +3,7 @@ import { test } from "node:test"
 
 import {
   canChallengeNow,
+  challengeBlockReason,
   challengeableNow,
   challengeTypeAllowed,
   showChallengeTo,
@@ -100,4 +101,113 @@ test("lista de quem pode ser desafiado agora, em ordem de posição", () => {
     challengeableNow(viewer(), targets, rules).map((item) => item.position),
     [11, 15]
   )
+})
+
+// Item 4.2 (spec 2026-12-03-bloco4-design.md): o motivo de não poder desafiar.
+const named = (position: number, name: string, overrides: Partial<ChallengeTarget> = {}) => ({
+  ...target(position, overrides),
+  name,
+})
+const why = (
+  v: ChallengeViewer,
+  t: ChallengeTarget & { name: string },
+  r: Partial<ChallengeRules> = {},
+  windowLabel: string | null = null
+) => challengeBlockReason(v, t, { ...rules, ...r }, windowLabel)
+
+test("motivo: um texto para cada regra", () => {
+  const pedro = named(15, "Pedro")
+  assert.equal(why(viewer({ isSuspended: true }), pedro), "Você está em licença neste ranking.")
+  assert.equal(why(viewer(), named(21, "Pedro")), "Você só pode desafiar quem está acima de você.")
+  assert.equal(why(viewer(), named(20, "Pedro", { userId: 99 })), "Você só pode desafiar quem está acima de você.")
+  assert.equal(
+    why(viewer({ isAccess: true, position: 40 }), named(15, "Pedro"), { accessThreshold: 20 }),
+    "No desafio de acesso, você desafia da posição 20 em diante."
+  )
+  assert.equal(
+    why(viewer(), named(8, "Pedro")),
+    "Pedro está 12 posições acima; você pode desafiar até 10."
+  )
+  assert.equal(
+    why(viewer(), named(15, "Fabio", { hasChallenge: true })),
+    "Fabio já tem desafio nesta rodada."
+  )
+  assert.equal(
+    why(viewer({ isBlue: true }), named(15, "Pedro", { isBluePoint: true }), { phase: "blue" }),
+    "Na janela do ponto azul, ponto azul não desafia outro ponto azul."
+  )
+  assert.equal(why(viewer({ monthLocked: true }), pedro), "O ranking deste mês já foi atualizado pelo admin.")
+  assert.equal(why(viewer(), pedro, { phase: "closed" }), "Os desafios deste mês já encerraram.")
+  assert.equal(why(viewer(), pedro, { phase: "after_open" }), "Os desafios deste mês já encerraram.")
+  assert.equal(why(viewer({ hasChallenge: true }), pedro), "Você já tem desafio nesta rodada.")
+  assert.equal(
+    why(viewer(), pedro, { phase: "blue" }, "Desafios livres abrem em 05/12 às 07:00"),
+    "Agora só ponto azul desafia. Desafios livres abrem em 05/12 às 07:00"
+  )
+  assert.equal(why(viewer(), pedro, { phase: "blue" }), "Agora só ponto azul desafia.")
+  assert.equal(
+    why(viewer({ isBlue: true, blueCanChallengeInOpen: false }), pedro),
+    "Você já desafiou na janela do ponto azul: não desafia de novo na janela livre."
+  )
+  assert.equal(
+    why(viewer(), pedro, { phase: "before" }, "Desafios abrem em 01/03 às 07:00"),
+    "Desafios abrem em 01/03 às 07:00"
+  )
+  assert.equal(why(viewer(), pedro, { phase: "waiting_open" }), "Os desafios ainda não abriram.")
+  assert.equal(why(viewer({ position: 0 }), pedro), "Você não está na lista desta categoria.")
+  // sem artigo: serve para nome masculino e feminino
+  assert.equal(why(viewer(), named(15, "Ana", { isSuspended: true })), "Ana está em licença.")
+})
+
+test("motivo: o próprio jogador e quem pode ser desafiado não têm motivo", () => {
+  assert.equal(why(viewer(), named(20, "Eu", { userId: 100 })), null)
+  assert.equal(why(viewer(), named(10, "Pedro")), null)
+  assert.equal(
+    why(viewer({ isAccess: true, position: 40 }), named(25, "Pedro"), { accessThreshold: 20 }),
+    null
+  )
+})
+
+test("motivo aparece se, e só se, o botão não está liberado", () => {
+  const phases: ChallengeRules["phase"][] = [
+    "before",
+    "waiting_blue",
+    "blue",
+    "waiting_open",
+    "open",
+    "after_open",
+    "closed",
+  ]
+  const flags = [false, true]
+  let checked = 0
+  for (const phase of phases)
+    for (const isBlue of flags)
+      for (const blueCanChallengeInOpen of flags)
+        for (const isSuspended of flags)
+          for (const hasChallenge of flags)
+            for (const monthLocked of flags)
+              for (const isAccess of flags)
+                for (let position = 1; position <= 13; position += 1)
+                  for (const isBluePoint of flags)
+                    for (const targetHasChallenge of flags) {
+                      const v = viewer({
+                        position: isAccess ? 13 : 12,
+                        isBlue,
+                        blueCanChallengeInOpen,
+                        isSuspended,
+                        hasChallenge,
+                        monthLocked,
+                        isAccess,
+                      })
+                      const t = named(position, "Pedro", { isBluePoint, hasChallenge: targetHasChallenge })
+                      const r = { ...rules, phase, accessThreshold: isAccess ? 5 : null }
+                      const reason = challengeBlockReason(v, t, r, null)
+                      assert.equal(
+                        reason === null,
+                        canChallengeNow(v, t, r),
+                        JSON.stringify({ phase, v, t, reason })
+                      )
+                      checked += 1
+                    }
+  assert.ok(checked > 10_000)
 })

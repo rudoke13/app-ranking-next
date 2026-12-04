@@ -47,8 +47,8 @@ Motivos (o primeiro que valer), só das regras que o app já aplica:
 2. Jogador abaixo (ou na mesma posição): "Você só pode desafiar quem está
    acima de você."
    - Acesso: "No desafio de acesso, você desafia da posição N em diante."
-3. "O Pedro está 12 posições acima; você pode desafiar até 10."
-4. "O Fabio já tem desafio nesta rodada."
+3. "Pedro está 12 posições acima; você pode desafiar até 10."
+4. "Fabio já tem desafio nesta rodada."
 5. "Na janela do ponto azul, ponto azul não desafia outro ponto azul."
 6. "O ranking deste mês já foi atualizado pelo admin."
 7. "Os desafios deste mês já encerraram."
@@ -57,6 +57,9 @@ Motivos (o primeiro que valer), só das regras que o app já aplica:
 10. "Você já desafiou na janela do ponto azul: não desafia de novo na janela
     livre."
 11. "<quando abrem os desafios>" (ou "Os desafios ainda não abriram.")
+
+Decisão minha: o nome vai sem artigo ("Fabio", não "o Fabio"), para servir
+também nas categorias femininas ("Ana já tem desafio nesta rodada.").
 
 Garantia: aparece motivo se, e só se, o botão Desafiar não está liberado para
 aquele jogador.

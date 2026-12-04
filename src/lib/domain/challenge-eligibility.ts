@@ -92,3 +92,56 @@ export function challengeableNow<T extends ChallengeTarget>(
     .filter((target) => canChallengeNow(viewer, target, rules))
     .sort((a, b) => a.position - b.position)
 }
+
+// Item 4.2 (spec 2026-12-03-bloco4-design.md): por que o jogador não pode
+// desafiar este alvo agora. null quando pode (ou quando o alvo é ele mesmo).
+// Mesmas regras de showChallengeTo/canChallengeNow: há motivo se, e só se,
+// canChallengeNow é falso. O nome vai sem artigo (serve para "Pedro" e "Ana").
+export function challengeBlockReason(
+  viewer: ChallengeViewer,
+  target: ChallengeTarget & { name: string },
+  rules: ChallengeRules,
+  windowLabel: string | null
+): string | null {
+  if (target.userId === viewer.userId) return null
+  if (viewer.isSuspended) return "Você está em licença neste ranking."
+
+  if (viewer.isAccess) {
+    if (!rules.accessThreshold) {
+      return "Esta categoria não tem posição liberada para o desafio de acesso."
+    }
+    if (target.position < rules.accessThreshold) {
+      return `No desafio de acesso, você desafia da posição ${rules.accessThreshold} em diante.`
+    }
+  } else {
+    if (viewer.position <= 0) return "Você não está na lista desta categoria."
+    if (target.position <= 0 || target.position >= viewer.position) {
+      return "Você só pode desafiar quem está acima de você."
+    }
+    const distance = viewer.position - target.position
+    if (distance > rules.maxUp) {
+      return `${target.name} está ${distance} posições acima; você pode desafiar até ${rules.maxUp}.`
+    }
+  }
+
+  if (target.isSuspended) return `${target.name} está em licença.`
+  if (target.hasChallenge) return `${target.name} já tem desafio nesta rodada.`
+  if (rules.phase === "blue" && viewer.isBlue && target.isBluePoint) {
+    return "Na janela do ponto azul, ponto azul não desafia outro ponto azul."
+  }
+  if (viewer.monthLocked) return "O ranking deste mês já foi atualizado pelo admin."
+  if (rules.phase === "closed" || rules.phase === "after_open") {
+    return "Os desafios deste mês já encerraram."
+  }
+  if (viewer.hasChallenge) return "Você já tem desafio nesta rodada."
+  if (rules.phase === "blue" && !viewer.isBlue) {
+    return windowLabel ? `Agora só ponto azul desafia. ${windowLabel}` : "Agora só ponto azul desafia."
+  }
+  if (rules.phase === "open" && viewer.isBlue && !viewer.blueCanChallengeInOpen) {
+    return "Você já desafiou na janela do ponto azul: não desafia de novo na janela livre."
+  }
+  if (rules.phase !== "blue" && rules.phase !== "open") {
+    return windowLabel ?? "Os desafios ainda não abriram."
+  }
+  return null
+}
