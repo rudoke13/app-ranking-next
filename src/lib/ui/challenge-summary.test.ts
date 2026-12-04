@@ -1,7 +1,10 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import {
+  desafiosView,
+  onlyMineEmptyApplies,
   onlyMineEmptyText,
   summaryCards,
   visibleChallenges,
@@ -109,4 +112,41 @@ test("Só os meus sem desafio no mês", () => {
     title: "Você não tem desafio em novembro de 2026",
     description: 'Toque em "Todos" para ver os jogos da sua categoria.',
   })
+})
+
+// Revisão final: o spec diz "admin (e colaborador) não vê o botão e vê o
+// clube". A tela decidia pelo isAdmin, que é só do admin.
+test("equipe (admin ou colaborador) vê o clube e não vê Só os meus; jogador vê os dele", () => {
+  assert.deepEqual(desafiosView(true, true), { cards: "club", showSwitch: false, onlyMine: false })
+  assert.deepEqual(desafiosView(false, true), { cards: "mine", showSwitch: true, onlyMine: true })
+  assert.deepEqual(desafiosView(false, false), { cards: "mine", showSwitch: true, onlyMine: false })
+  // Antes de a tela saber quem está vendo (carregando): sem botão e sem filtro.
+  assert.deepEqual(desafiosView(null, true), { cards: "club", showSwitch: false, onlyMine: false })
+})
+
+test("a tela Desafios decide pela equipe (isStaff) que a API manda", () => {
+  const client = readFileSync(
+    new URL("../../components/challenges/DesafiosClient.tsx", import.meta.url),
+    "utf8"
+  )
+  assert.match(client, /desafiosView\(isStaff, onlyMine\)/)
+  assert.doesNotMatch(client, /isAdmin \? "club"/)
+  assert.doesNotMatch(client, /!isAdmin && onlyMine/)
+  assert.match(
+    client,
+    /onlyMineEmptyApplies\(\{\s*onlyMine: view\.onlyMine,\s*total: deferredChallenges\.length,\s*statusFilter,?\s*\}\)/
+  )
+  const api = readFileSync(new URL("../../app/api/challenges/route.ts", import.meta.url), "utf8")
+  // As três respostas do GET levam isAdmin e isStaff juntos.
+  assert.equal(api.match(/\.\.\.viewerFlags/g)?.length, 3)
+  assert.match(api, /const viewerFlags = \{ isAdmin, isStaff: viewerIsStaff \}/)
+})
+
+// Revisão final: com um filtro de status (ex.: Concluídos), "Você não tem
+// desafio em <mês>" pode ser falso (ele tem um pendente). Aí vale o texto geral.
+test("Só os meus vazio: o texto do mês só vale sem filtro de status", () => {
+  assert.equal(onlyMineEmptyApplies({ onlyMine: true, total: 3, statusFilter: "all" }), true)
+  assert.equal(onlyMineEmptyApplies({ onlyMine: true, total: 3, statusFilter: "completed" }), false)
+  assert.equal(onlyMineEmptyApplies({ onlyMine: true, total: 0, statusFilter: "all" }), false)
+  assert.equal(onlyMineEmptyApplies({ onlyMine: false, total: 3, statusFilter: "all" }), false)
 })

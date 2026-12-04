@@ -29,6 +29,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { apiGet, apiPost } from "@/lib/http"
 import {
+  desafiosView,
+  onlyMineEmptyApplies,
   onlyMineEmptyText,
   summaryCards,
   visibleChallenges,
@@ -61,6 +63,7 @@ type RankingItem = {
 type ChallengesResponse = {
   items: ChallengeItem[]
   isAdmin: boolean
+  isStaff: boolean
 }
 
 const monthValue = (date: Date) => {
@@ -242,6 +245,8 @@ const clearDesafiosClientCaches = () => {
 
 export default function DesafiosClient() {
   const [isAdmin, setIsAdmin] = useState(false)
+  // Equipe (admin ou colaborador): vê o clube, sem "Só os meus". null = ainda carregando.
+  const [isStaff, setIsStaff] = useState<boolean | null>(null)
   const [rankings, setRankings] = useState<RankingItem[]>([])
   const [rankingFilter, setRankingFilter] = useState("all")
   const [monthFilter, setMonthFilter] = useState(monthValue(nowInAppTimeZone()))
@@ -321,12 +326,13 @@ export default function DesafiosClient() {
     [createPlayers]
   )
 
-  // Item 4.1: cartões do jogador (os números dele) ou do clube (admin).
+  // Item 4.1: cartões do jogador (os números dele) ou do clube (equipe).
+  const view = desafiosView(isStaff, onlyMine)
   const metricCards = useMemo(
-    () => summaryCards(deferredChallenges, isAdmin ? "club" : "mine"),
-    [deferredChallenges, isAdmin]
+    () => summaryCards(deferredChallenges, view.cards),
+    [deferredChallenges, view.cards]
   )
-  const showOnlyMine = !isAdmin && onlyMine
+  const showOnlyMine = view.onlyMine
   const listedChallenges = useMemo(
     () => visibleChallenges(deferredChallenges, showOnlyMine),
     [deferredChallenges, showOnlyMine]
@@ -541,6 +547,7 @@ export default function DesafiosClient() {
       if (!options?.bypassCache && cached && isFresh(cached.cachedAt)) {
         setChallenges(cached.data.items)
         setIsAdmin(cached.data.isAdmin)
+        setIsStaff(Boolean(cached.data.isStaff))
         setLoading(false)
         setRefreshing(false)
         setError(null)
@@ -558,6 +565,7 @@ export default function DesafiosClient() {
         }
         setChallenges(inflightData.items)
         setIsAdmin(inflightData.isAdmin)
+        setIsStaff(Boolean(inflightData.isStaff))
         setLoading(false)
         setRefreshing(false)
         setError(null)
@@ -598,6 +606,7 @@ export default function DesafiosClient() {
       writeChallengesCache(queryKey, data)
       setChallenges(data.items)
       setIsAdmin(data.isAdmin)
+      setIsStaff(Boolean(data.isStaff))
       setLoading(false)
       setRefreshing(false)
     },
@@ -1363,7 +1372,7 @@ export default function DesafiosClient() {
         </div>
       ) : null}
 
-      {!isAdmin ? (
+      {view.showSwitch ? (
         <div
           className="grid grid-cols-2 gap-1 rounded-lg border bg-card p-1"
           role="group"
@@ -1436,7 +1445,11 @@ export default function DesafiosClient() {
         <div className="space-y-4">
           {challengeCards}
         </div>
-      ) : showOnlyMine && deferredChallenges.length ? (
+      ) : onlyMineEmptyApplies({
+          onlyMine: view.onlyMine,
+          total: deferredChallenges.length,
+          statusFilter,
+        }) ? (
         <EmptyState
           {...onlyMineEmptyText(
             months.find((month) => month.value === monthFilter)?.label ?? monthFilter

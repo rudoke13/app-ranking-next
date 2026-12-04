@@ -101,6 +101,26 @@ export function visibleChallenges<T extends { isViewerChallenge: boolean }>(
   return onlyMine ? items.filter((item) => item.isViewerChallenge) : items
 }
 
+// Quem está vendo: equipe (admin ou colaborador) vê o clube, sem "Só os meus";
+// jogador vê os números dele e o botão. `null` = a tela ainda não sabe (carregando).
+export function desafiosView(
+  isStaff: boolean | null,
+  onlyMine: boolean
+): { cards: "mine" | "club"; showSwitch: boolean; onlyMine: boolean } {
+  if (isStaff !== false) return { cards: "club", showSwitch: false, onlyMine: false }
+  return { cards: "mine", showSwitch: true, onlyMine }
+}
+
+// "Você não tem desafio em <mês>" só é verdade sem filtro de status: com
+// "Concluídos", por exemplo, ele pode ter um pendente no mês.
+export function onlyMineEmptyApplies(input: {
+  onlyMine: boolean
+  total: number
+  statusFilter: string
+}): boolean {
+  return input.onlyMine && input.total > 0 && input.statusFilter === "all"
+}
+
 export function onlyMineEmptyText(monthLabel: string): { title: string; description: string } {
   return {
     title: `Você não tem desafio em ${monthLabel}`,

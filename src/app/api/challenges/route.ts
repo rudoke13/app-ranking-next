@@ -77,6 +77,7 @@ type ChallengesResponsePayload = {
   data: {
     items: unknown[]
     isAdmin: boolean
+    isStaff: boolean
   }
 }
 type ChallengesResponseCacheEntry = {
@@ -178,6 +179,8 @@ export async function GET(request: Request) {
   const isAdmin = hasAdminAccess(session)
   const viewerId = Number(session.userId)
   const viewerIsStaff = hasStaffAccess(session)
+  // Item 4.1: a tela Desafios mostra o clube para a equipe (admin ou colaborador).
+  const viewerFlags = { isAdmin, isStaff: viewerIsStaff }
   const isRestrictedToMembership =
     session.role === "player" || session.role === "member"
   const cookieHeader = request.headers.get("cookie")
@@ -281,7 +284,7 @@ export async function GET(request: Request) {
   ) {
     const responseBody: ChallengesResponsePayload = {
       ok: true,
-      data: { items: [], isAdmin },
+      data: { items: [], ...viewerFlags },
     }
     writeChallengesResponseCache(responseCacheKey, responseBody)
     return responseBody
@@ -308,7 +311,7 @@ export async function GET(request: Request) {
   ) {
     const responseBody: ChallengesResponsePayload = {
       ok: true,
-      data: { items: [], isAdmin },
+      data: { items: [], ...viewerFlags },
     }
     writeChallengesResponseCache(responseCacheKey, responseBody)
     return responseBody
@@ -650,7 +653,7 @@ export async function GET(request: Request) {
     ok: true,
     data: {
       items: data,
-      isAdmin,
+      ...viewerFlags,
     },
   }
 
