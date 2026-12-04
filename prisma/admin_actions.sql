@@ -53,8 +53,15 @@ CREATE TABLE IF NOT EXISTS public.admin_action_positions (
     ON DELETE CASCADE ON UPDATE NO ACTION
 );
 
-CREATE INDEX IF NOT EXISTS admin_action_positions_user_ranking_idx
+CREATE INDEX IF NOT EXISTS admin_action_positions_user_id_ranking_id_idx
   ON public.admin_action_positions (user_id, ranking_id);
 
 CREATE INDEX IF NOT EXISTS admin_action_positions_action_id_idx
   ON public.admin_action_positions (action_id);
+
+-- A mesma proteção de todas as outras tabelas do app: RLS ligada e nenhuma
+-- política. O Supabase dá à chave pública (anon) acesso a toda tabela nova; sem
+-- isto o histórico ficaria aberto pela API. O app entra como dono das tabelas
+-- (postgres) e não é afetado.
+ALTER TABLE public.admin_actions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_action_positions ENABLE ROW LEVEL SECURITY;
