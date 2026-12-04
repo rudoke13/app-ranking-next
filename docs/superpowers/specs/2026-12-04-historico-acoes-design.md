@@ -90,7 +90,7 @@ Uma ação que só falha ou é recusada (erro 4xx ou 5xx) não é registrada. O 
 
 ### R4. O que o jogador vê (1.5)
 
-**Mudanças que contam:** as posições do próprio jogador registradas por qualquer ação, menos o Salvar e o Fechar mês, porque o resultado do mês já é explicado pelo "Por que mudou?".
+**Mudanças que contam:** as posições do próprio jogador registradas por qualquer ação, menos o Salvar, o Fechar mês e o Restaurar. O resultado do mês já é explicado pelo "Por que mudou?", e o Restaurar só desfaz um Salvar.
 
 **Motivo exibido**, sempre sem nome:
 
@@ -102,7 +102,7 @@ Uma ação que só falha ou é recusada (erro 4xx ou 5xx) não é registrada. O 
 | conta desativada | um jogador acima de você ficou inativo | (não vê) |
 | conta reativada | volta de um jogador inativo | Sua conta foi reativada |
 | ordenação manual, posição editada | ajuste da administração: <motivo> | ajuste da administração: <motivo> |
-| Restaurar | a administração desfez o Salvar de <mês> | igual |
+| Restaurar | (não aparece: ele só desfaz um Salvar, e o Salvar também não aparece; escolha minha no plano) | igual |
 | cadastro na categoria | (não afeta ninguém: entra no fim) | Você entrou no ranking em Nº |
 
 **Período de cada mudança (escolha minha, a partir da revisão).** A mudança pertence ao período entre dois Salvar da categoria, pela hora em que aconteceu:
