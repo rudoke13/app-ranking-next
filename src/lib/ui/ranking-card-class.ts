@@ -32,3 +32,13 @@ export function rankingRowActions(input: {
   const open = !input.editing && !input.isPastMonth
   return { challenge: open, adminEdit: open && input.canManage }
 }
+
+// Cor da linha do Ranking (bloco 5, spec 2026-12-03-cores-design.md): linhas
+// alternadas nas cores do tema; ponto azul com fundo azul-claro no claro e
+// quase preto com borda azul no escuro.
+export function rankingRowTone(input: { index: number; isBluePoint: boolean }): string {
+  if (input.isBluePoint) {
+    return "bg-sky-100 border-sky-400/70 ring-1 ring-sky-300/60 dark:bg-[#05090b] dark:border-primary dark:ring-primary/40"
+  }
+  return input.index % 2 === 0 ? "bg-sky-50/80 dark:bg-card" : "bg-white dark:bg-muted"
+}

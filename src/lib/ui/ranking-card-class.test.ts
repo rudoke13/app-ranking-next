@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { playerCardClassName, rankingRowActions } from "./ranking-card-class"
+import { playerCardClassName, rankingRowActions, rankingRowTone } from "./ranking-card-class"
 
 // Revisão final do 2.3 (meses anteriores).
 
@@ -45,4 +45,18 @@ test("mês passado é só consulta: sem Desafiar e sem Editar", () => {
     challenge: true,
     adminEdit: false,
   })
+})
+
+test("linhas do Ranking: alternadas nas cores do tema; ponto azul quase preto com borda azul no escuro", () => {
+  const even = rankingRowTone({ index: 0, isBluePoint: false })
+  const odd = rankingRowTone({ index: 1, isBluePoint: false })
+  const blue = rankingRowTone({ index: 0, isBluePoint: true })
+  assert.match(even, /(^| )bg-sky-50\/80( |$)/)
+  assert.match(even, /(^| )dark:bg-card( |$)/)
+  assert.match(odd, /(^| )bg-white( |$)/)
+  assert.match(odd, /(^| )dark:bg-muted( |$)/)
+  assert.match(blue, /(^| )bg-sky-100( |$)/)
+  assert.match(blue, /(^| )dark:bg-\[#05090b\]( |$)/)
+  assert.match(blue, /(^| )dark:border-primary( |$)/)
+  assert.doesNotMatch(`${even} ${odd} ${blue}`, /slate-|sky-900/)
 })

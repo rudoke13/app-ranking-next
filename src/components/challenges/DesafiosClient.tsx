@@ -638,10 +638,10 @@ export default function DesafiosClient() {
           onActionComplete={handleChallengeActionComplete}
           className={
             challenge.isViewerChallenge
-              ? "border-sky-300 bg-sky-100/90 ring-1 ring-sky-200/80 dark:border-sky-400/60 dark:bg-sky-950/35 [content-visibility:auto] [contain-intrinsic-size:144px]"
+              ? "border-sky-300 bg-sky-100/90 ring-1 ring-sky-200/80 dark:border-primary/60 dark:bg-[#05090b] dark:ring-primary/30 [content-visibility:auto] [contain-intrinsic-size:144px]"
               : index % 2 === 0
-              ? "bg-sky-50/80 dark:bg-slate-900/60 [content-visibility:auto] [contain-intrinsic-size:144px]"
-              : "bg-white dark:bg-slate-800/60 [content-visibility:auto] [contain-intrinsic-size:144px]"
+              ? "bg-sky-50/80 dark:bg-card [content-visibility:auto] [contain-intrinsic-size:144px]"
+              : "bg-white dark:bg-muted [content-visibility:auto] [contain-intrinsic-size:144px]"
           }
         />
       )),

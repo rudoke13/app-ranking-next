@@ -37,7 +37,7 @@ export default function AppHeader({
     "Ranking Tenis TCC"
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur dark:bg-[#0a0a0a]/95">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           href="/dashboard"

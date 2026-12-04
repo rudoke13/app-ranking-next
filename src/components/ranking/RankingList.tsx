@@ -51,7 +51,7 @@ import {
 } from "@/lib/domain/ranking-past-months"
 import type { MonthPreview } from "@/lib/domain/round-actions"
 import { cn } from "@/lib/utils"
-import { playerCardClassName, rankingRowActions } from "@/lib/ui/ranking-card-class"
+import { playerCardClassName, rankingRowActions, rankingRowTone } from "@/lib/ui/ranking-card-class"
 import {
   canChallengeNow,
   challengeTypeAllowed,
@@ -1756,16 +1756,7 @@ export default function RankingList() {
         !viewerHasChallenge &&
         !targetHasChallenge &&
         !viewerCanChallengeNow
-      const baseRowTone =
-        index % 2 === 0
-          ? "bg-sky-50/80 dark:bg-slate-900/60"
-          : "bg-white dark:bg-slate-800/60"
-      const rowTone = player.isBluePoint
-        ? "bg-sky-100 dark:bg-sky-900/45"
-        : baseRowTone
-      const blueHighlight = player.isBluePoint
-        ? "border-sky-400/70 ring-1 ring-sky-300/60 dark:border-sky-400/60"
-        : ""
+      const rowTone = rankingRowTone({ index, isBluePoint: player.isBluePoint })
 
       return {
         player,
@@ -1780,7 +1771,7 @@ export default function RankingList() {
         canChallenge,
         showCountdown,
         showAdminEdit: rowActions.adminEdit,
-        cardClassName: `${rowTone} ${blueHighlight}`,
+        cardClassName: rowTone,
         monthChange: isPastMonth ? monthChangeBadge(player.monthChange) : null,
       } satisfies ActivePlayerCardView
     })
