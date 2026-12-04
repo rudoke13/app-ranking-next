@@ -1,0 +1,253 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import type { ChallengeTarget } from "./challenge-eligibility"
+import {
+  nextAction,
+  pickSuggestions,
+  playerStats,
+  streakText,
+  type NextActionInput,
+  type RoundGame,
+  type SuggestionInput,
+} from "./dashboard-player"
+import { gameOutcomeFor, type GameRow } from "./player-history"
+
+// Dashboard do jogador (spec 2026-12-03-dashboard-jogador-design.md).
+
+const ME = 1
+const row = (overrides: Partial<GameRow> = {}): GameRow => ({
+  id: 1,
+  challengerId: ME,
+  challengedId: 2,
+  status: "completed",
+  winner: null,
+  challengerGames: 6,
+  challengedGames: 4,
+  challengerTiebreak: null,
+  challengedTiebreak: null,
+  challengerWalkover: false,
+  challengedWalkover: false,
+  challengerRetired: false,
+  challengedRetired: false,
+  ...overrides,
+})
+const win = (overrides: Partial<GameRow> = {}) => gameOutcomeFor(ME, row(overrides))
+const loss = (overrides: Partial<GameRow> = {}) =>
+  gameOutcomeFor(ME, row({ challengerGames: 3, challengedGames: 6, ...overrides }))
+const pending = () => gameOutcomeFor(ME, row({ status: "scheduled", challengerGames: null, challengedGames: null }))
+const doubleWo = () =>
+  gameOutcomeFor(ME, row({ challengerWalkover: true, challengedWalkover: true, challengerGames: null, challengedGames: null }))
+
+const game = (outcome = pending()): RoundGame => ({
+  id: 9,
+  opponentName: "Pedro Souza",
+  opponentPosition: 14,
+  opponentPhone: null,
+  scheduledFor: "2027-02-05T21:00:00.000Z",
+  dateToBeAgreed: false,
+  isChallenger: true,
+  outcome,
+})
+const base: NextActionInput = {
+  suspended: false,
+  monthSaved: false,
+  roundMonth: "2027-02",
+  roundGame: null,
+  phase: "open",
+  windows: {
+    roundStart: "2027-02-01T03:00:00.000Z",
+    blueStart: "2027-02-01T03:00:00.000Z",
+    blueEnd: "2027-02-03T03:00:00.000Z",
+    openStart: "2027-02-03T10:00:00.000Z",
+    openEnd: "2027-02-10T03:00:00.000Z",
+  },
+  matchesDeadline: "2027-02-28T03:00:00.000Z",
+  isBlue: false,
+  challengeableCount: 8,
+}
+const kind = (overrides: Partial<NextActionInput>) => nextAction({ ...base, ...overrides }).kind
+
+test("O que fazer agora: o primeiro estado que valer, na ordem do spec", () => {
+  // licença vence tudo; mês salvo vence o jogo
+  assert.equal(kind({ suspended: true, monthSaved: true, roundGame: game() }), "suspended")
+  assert.deepEqual(nextAction({ ...base, monthSaved: true, roundGame: game() }), { kind: "saved", month: "2027-02" })
+  // jogo da rodada com resultado vence a janela
+  const done = nextAction({ ...base, roundGame: game(win()) })
+  assert.equal(done.kind, "game_done")
+  // jogo pendente, como desafiante ou desafiado
+  assert.equal(kind({ roundGame: game() }), "game_pending")
+  assert.equal(kind({ roundGame: { ...game(), isChallenger: false } }), "game_pending")
+  // antes da rodada abrir: a data em que abre
+  assert.deepEqual(nextAction({ ...base, phase: "before" }), {
+    kind: "before_round",
+    month: "2027-02",
+    opensAt: "2027-02-01T03:00:00.000Z",
+    blueUntil: "2027-02-03T03:00:00.000Z",
+    openFrom: "2027-02-03T10:00:00.000Z",
+  })
+  assert.equal(kind({ phase: "waiting_blue" }), "before_round")
+  // janela do ponto azul
+  assert.deepEqual(nextAction({ ...base, phase: "blue", isBlue: true }), {
+    kind: "blue_self",
+    until: "2027-02-03T03:00:00.000Z",
+  })
+  assert.deepEqual(nextAction({ ...base, phase: "blue" }), {
+    kind: "blue_other",
+    until: "2027-02-03T03:00:00.000Z",
+    openFrom: "2027-02-03T10:00:00.000Z",
+  })
+  assert.deepEqual(nextAction({ ...base, phase: "waiting_open" }), {
+    kind: "waiting_open",
+    openFrom: "2027-02-03T10:00:00.000Z",
+  })
+  // desafios livres
+  assert.deepEqual(nextAction(base), { kind: "open", count: 8, until: "2027-02-10T03:00:00.000Z" })
+  assert.equal(kind({ challengeableCount: 0 }), "closed")
+  assert.equal(kind({ phase: "after_open" }), "closed")
+  assert.equal(kind({ phase: "closed" }), "closed")
+  // sem janela nenhuma
+  assert.equal(kind({ phase: null, windows: null }), "no_round")
+})
+
+test("estatísticas: ano, total, papel, W.O., desistências e percentual", () => {
+  const games = [
+    ...Array.from({ length: 7 }, () => ({ month: "2026-10", outcome: win() })),
+    ...Array.from({ length: 4 }, () => ({
+      month: "2026-09",
+      outcome: loss({ challengerId: 2, challengedId: ME, challengerGames: 6, challengedGames: 3 }),
+    })),
+    ...Array.from({ length: 8 }, () => ({ month: "2025-11", outcome: win() })),
+    ...Array.from({ length: 6 }, () => ({ month: "2025-10", outcome: loss() })),
+  ]
+  const stats = playerStats(games, 2026)
+  assert.deepEqual(stats.year, { wins: 7, losses: 4, percent: 64 })
+  assert.deepEqual(stats.total, { wins: 15, losses: 10, percent: 60 })
+  assert.deepEqual(stats.asChallenger, { wins: 7, losses: 0 })
+  assert.deepEqual(stats.asChallenged, { wins: 0, losses: 4 })
+
+  const empty = playerStats([], 2026)
+  assert.deepEqual(empty.year, { wins: 0, losses: 0, percent: null })
+  assert.equal(empty.streak, null)
+
+  const misc = playerStats(
+    [
+      { month: "2026-11", outcome: doubleWo() },
+      { month: "2026-10", outcome: loss({ challengerWalkover: true, challengerGames: null, challengedGames: null }) },
+      { month: "2026-09", outcome: win({ challengedWalkover: true, challengerGames: null, challengedGames: null }) },
+      { month: "2026-08", outcome: loss({ winner: "challenged", challengerRetired: true }) },
+      { month: "2025-08", outcome: loss({ challengerWalkover: true, challengerGames: null, challengedGames: null }) },
+    ],
+    2026
+  )
+  // W.O. dado inclui o duplo; só o ano de hoje
+  assert.equal(misc.walkoversGiven, 2)
+  assert.equal(misc.walkoversReceived, 1)
+  assert.equal(misc.retirements, 1)
+  // W.O. duplo fora de vitória e derrota
+  assert.deepEqual(misc.year, { wins: 1, losses: 2, percent: 33 })
+})
+
+test("sequência: do mais recente; W.O. duplo interrompe; pendente não conta", () => {
+  const seq = (outcomes: ReturnType<typeof win>[]) =>
+    playerStats(outcomes.map((outcome) => ({ month: "2026-11", outcome })), 2026).streak
+  assert.deepEqual(seq([win(), win(), loss()]), { kind: "win", count: 2 })
+  assert.deepEqual(seq([loss()]), { kind: "loss", count: 1 })
+  assert.deepEqual(seq([win(), doubleWo(), win()]), { kind: "win", count: 1 })
+  assert.equal(seq([doubleWo(), win()]), null)
+  assert.deepEqual(seq([pending(), loss(), loss(), loss(), win()]), { kind: "loss", count: 3 })
+  assert.equal(streakText({ kind: "win", count: 2 }), "2 vitórias seguidas")
+  assert.equal(streakText({ kind: "win", count: 1 }), "1 vitória")
+  assert.equal(streakText({ kind: "loss", count: 3 }), "3 derrotas seguidas")
+  assert.equal(streakText({ kind: "loss", count: 1 }), "1 derrota")
+  assert.equal(streakText(null), null)
+})
+
+const target = (position: number): ChallengeTarget => ({
+  userId: position,
+  position,
+  isBluePoint: false,
+  isSuspended: false,
+  hasChallenge: false,
+})
+const candidate = (
+  position: number,
+  h2h: { wins?: number; losses?: number; lastResults?: Array<"win" | "loss"> } = {},
+  recent: Array<"win" | "loss"> = []
+): SuggestionInput => ({
+  target: target(position),
+  name: `J${position}`,
+  headToHead: { wins: h2h.wins ?? 0, losses: h2h.losses ?? 0, lastResults: h2h.lastResults ?? [] },
+  recent,
+})
+const pick = (candidates: SuggestionInput[], extra: { viewerPosition?: number; isAccess?: boolean } = {}) =>
+  pickSuggestions({ viewerPosition: extra.viewerPosition ?? 18, isAccess: extra.isAccess ?? false, candidates })
+
+test("sugestões: confronto a favor, má fase, maior ganho com retrospecto equilibrado", () => {
+  const result = pick([
+    candidate(8), // 10 acima, sem confronto
+    candidate(12, { wins: 2, losses: 0, lastResults: ["win", "win"] }),
+    candidate(15, {}, ["loss", "loss", "loss"]),
+    candidate(10, { wins: 0, losses: 1, lastResults: ["loss"] }, ["win", "win", "loss"]),
+    candidate(14, { wins: 2, losses: 1, lastResults: ["win", "loss", "win"] }),
+    candidate(16, {}, ["win", "loss", "loss"]),
+  ])
+  assert.deepEqual(
+    result.map((item) => [item.target.position, item.reason]),
+    [
+      // critério 1, maior ganho primeiro
+      [12, "Você venceu os 2 últimos confrontos"],
+      [14, "Você venceu 2 de 3 confrontos"],
+      // critério 2
+      [15, "Perdeu os últimos 3 jogos"],
+      // os outros por posição, sem motivo
+      [8, null],
+      [10, null],
+      [16, null],
+    ]
+  )
+  assert.equal(result[0].distance, 6)
+  assert.equal(result[0].riskText, "Se perder, você cai até 24º")
+})
+
+test("sugestões: textos da má fase e do critério 3; acesso vai para o último lugar", () => {
+  const result = pick([
+    candidate(16, {}, ["win", "loss", "loss"]),
+    candidate(17, {}, ["loss", "loss", "win"]),
+    candidate(9, { wins: 1, losses: 1, lastResults: ["win", "loss"] }),
+    candidate(11),
+    candidate(10, { wins: 0, losses: 2, lastResults: ["loss", "loss"] }),
+  ])
+  assert.deepEqual(
+    result.map((item) => [item.target.position, item.reason]),
+    [
+      [16, "Perdeu 2 dos últimos 3 jogos"],
+      [17, "Perdeu os últimos 2 jogos"],
+      // confronto empatado: entra no critério 3 (maior ganho); o 10º tem confronto contra
+      [9, "Maior ganho de posições com retrospecto equilibrado"],
+      [10, null],
+      [11, null],
+    ]
+  )
+  const access = pick([candidate(30), candidate(31)], { viewerPosition: 45, isAccess: true })
+  assert.equal(access[0].riskText, "Se perder, você vai para o último lugar")
+  assert.equal(access[0].distance, 15)
+})
+
+test("sugestões: no máximo 3 com motivo; um motivo por jogador; 1 de 1 confronto no singular", () => {
+  const result = pick([
+    candidate(9, { wins: 1, losses: 0, lastResults: ["win"] }, ["loss", "loss", "loss"]),
+    candidate(10, { wins: 3, losses: 0, lastResults: ["win", "win", "win"] }),
+    candidate(11, {}, ["loss", "loss"]),
+    candidate(12, {}, ["loss", "loss", "win"]),
+  ])
+  assert.deepEqual(
+    result.map((item) => [item.target.position, item.reason]),
+    [
+      [9, "Você venceu 1 de 1 confronto"],
+      [10, "Você venceu os 3 últimos confrontos"],
+      [11, "Perdeu os últimos 2 jogos"],
+      [12, null],
+    ]
+  )
+})
