@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client"
 
 import { db } from "@/lib/db"
 import { logAction, monthOfDate } from "@/lib/domain/admin-log"
+import { afterLicenseReturns, applyLicenseReturns, type AppliedLicenseReturn } from "@/lib/domain/license-return"
 import {
   datesFromRoundRow,
   manualOpenProblem,
@@ -166,6 +167,7 @@ export async function openDueRounds(
       const rows = await categoryRounds(tx, rankingId)
       const decided = planOpenings(toScheduleRounds(rows), now)
       const opened: number[] = []
+      const returns: Array<{ roundMonth: Date; applied: AppliedLicenseReturn[] }> = []
       if (!rows.some((item) => item.status === "open")) {
         for (const id of decided.open.slice(0, 1)) {
           const updated = await tx.rounds.updateMany({
@@ -184,11 +186,17 @@ export async function openDueRounds(
               roundMonth: month,
               details: { month: month ? monthOfDate(month) : null },
             })
+            // Volta da licença (spec 2026-12-04-volta-licenca, R3): antes de qualquer jogo.
+            const applied = await applyLicenseReturns(tx, { rankingId, roundId: id, now })
+            if (month) returns.push({ roundMonth: month, applied })
           }
         }
       }
-      return { opened, waiting: decided.waiting, late: decided.late }
-    })
+      return { opened, waiting: decided.waiting, late: decided.late, returns }
+    }, { timeout: 60_000 })
+    for (const item of plan.returns) {
+      await afterLicenseReturns({ rankingId, roundMonth: item.roundMonth, applied: item.applied })
+    }
     result.opened.push(...plan.opened)
     result.waiting.push(...plan.waiting)
     result.late.push(...plan.late)
@@ -204,22 +212,22 @@ export async function openRoundNow(roundId: number, now: Date, actorId: number |
   if (target.ranking_id === null) return "Esta rodada não tem categoria."
   if (target.status !== "draft") return "Esta rodada não está programada."
   const rankingId = target.ranking_id
-  return db.$transaction(async (tx) => {
+  const outcome = await db.$transaction(async (tx) => {
     await lockCategory(tx, rankingId)
     const rows = await categoryRounds(tx, rankingId)
     const row = rows.find((item) => item.id === roundId)
-    if (!row || row.status !== "draft") return "Esta rodada não está programada."
-    if (!row.round_opens_at) return "Informe a data de abrir antes."
+    if (!row || row.status !== "draft") return { problem: "Esta rodada não está programada." }
+    if (!row.round_opens_at) return { problem: "Informe a data de abrir antes." }
     const round = toScheduleRound(row)
-    if (!round) return "Informe a data de abrir antes."
+    if (!round) return { problem: "Informe a data de abrir antes." }
     const problem = manualOpenProblem(round, toScheduleRounds(rows), now)
-    if (problem) return problem
+    if (problem) return { problem }
     const opensEarly = row.round_opens_at.getTime() > now.getTime()
     const updated = await tx.rounds.updateMany({
       where: { id: roundId, status: "draft" },
       data: { status: "open", updated_at: now, ...(opensEarly ? { round_opens_at: now } : {}) },
     })
-    if (!updated.count) return "Esta rodada não está programada."
+    if (!updated.count) return { problem: "Esta rodada não está programada." }
     await logAction(tx, {
       action: "round_opened",
       actorId,
@@ -228,8 +236,13 @@ export async function openRoundNow(roundId: number, now: Date, actorId: number |
       roundMonth: row.reference_month,
       details: { month: monthOfDate(row.reference_month) },
     })
-    return null
-  })
+    // Volta da licença (spec 2026-12-04-volta-licenca, R3): antes de qualquer jogo.
+    const applied = await applyLicenseReturns(tx, { rankingId, roundId, now })
+    return { problem: null, roundMonth: row.reference_month, applied }
+  }, { timeout: 60_000 })
+  if (outcome.problem !== null) return outcome.problem
+  await afterLicenseReturns({ rankingId, roundMonth: outcome.roundMonth, applied: outcome.applied })
+  return null
 }
 
 // Meses de rodada que contam para o número (da categoria e as gerais antigas).

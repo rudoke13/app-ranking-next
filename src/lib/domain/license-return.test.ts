@@ -1,0 +1,134 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { licenseReturnProblem, planLicenseReturns } from "./license-return"
+
+// Volta da licença (spec 2026-12-04-volta-licenca-design.md, R4 e R5): onde
+// cada volta entra e contra quem é o desafio de volta, na abertura da rodada.
+
+const twenty = Array.from({ length: 20 }, (_, index) => 101 + index) // 101 é o 1º
+const at = (order: number[], userId: number) => order.indexOf(userId) + 1
+const day = (n: number) => new Date(Date.UTC(2027, 0, n))
+
+test("abaixo: entra 1 abaixo de onde saiu, sem jogo", () => {
+  const { order, placements } = planLicenseReturns({
+    active: twenty,
+    returners: [{ userId: 900, licensePosition: 12, mode: "below", requestedAt: day(1) }],
+    busy: new Set(),
+  })
+  assert.equal(at(order, 900), 13)
+  assert.deepEqual(placements, [
+    { userId: 900, mode: "below", position: 13, orderAfter: order, opponentId: null, fallback: null },
+  ])
+  assert.equal(order.length, 21)
+})
+
+test("desafio: entra 1 abaixo e desafia quem ficou na posição de onde saiu", () => {
+  const { placements } = planLicenseReturns({
+    active: twenty,
+    returners: [{ userId: 900, licensePosition: 12, mode: "challenge", requestedAt: day(1) }],
+    busy: new Set(),
+  })
+  assert.equal(placements[0].position, 13)
+  assert.equal(placements[0].opponentId, 112)
+  assert.equal(placements[0].fallback, null)
+})
+
+test("fim da lista: entra no último lugar e desafia o último", () => {
+  const ten = twenty.slice(0, 10)
+  const { placements } = planLicenseReturns({
+    active: ten,
+    returners: [{ userId: 900, licensePosition: 12, mode: "challenge", requestedAt: day(1) }],
+    busy: new Set(),
+  })
+  assert.equal(placements[0].position, 11)
+  assert.equal(placements[0].opponentId, 110)
+})
+
+test("mesma posição: quem marcou antes fica na frente; o outro entra logo abaixo, sem jogo", () => {
+  const { order, placements } = planLicenseReturns({
+    active: twenty,
+    returners: [
+      { userId: 902, licensePosition: 12, mode: "challenge", requestedAt: day(2) },
+      { userId: 901, licensePosition: 12, mode: "challenge", requestedAt: day(1) },
+    ],
+    busy: new Set(),
+  })
+  assert.deepEqual(
+    placements.map(({ userId, position, opponentId, fallback }) => ({ userId, position, opponentId, fallback })),
+    [
+      { userId: 901, position: 13, opponentId: 112, fallback: null },
+      { userId: 902, position: 14, opponentId: null, fallback: "opponent_returning" },
+    ]
+  )
+  assert.equal(at(order, 901), 13)
+  assert.equal(at(order, 902), 14)
+})
+
+test("encostadas: quem está logo acima também voltou, então entra sem jogo", () => {
+  const { placements } = planLicenseReturns({
+    active: twenty,
+    returners: [
+      { userId: 901, licensePosition: 12, mode: "below", requestedAt: day(1) },
+      { userId: 902, licensePosition: 13, mode: "challenge", requestedAt: day(1) },
+    ],
+    busy: new Set(),
+  })
+  assert.deepEqual(
+    placements.map(({ userId, position, fallback }) => ({ userId, position, fallback })),
+    [
+      { userId: 901, position: 13, fallback: null },
+      { userId: 902, position: 14, fallback: "opponent_returning" },
+    ]
+  )
+})
+
+test("adversário já tem jogo na rodada: entra sem jogo", () => {
+  const { placements } = planLicenseReturns({
+    active: twenty,
+    returners: [{ userId: 900, licensePosition: 12, mode: "challenge", requestedAt: day(1) }],
+    busy: new Set([112]),
+  })
+  assert.equal(placements[0].position, 13)
+  assert.equal(placements[0].opponentId, null)
+  assert.equal(placements[0].fallback, "opponent_busy")
+})
+
+test("lista vazia: entra em 1º, sem ninguém para desafiar", () => {
+  const { placements } = planLicenseReturns({
+    active: [],
+    returners: [{ userId: 900, licensePosition: 3, mode: "challenge", requestedAt: day(1) }],
+    busy: new Set(),
+  })
+  assert.equal(placements[0].position, 1)
+  assert.equal(placements[0].fallback, "no_one_above")
+})
+
+test("a ordem é pela posição de onde saiu, não por quem marcou primeiro", () => {
+  const { order, placements } = planLicenseReturns({
+    active: twenty,
+    returners: [
+      { userId: 901, licensePosition: 20, mode: "below", requestedAt: day(1) },
+      { userId: 902, licensePosition: 5, mode: "below", requestedAt: day(2) },
+    ],
+    busy: new Set(),
+  })
+  assert.deepEqual(placements.map((item) => [item.userId, item.position]), [[902, 6], [901, 21]])
+  assert.equal(at(order, 902), 6)
+  assert.equal(at(order, 901), 21)
+  // a ordem logo depois da primeira volta ainda não tem a segunda
+  assert.equal(placements[0].orderAfter.includes(901), false)
+})
+
+test("quem pode marcar a volta: só quem está em licença na categoria", () => {
+  assert.equal(licenseReturnProblem(null), "Você não está nesta categoria.")
+  assert.equal(
+    licenseReturnProblem({ is_suspended: false, license_position: null }),
+    "Você não está em licença nesta categoria."
+  )
+  assert.equal(
+    licenseReturnProblem({ is_suspended: true, license_position: null }),
+    "Você não está em licença nesta categoria."
+  )
+  assert.equal(licenseReturnProblem({ is_suspended: true, license_position: 12 }), null)
+})

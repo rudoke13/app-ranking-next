@@ -112,3 +112,38 @@ export async function notifyChallengeReceived(params: {
     },
   })
 }
+
+/**
+ * Volta da licença (spec 2026-12-04-volta-licenca-design.md, R6): avisa quem
+ * foi desafiado pelo jogo de volta, criado pelo app na abertura da rodada.
+ */
+export async function notifyLicenseReturnChallenge(params: {
+  challengeId: number
+  rankingId: number
+  rankingName: string
+  challengerId: number
+  challengedId: number
+}) {
+  const challenger = await db.users.findUnique({
+    where: { id: params.challengerId },
+    select: { first_name: true, last_name: true, nickname: true, phone: true },
+  })
+  const challengerName = formatPlayerName(challenger?.first_name, challenger?.last_name, challenger?.nickname)
+  const where = params.rankingName ? ` em ${params.rankingName}` : ""
+
+  return createNotification({
+    userId: params.challengedId,
+    type: "challenge_received",
+    title: "Desafio de volta da licença",
+    body: `${challengerName} voltou da licença e te desafiou${where}. O jogo é a combinar e não pode ser recusado.`,
+    data: {
+      challengeId: params.challengeId,
+      rankingId: params.rankingId,
+      rankingName: params.rankingName,
+      challengerId: params.challengerId,
+      challengerName,
+      challengerPhone: challenger?.phone ?? null,
+      licenseReturn: true,
+    },
+  })
+}

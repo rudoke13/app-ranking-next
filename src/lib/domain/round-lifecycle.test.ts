@@ -67,3 +67,18 @@ test("sem rodada aberta: fase fechada, ninguém desafia, texto Sem rodada aberta
   const dashboard = source("./dashboard-player-loader.ts")
   assert.match(dashboard, /noRoundWindowState\(\)/)
 })
+
+// Volta da licença (spec 2026-12-04-volta-licenca-design.md, R3): as duas
+// aberturas aplicam as voltas na mesma transação, só quando abriram a rodada
+// de fato, e a foto de início e os avisos vêm depois do commit.
+test("abertura da rodada aplica as voltas da licença nos dois caminhos", () => {
+  const lifecycle = source("./round-lifecycle.ts")
+  const slice = (from: string, to: string) => lifecycle.slice(lifecycle.indexOf(from), lifecycle.indexOf(to))
+  const due = slice("export async function openDueRounds", "export async function openRoundNow")
+  const now = slice("export async function openRoundNow", "async function categoryRoundMonths")
+  for (const body of [due, now]) {
+    assert.ok(body.indexOf("updated.count") < body.indexOf("applyLicenseReturns(tx"), "aplica depois de abrir")
+    assert.ok(body.indexOf("applyLicenseReturns(tx") < body.indexOf("afterLicenseReturns("), "foto e aviso depois")
+    assert.match(body, /timeout: 60_000/)
+  }
+})
