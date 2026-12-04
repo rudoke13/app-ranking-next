@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { visiblePositions, visibleRankingFilter } from "./admin-actions-query"
+import { groupPositions, visiblePositions, visibleRankingFilter } from "./admin-actions-query"
 
 // Quem vê o quê na tela "Histórico de ações" (spec 2026-12-04-historico-acoes-design.md, R3).
 
@@ -38,4 +38,36 @@ test("posições: o colaborador só vê as das categorias dele; o admin vê toda
   ]
   assert.deepEqual(visiblePositions(rows, [1]), [{ rankingId: 1, userId: 7 }])
   assert.deepEqual(visiblePositions(rows, null), rows)
+})
+
+// "Ver posições": separadas por categoria, cada uma em ordem de posição. Uma
+// categoria só, a da própria ação, fica sem título (como antes).
+const row = (ranking: string, player: string, from: number | null, to: number | null) => ({ ranking, player, from, to })
+
+test("posições: duas categorias, cada uma com título e em ordem", () => {
+  const rows = [
+    row("Master 45+", "Ciclano", 6, 5),
+    row("Masculino Geral", "Beltrano", 41, 40),
+    row("Master 45+", "Fulano", 5, null),
+    row("Masculino Geral", "Fulano", 40, null),
+  ]
+  assert.deepEqual(groupPositions(rows, "Masculino Geral, Master 45+"), [
+    { ranking: "Masculino Geral", rows: [row("Masculino Geral", "Fulano", 40, null), row("Masculino Geral", "Beltrano", 41, 40)] },
+    { ranking: "Master 45+", rows: [row("Master 45+", "Fulano", 5, null), row("Master 45+", "Ciclano", 6, 5)] },
+  ])
+})
+
+test("posições: quem entrou fica na ordem da posição nova", () => {
+  const rows = [row("Master 45+", "Fulano", null, 21), row("Master 45+", "Ciclano", 22, 23), row("Master 45+", "Beltrano", 3, 4)]
+  assert.deepEqual(groupPositions(rows, "Master 45+"), [
+    { ranking: null, rows: [rows[2], rows[0], rows[1]] },
+  ])
+})
+
+test("posições: uma categoria só leva título quando não é a da ação", () => {
+  const rows = [row("Masculino Geral", "Beltrano", 41, 40)]
+  assert.deepEqual(groupPositions(rows, "Masculino Geral"), [{ ranking: null, rows }])
+  // Troca de categoria vista pelo colaborador que só tem a categoria antiga.
+  assert.deepEqual(groupPositions(rows, "Master 45+"), [{ ranking: "Masculino Geral", rows }])
+  assert.deepEqual(groupPositions([], "Master 45+"), [])
 })

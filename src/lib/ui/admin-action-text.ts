@@ -204,3 +204,31 @@ export function positionsSummary(rows: PositionRow[]): string | null {
     })
   return parts.join(" · ")
 }
+
+// Resumo do cartão. Ação de uma categoria só (a da própria ação): o resumo de
+// sempre. Mais de uma categoria, ou uma que não é a da ação (troca de
+// categoria vista pelo colaborador da antiga): uma linha por categoria, com o
+// nome dela e quem entrou.
+export function positionsSummaryLines(
+  rows: PositionRow[],
+  opts: { mainRanking: string | null; rankingName: (rankingId: number) => string; nameOf: (userId: number) => string }
+): string[] {
+  const groups = new Map<number, PositionRow[]>()
+  for (const row of rows) groups.set(row.rankingId, [...(groups.get(row.rankingId) ?? []), row])
+  const named = Array.from(groups.entries())
+    .map(([rankingId, list]) => ({ name: opts.rankingName(rankingId), list }))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+  if (named.length <= 1 && (!named.length || named[0].name === opts.mainRanking)) {
+    const summary = positionsSummary(rows)
+    return summary ? [summary] : []
+  }
+  return named.flatMap(({ name, list }) => {
+    const parts: string[] = []
+    const moved = positionsSummary(list)
+    if (moved) parts.push(moved)
+    for (const row of list.filter((item) => item.from === null && item.to !== null).sort((a, b) => a.to! - b.to!)) {
+      parts.push(`${opts.nameOf(row.userId)} entrou em ${row.to}º`)
+    }
+    return parts.length ? [`${name}: ${parts.join(" · ")}`] : []
+  })
+}

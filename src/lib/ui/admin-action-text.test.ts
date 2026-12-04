@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { PositionRow } from "@/lib/domain/admin-log"
-import { describeAdminAction, positionsSummary, type ActionTextInput } from "./admin-action-text"
+import { describeAdminAction, positionsSummary, positionsSummaryLines, type ActionTextInput } from "./admin-action-text"
 
 // Tela "Histórico de ações" (spec 2026-12-04-historico-acoes-design.md, Telas).
 
@@ -32,6 +32,50 @@ test("positionsSummary: singular e vazio", () => {
   assert.equal(positionsSummary([{ rankingId: 1, userId: 5, from: 13, to: 14 }]), "1 jogador desceu 1 (13º)")
   assert.equal(positionsSummary([]), null)
   assert.equal(positionsSummary([{ rankingId: 1, userId: 5, from: 13, to: null }]), null)
+})
+
+// Ação que mexe em duas categorias (conta desativada, troca de categoria): uma
+// linha por categoria, com o nome dela; quem entrou aparece pelo nome.
+const RANKINGS: Record<number, string> = { 1: "Masculino Geral", 2: "Master 45+" }
+const lineOpts = (mainRanking: string | null) => ({
+  mainRanking,
+  rankingName: (id: number) => RANKINGS[id],
+  nameOf: (id: number) => (id === 900 ? "Fulano" : `#${id}`),
+})
+const leaving = (rankingId: number, from: number, last: number): PositionRow[] => {
+  const rows: PositionRow[] = [{ rankingId, userId: 900, from, to: null }]
+  for (let p = from + 1; p <= last; p++) rows.push({ rankingId, userId: p + rankingId * 1000, from: p, to: p - 1 })
+  return rows
+}
+
+test("positionsSummaryLines: conta desativada em duas categorias, uma linha por categoria", () => {
+  const rows = [...leaving(2, 5, 20), ...leaving(1, 40, 99)]
+  assert.deepEqual(positionsSummaryLines(rows, lineOpts("Masculino Geral, Master 45+")), [
+    "Masculino Geral: 59 jogadores subiram 1 (41º a 99º)",
+    "Master 45+: 15 jogadores subiram 1 (6º a 20º)",
+  ])
+})
+
+test("positionsSummaryLines: troca de categoria mostra quem entrou na nova", () => {
+  const rows = [...leaving(1, 40, 99), { rankingId: 2, userId: 900, from: null, to: 21 }]
+  assert.deepEqual(positionsSummaryLines(rows, lineOpts("Master 45+")), [
+    "Masculino Geral: 59 jogadores subiram 1 (41º a 99º)",
+    "Master 45+: Fulano entrou em 21º",
+  ])
+  // O colaborador que só vê a categoria antiga: uma linha, com o nome dela.
+  assert.deepEqual(positionsSummaryLines(leaving(1, 40, 99), lineOpts("Master 45+")), [
+    "Masculino Geral: 59 jogadores subiram 1 (41º a 99º)",
+  ])
+})
+
+test("positionsSummaryLines: ação de uma categoria só fica como antes", () => {
+  const rows = leaving(1, 18, 69)
+  assert.deepEqual(positionsSummaryLines(rows, lineOpts("Masculino Geral")), [positionsSummary(rows)])
+  assert.deepEqual(positionsSummaryLines([], lineOpts("Masculino Geral")), [])
+  assert.deepEqual(
+    positionsSummaryLines([{ rankingId: 1, userId: 900, from: null, to: 21 }], lineOpts("Masculino Geral")),
+    []
+  )
 })
 
 test("licença: quem e de onde saiu", () => {

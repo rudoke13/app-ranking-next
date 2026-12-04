@@ -21,6 +21,23 @@ export function visiblePositions<T extends { rankingId: number }>(rows: T[], all
   return rows.filter((row) => allowed.includes(row.rankingId))
 }
 
+// "Ver posições": separadas por categoria (ordem do nome), cada uma pela
+// posição de antes (quem entrou, pela nova). Uma categoria só, a da própria
+// ação, vem sem título (ranking null).
+export function groupPositions<T extends { ranking: string; from: number | null; to: number | null }>(
+  rows: T[],
+  mainRanking: string | null
+): Array<{ ranking: string | null; rows: T[] }> {
+  const groups = new Map<string, T[]>()
+  for (const row of rows) groups.set(row.ranking, [...(groups.get(row.ranking) ?? []), row])
+  const place = (row: T) => row.from ?? row.to ?? Number.MAX_SAFE_INTEGER
+  const result = Array.from(groups.entries())
+    .sort(([a], [b]) => a.localeCompare(b, "pt-BR"))
+    .map(([ranking, list]) => ({ ranking: ranking as string | null, rows: [...list].sort((a, b) => place(a) - place(b)) }))
+  if (result.length === 1 && result[0].ranking === mainRanking) result[0].ranking = null
+  return result
+}
+
 export type AdminActionItem = {
   id: number
   at: string
@@ -30,7 +47,8 @@ export type AdminActionItem = {
   ranking: string | null
   title: string
   lines: string[]
-  positionsSummary: string | null
+  // Uma linha; uma por categoria quando a ação mexe em mais de uma. Vazio = sem resumo.
+  positionsSummary: string[]
   positions: Array<{ ranking: string; player: string; from: number | null; to: number | null }>
 }
 

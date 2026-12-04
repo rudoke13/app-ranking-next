@@ -20,7 +20,7 @@ import {
 } from "@/lib/domain/admin-log"
 import { getAllowedRankingIds } from "@/lib/domain/collaborator-access"
 import { hasStaffAccess } from "@/lib/domain/permissions"
-import { describeAdminAction, positionsSummary } from "@/lib/ui/admin-action-text"
+import { describeAdminAction, positionsSummaryLines } from "@/lib/ui/admin-action-text"
 
 // Tela "Histórico de ações" (spec 2026-12-04-historico-acoes-design.md, R3 e Telas).
 // GET ?ranking_id=&month=AAAA-MM&group=&before=<id>: só a equipe; mais novos
@@ -145,6 +145,7 @@ export async function GET(request: Request) {
   const allRankings = new Map(
     (await db.rankings.findMany({ select: { id: true, name: true } })).map((row) => [row.id, row.name])
   )
+  const nameOfRanking = (rankingId: number) => allRankings.get(rankingId) ?? `#${rankingId}`
 
   const items: AdminActionItem[] = page.map((row) => {
     const visibleIds = visiblePositions(
@@ -184,9 +185,9 @@ export async function GET(request: Request) {
       ranking: rankingName,
       title: text.title,
       lines: text.lines,
-      positionsSummary: positionsSummary(positionRows),
+      positionsSummary: positionsSummaryLines(positionRows, { mainRanking: rankingName, rankingName: nameOfRanking, nameOf }),
       positions: positionRows.map((item) => ({
-        ranking: allRankings.get(item.rankingId) ?? `#${item.rankingId}`,
+        ranking: nameOfRanking(item.rankingId),
         player: nameOf(item.userId),
         from: item.from,
         to: item.to,

@@ -16,7 +16,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { appMonthOf } from "@/lib/app-month"
 import { shiftMonthValue } from "@/lib/date"
-import type { AdminActionItem, AdminActionsPage } from "@/lib/domain/admin-actions-query"
+import { groupPositions, type AdminActionItem, type AdminActionsPage } from "@/lib/domain/admin-actions-query"
 import { monthLabel } from "@/lib/domain/round-schedule"
 import { apiGet } from "@/lib/http"
 import { formatDayTimeInAppTz } from "@/lib/timezone-client"
@@ -36,6 +36,7 @@ const GROUP_OPTIONS = [
 const MONTHS_BACK = 24
 
 const place = (value: number | null) => (value === null ? "—" : `${value}º`)
+const changedCount = (count: number) => (count === 1 ? "1 posição mudou" : `${count} posições mudaram`)
 
 function ActionCard({ item }: { item: AdminActionItem }) {
   const [open, setOpen] = useState(false)
@@ -52,31 +53,46 @@ function ActionCard({ item }: { item: AdminActionItem }) {
           </p>
         ))}
         {item.positions.length ? (
-          <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">
-              {item.positionsSummary ?? `${item.positions.length} posições mudaram`}
-            </p>
+          <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-0.5">
+              {(item.positionsSummary.length ? item.positionsSummary : [changedCount(item.positions.length)]).map(
+                (line) => (
+                  <p key={line} className="text-sm text-muted-foreground">
+                    {line}
+                  </p>
+                )
+              )}
+            </div>
             <Button size="sm" variant="outline" onClick={() => setOpen((current) => !current)}>
               {open ? "Esconder posições" : "Ver posições"}
             </Button>
           </div>
         ) : null}
         {open ? (
-          <ul className="mt-2 space-y-1 border-t border-border pt-2 text-sm">
-            {item.positions.map((row, index) => (
-              <li key={`${row.ranking}-${row.player}-${index}`} className="flex justify-between gap-3">
-                <span className="text-foreground">
-                  {row.player}
-                  {item.ranking === row.ranking ? null : (
-                    <span className="text-muted-foreground"> · {row.ranking}</span>
-                  )}
-                </span>
-                <span className="whitespace-nowrap text-muted-foreground">
-                  {place(row.from)} → {place(row.to)}
-                </span>
-              </li>
+          // Uma categoria por bloco, cada uma em ordem de posição; a categoria da
+          // própria ação, sozinha, fica sem título.
+          <div className="mt-2 space-y-3 border-t border-border pt-2 text-sm">
+            {groupPositions(item.positions, item.ranking).map((group) => (
+              <div key={group.ranking ?? "-"} className="space-y-1">
+                {group.ranking ? (
+                  <p className="text-xs font-medium text-muted-foreground">{group.ranking}</p>
+                ) : null}
+                <ul className="space-y-1">
+                  {group.rows.map((row, index) => (
+                    <li
+                      key={`${row.player}-${index}`}
+                      className={group.ranking ? "flex justify-between gap-3 pl-3" : "flex justify-between gap-3"}
+                    >
+                      <span className="text-foreground">{row.player}</span>
+                      <span className="whitespace-nowrap text-muted-foreground">
+                        {place(row.from)} → {place(row.to)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         ) : null}
       </CardContent>
     </Card>
