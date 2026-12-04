@@ -99,7 +99,7 @@ Regra decidida pelo usuário em 03/12/2026: "Sua recomendação está boa", e "s
 Com a marca `license_return`, o evento do mês ganha um campo, por exemplo `isLicenseReturn`, ao lado do `isAccess`:
 - **Vitória de quem volta:** como qualquer vitória. Ele fica com a posição do adversário, e o adversário desce 1.
 - **Derrota de quem volta, no placar ou por W.O. dele:** ele não cai pelo jogo e conta como quem não jogou, então oscila pelos resultados dos outros. O adversário conta como quem defendeu e venceu (`markDefenseWin`).
-- **W.O. duplo,** inclusive o jogo sem resultado que vira W.O. duplo no Salvar: quem volta não cai pelo jogo; o adversário cai 1, como hoje.
+- **W.O. duplo,** inclusive o jogo sem resultado que vira W.O. duplo no Salvar: ninguém cai pelo jogo; os dois oscilam como quem não jogou. A penalidade de W.O. (7.8) continua contando para os dois. Decisão do usuário em 04/12/2026, depois da revisão final ("Pode seguir sua recomendação"): na regra anterior (só o adversário caía 1), quem volta ganhava o lugar sem jogar, e podia ele mesmo lançar o W.O. duplo.
 - **O W.O. de quem volta conta** para a regra de W.O. (2 rodadas seguidas ou 3 no ano), e a penalidade de 10 posições vale.
 - O limite de 10 posições não se aplica, porque a distância é 1.
 - O texto do "Por que mudou?" do jogador que perdeu diz "Perdeu o desafio de volta da licença; não cai por essa derrota", e não "caiu N".

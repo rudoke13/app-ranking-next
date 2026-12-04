@@ -95,10 +95,14 @@ test("volta da licença: depois da derrota, oscila como quem não jogou", () => 
   assert.equal(withGame.get(5), withoutGame.get(5))
 })
 
-test("volta da licença: W.O. duplo — quem volta não cai, o adversário cai 1", () => {
-  const positions = positionsOf(atualizarRanking(eightPlayers, [returnGame("double_wo")], 10))
-  assert.equal(positions.get(5), 6)
-  assert.equal(positions.get(6), 5)
+// Decisão do usuário em 04/12/2026 (revisão final): no W.O. duplo do jogo de
+// volta ninguém cai pelo jogo; senão quem volta ganhava o lugar sem jogar.
+test("volta da licença: W.O. duplo — ninguém cai pelo jogo", () => {
+  const result = atualizarRanking(eightPlayers, [returnGame("double_wo")], 10)
+  const positions = positionsOf(result)
+  assert.equal(positions.get(5), 5)
+  assert.equal(positions.get(6), 6)
+  assert.ok(result.logExplicativo.some((line) => line.includes("ninguém cai pelo jogo")))
 })
 
 test("volta da licença: vitória como qualquer vitória", () => {

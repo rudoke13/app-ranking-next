@@ -17,7 +17,7 @@ export type RankingRoundEvent = {
   result: "challenger_win" | "challenger_loss" | "double_wo"
   isAccess: boolean
   // Jogo de volta da licença (spec 2026-12-04-volta-licenca-design.md, R7):
-  // quem volta não cai pela derrota; no W.O. duplo só o adversário cai.
+  // quem volta não cai pela derrota; no W.O. duplo ninguém cai pelo jogo.
   isLicenseReturn?: boolean
   accessLimit?: number | null
   ignoreRules?: boolean
@@ -137,7 +137,7 @@ const buildLogs = (
     if (event.tipo === "double_wo") {
       if (event.isLicenseReturn) {
         logs.push(
-          `Desafio de volta da licença: W.O. duplo entre ${challengerName} e ${challengedName}; quem voltou não cai pelo jogo.`
+          `Desafio de volta da licença: W.O. duplo entre ${challengerName} e ${challengedName}; ninguém cai pelo jogo.`
         )
         continue
       }
@@ -304,18 +304,19 @@ export function atualizarRanking(
     }
 
     if (result === "double_wo") {
-      // No jogo de volta da licença, quem volta não cai pelo W.O. duplo (R7).
-      if (!event.isLicenseReturn) simulator.applyPenalty(challengerId, 1, baseline.length)
+      // No jogo de volta da licença, ninguém cai pelo W.O. duplo: os dois
+      // oscilam como quem não jogou (R7, decisão do usuário em 04/12/2026).
+      // A penalidade de W.O. (7.8) continua contando.
+      if (event.isLicenseReturn) continue
+      simulator.applyPenalty(challengerId, 1, baseline.length)
       simulator.applyPenalty(challengedId, 1, baseline.length)
       // W.O. duplo não cai mais que 1 (regra de 02/12/2026), mesmo com
       // vencedores de baixo passando. A penalidade de W.O. vem depois.
-      if (!event.isLicenseReturn) {
-        defeatProtectionEntries.push({
-          userId: challengerId,
-          maximumPosition: Math.min(baseline.length, challengerSnapshot + 1),
-          baselinePosition: challengerBaseline,
-        })
-      }
+      defeatProtectionEntries.push({
+        userId: challengerId,
+        maximumPosition: Math.min(baseline.length, challengerSnapshot + 1),
+        baselinePosition: challengerBaseline,
+      })
       defeatProtectionEntries.push({
         userId: challengedId,
         maximumPosition: Math.min(baseline.length, challengedSnapshot + 1),

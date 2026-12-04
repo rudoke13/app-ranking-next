@@ -150,9 +150,9 @@ const ownLines = (
         : `Defendeu a posição contra ${who} e ${game.retired ? "perdeu por desistência" : "perdeu"}: fica atrás de quem o venceu.`
     return [{ text, rules: ["7.7"] }]
   }
-  // Desafio de volta da licença perdido: quem voltou não cai pelo jogo
-  // (regulamento 7.10).
-  if (game.licenseReturn && game.role === "challenger") {
+  // Desafio de volta da licença perdido: quem voltou não cai pelo jogo; no
+  // W.O. duplo, o adversário também não (regulamento 7.10).
+  if (game.licenseReturn && (game.role === "challenger" || game.outcome === "double_walkover")) {
     const text =
       game.outcome === "double_walkover"
         ? `W.O. duplo com ${opponent} no desafio de volta da licença: não cai por esse jogo.`

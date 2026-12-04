@@ -141,7 +141,7 @@ Quem foi desafiado e perdeu termina sempre atrás de quem o venceu, a não ser q
 - No desafio de volta, o app cria o jogo sozinho, com data a combinar. Ele vale também na janela do ponto azul, e só o admin cancela. O adversário fica com esse jogo na rodada, mesmo que tenha ponto azul ou desafio de acesso.
 - Quem volta e **vence** fica com a posição do adversário, e o adversário desce 1.
 - Quem volta e **perde**, no placar ou por W.O., **não cai** por essa derrota: continua 1 abaixo de onde saiu e só muda pela oscilação dos outros resultados.
-- **W.O. duplo** no desafio de volta, inclusive o jogo sem resultado no fechamento: quem volta não cai pelo jogo, e o adversário cai 1, como em qualquer W.O. duplo.
+- **W.O. duplo** no desafio de volta, inclusive o jogo sem resultado no fechamento: **ninguém cai pelo jogo**. Quem volta continua 1 abaixo de onde saiu, o adversário continua na posição dele, e os dois só mudam pela oscilação dos outros resultados.
 - O W.O. no desafio de volta conta para a penalidade de W.O. (7.8).
 - Duas voltas para a mesma posição na mesma abertura: fica na frente quem marcou antes, e o outro entra logo abaixo, sem desafio de volta. Também fica sem desafio de volta quem tem logo acima alguém que também voltou nessa abertura ou que já tem jogo na rodada.
 

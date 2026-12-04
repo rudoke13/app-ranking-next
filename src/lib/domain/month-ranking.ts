@@ -80,12 +80,12 @@ const losersOf = (events: RankingRoundEvent[], inRanking: Set<number>) => {
   for (const event of events) {
     if (!inRanking.has(event.challengerId) || !inRanking.has(event.challengedId)) continue
     // Volta da licença (spec 2026-12-04-volta-licenca-design.md, R7): quem voltou
-    // não cai pela derrota nem pelo W.O. duplo do jogo de volta.
+    // não cai pela derrota, e no W.O. duplo do jogo de volta ninguém cai.
     if (event.result === "challenger_loss") {
       if (!event.isLicenseReturn) losers.add(event.challengerId)
     } else if (event.result === "challenger_win") losers.add(event.challengedId)
-    else {
-      if (!event.isLicenseReturn) losers.add(event.challengerId)
+    else if (!event.isLicenseReturn) {
+      losers.add(event.challengerId)
       losers.add(event.challengedId)
     }
   }

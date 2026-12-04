@@ -208,11 +208,11 @@ test("desafio de acesso: a marca gravada no desafio vai para o jogo do desafiant
 })
 
 // Volta da licença (spec 2026-12-04-volta-licenca-design.md, R7): a marca do
-// jogo de volta vai só para quem voltou (o desafiante).
-test("volta da licença: a marca vai para o jogo de quem voltou, não para o adversário", () => {
+// jogo de volta vai para os dois jogadores (o W.O. duplo não derruba nenhum).
+test("volta da licença: a marca vai para o jogo dos dois jogadores", () => {
   const input = { start: ids(6), end: positions({ 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 }) }
   const back = { ...game(6, 5, "challenger_loss"), licenseReturn: true }
   assert.equal(explainPositionChange({ ...input, userId: 6, games: [back] })?.ownGames[0].licenseReturn, true)
-  assert.equal(explainPositionChange({ ...input, userId: 5, games: [back] })?.ownGames[0].licenseReturn, false)
+  assert.equal(explainPositionChange({ ...input, userId: 5, games: [back] })?.ownGames[0].licenseReturn, true)
   assert.equal(explainPositionChange({ ...input, userId: 6, games: [game(6, 5, "challenger_loss")] })?.ownGames[0].licenseReturn, false)
 })

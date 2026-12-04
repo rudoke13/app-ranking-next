@@ -349,3 +349,17 @@ test("volta da licença: derrota, W.O. e W.O. duplo de quem voltou não fazem ca
   // vitória: como qualquer vitória
   assert.deepEqual(back({ outcome: "won" }), [{ text: "Desafiou Ana Souza (12º) e venceu.", rules: ["7.1"] }])
 })
+
+// Decisão do usuário em 04/12/2026: no W.O. duplo do jogo de volta, o adversário
+// também não cai pelo jogo. Derrota e vitória dele seguem como em qualquer jogo.
+test("volta da licença: o adversário no W.O. duplo não cai; nos outros resultados, como sempre", () => {
+  const opponent = (overrides: Partial<OwnGame>) =>
+    own({ startPosition: 12, endPosition: 12, ownGames: [game({ role: "challenged", opponentStart: 13, licenseReturn: true, ...overrides })] })
+  assert.deepEqual(opponent({ outcome: "double_walkover" }), [
+    { text: "W.O. duplo com Ana Souza no desafio de volta da licença: não cai por esse jogo.", rules: ["7.10"] },
+  ])
+  assert.deepEqual(opponent({ outcome: "won" }), [{ text: "Defendeu a posição contra Ana Souza (13º) e venceu.", rules: [] }])
+  assert.deepEqual(own({ startPosition: 12, endPosition: 13, ownGames: [game({ role: "challenged", opponentStart: 13, licenseReturn: true })] }), [
+    { text: "Defendeu a posição contra Ana Souza (13º) e perdeu: fica atrás de quem o venceu.", rules: ["7.7"] },
+  ])
+})

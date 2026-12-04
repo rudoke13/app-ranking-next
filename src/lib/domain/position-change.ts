@@ -47,7 +47,8 @@ export type OwnGame = {
   retired: boolean
   // Só para o desafiante: era desafio de acesso; null = desafio antigo, sem a marca
   access: boolean | null
-  // Só para o desafiante: era o desafio de volta da licença (não cai pela derrota)
+  // Era o desafio de volta da licença (os dois jogadores): quem voltou não cai
+  // pela derrota, e no W.O. duplo ninguém cai
   licenseReturn: boolean
 }
 
@@ -152,7 +153,7 @@ export function explainPositionChange(input: {
       outcome: ownOutcome(game, userId),
       retired: Boolean(game.challengerId === userId ? game.challengerRetired : game.challengedRetired),
       access: game.challengerId === userId ? (game.access ?? null) : false,
-      licenseReturn: game.challengerId === userId && Boolean(game.licenseReturn),
+      licenseReturn: Boolean(game.licenseReturn),
     }
   })
 
