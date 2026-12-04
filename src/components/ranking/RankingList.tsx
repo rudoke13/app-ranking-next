@@ -51,6 +51,7 @@ import {
 } from "@/lib/domain/ranking-past-months"
 import type { MonthPreview } from "@/lib/domain/round-actions"
 import { cn } from "@/lib/utils"
+import { playerCardClassName, rankingRowActions } from "@/lib/ui/ranking-card-class"
 import { savedMonthBlockReason } from "@/lib/domain/challenge-month"
 import { challengeStatusLine } from "@/lib/ui/challenge-reason"
 import { windowOpensLabel } from "@/lib/ui/window-label"
@@ -421,13 +422,14 @@ const RankingPlayerCard = memo(
 
     return (
       <Card
-        className={`shadow-none ${
-          editing ? "cursor-grab border-dashed" : ""
-        } py-2 sm:py-6 [content-visibility:auto] [contain-intrinsic-size:120px] ${row.cardClassName} ${
-          isDragging ? "ring-2 ring-primary/30 opacity-70" : ""
-        } ${isSelected ? "ring-2 ring-primary/40 border-primary/60" : ""} ${
-          isHighlighted ? "ring-2 ring-primary border-primary" : ""
-        } ${!isSelected && !isDragging && !isHighlighted ? "ring-0" : ""}`}
+        className={playerCardClassName({
+          base: `shadow-none ${
+            editing ? "cursor-grab border-dashed" : ""
+          } py-2 sm:py-6 [content-visibility:auto] [contain-intrinsic-size:120px] ${row.cardClassName}`,
+          isSelected,
+          isDragging,
+          isHighlighted,
+        })}
         draggable={editing}
         onDragStart={(event) => onDragStart(event, row.player.userId)}
         onDragOver={onDragOver}
@@ -1706,7 +1708,8 @@ export default function RankingList() {
       }
 
       const isSelf = player.userId === (playersData?.viewerId ?? 0)
-      const showChallenge = !editing && !isPastMonth
+      const rowActions = rankingRowActions({ canManage, editing, isPastMonth })
+      const showChallenge = rowActions.challenge
       const isBluePhase = effectivePhase === "blue"
       const isOpenPhase = effectivePhase === "open"
       const typeAllowed = viewerIsSuspended
@@ -1776,7 +1779,7 @@ export default function RankingList() {
         challengeClaimed,
         canChallenge,
         showCountdown,
-        showAdminEdit: canManage && !editing,
+        showAdminEdit: rowActions.adminEdit,
         cardClassName: `${rowTone} ${blueHighlight}`,
         monthChange: isPastMonth ? monthChangeBadge(player.monthChange) : null,
       } satisfies ActivePlayerCardView
