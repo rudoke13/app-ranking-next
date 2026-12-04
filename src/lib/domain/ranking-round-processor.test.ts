@@ -59,3 +59,50 @@ test("desafiado que perde fica logo atrás de quem venceu, mesmo descendo mais d
   assert.equal(positions.get(8), 6)
   assert.equal(positions.get(5), 7)
 })
+
+// Volta da licença (spec 2026-12-04-volta-licenca-design.md, R7): o jogador 6
+// voltou da licença desafiando o 5, que estava na posição de onde ele saiu.
+const returnGame = (result: RankingRoundEvent["result"]): RankingRoundEvent => ({
+  challengerId: 6,
+  challengedId: 5,
+  result,
+  isAccess: false,
+  isLicenseReturn: true,
+  challengerSnapshot: 6,
+  challengedSnapshot: 5,
+})
+
+test("volta da licença: quem volta e perde não cai pelo jogo", () => {
+  const positions = positionsOf(atualizarRanking(eightPlayers, [returnGame("challenger_loss")], 10))
+  assert.equal(positions.get(6), 6)
+  assert.equal(positions.get(5), 5)
+})
+
+test("volta da licença: depois da derrota, oscila como quem não jogou", () => {
+  // O 4 desafia o 1, perde e cai para 7º: quem estava abaixo dele sobe 1.
+  const other: RankingRoundEvent = {
+    challengerId: 4,
+    challengedId: 1,
+    result: "challenger_loss",
+    isAccess: false,
+    challengerSnapshot: 4,
+    challengedSnapshot: 1,
+  }
+  const withGame = positionsOf(atualizarRanking(eightPlayers, [other, returnGame("challenger_loss")], 10))
+  const withoutGame = positionsOf(atualizarRanking(eightPlayers, [other], 10))
+  assert.equal(withoutGame.get(6), 5)
+  assert.equal(withGame.get(6), withoutGame.get(6))
+  assert.equal(withGame.get(5), withoutGame.get(5))
+})
+
+test("volta da licença: W.O. duplo — quem volta não cai, o adversário cai 1", () => {
+  const positions = positionsOf(atualizarRanking(eightPlayers, [returnGame("double_wo")], 10))
+  assert.equal(positions.get(5), 6)
+  assert.equal(positions.get(6), 5)
+})
+
+test("volta da licença: vitória como qualquer vitória", () => {
+  const positions = positionsOf(atualizarRanking(eightPlayers, [returnGame("challenger_win")], 10))
+  assert.equal(positions.get(6), 5)
+  assert.equal(positions.get(5), 6)
+})

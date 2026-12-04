@@ -4,6 +4,7 @@ import { test } from "node:test"
 import {
   accessFromCreatedEvent,
   buildMonthEvents,
+  licenseReturnFromCreatedEvent,
   closeBlockReason,
   describeMonthGames,
   saveBlockReason,
@@ -159,5 +160,47 @@ test("log do mês: cada jogo com nomes e posição final", () => {
     "Cris perdeu para Duda: Cris termina em 9º.",
     "Eva x Fê: W.O. duplo; terminam em 7º e 8º.",
     "#7 (acesso) perdeu para Duda: #7 termina fora da numeracao.",
+  ])
+})
+
+// Volta da licença (spec 2026-12-04-volta-licenca-design.md, R5 e R7): o jogo
+// de volta guarda a marca no evento de criação, como o desafio de acesso.
+test("volta da licença: lê a marca do evento de criação", () => {
+  assert.equal(licenseReturnFromCreatedEvent({ license_return: true, access: false }), true)
+  assert.equal(licenseReturnFromCreatedEvent({ access: true }), false)
+  assert.equal(licenseReturnFromCreatedEvent({ license_return: "true" }), false)
+  assert.equal(licenseReturnFromCreatedEvent(null), false)
+})
+
+test("volta da licença: o evento do mês leva a marca, inclusive no W.O. de quem volta e no jogo sem resultado", () => {
+  const marked = new Set([7, 8, 9])
+  const { events } = buildMonthEvents(
+    [
+      row({ id: 7, winner: "challenged" }),
+      row({ id: 8, challenger_walkover: true }),
+      row({ id: 9, status: "scheduled" }),
+      row({ id: 10, winner: "challenged" }),
+    ],
+    { ...options, licenseReturnIds: marked }
+  )
+  assert.deepEqual(events.map((event) => event.result), ["challenger_loss", "challenger_loss", "double_wo", "challenger_loss"])
+  assert.deepEqual(events.map((event) => event.isLicenseReturn), [true, true, true, false])
+  assert.deepEqual(
+    buildMonthEvents([row({ id: 7, winner: "challenged" })], options).events.map((event) => event.isLicenseReturn),
+    [false]
+  )
+})
+
+test("log do mês: jogo de volta da licença aparece marcado", () => {
+  const lines = describeMonthGames(
+    [
+      { challengerId: 1, challengedId: 2, result: "challenger_loss", isAccess: false, isLicenseReturn: true },
+      { challengerId: 1, challengedId: 2, result: "double_wo", isAccess: false, isLicenseReturn: true },
+    ],
+    { finalPosition: (userId) => (userId === 1 ? 13 : 12), nameOf: (userId) => (userId === 1 ? "Ana" : "Bia") }
+  )
+  assert.deepEqual(lines, [
+    "Ana (volta da licença) perdeu para Bia: Ana termina em 13º.",
+    "Ana x Bia (volta da licença): W.O. duplo; terminam em 13º e 12º.",
   ])
 })

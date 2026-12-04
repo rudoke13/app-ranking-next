@@ -32,6 +32,13 @@ export function accessFromCreatedEvent(payload: unknown): boolean | null {
   return typeof value === "boolean" ? value : null
 }
 
+// Volta da licença (spec 2026-12-04-volta-licenca-design.md, R5): o jogo de
+// volta guarda `license_return: true` no evento de criação.
+export function licenseReturnFromCreatedEvent(payload: unknown): boolean {
+  if (!payload || typeof payload !== "object") return false
+  return (payload as { license_return?: unknown }).license_return === true
+}
+
 export function buildMonthEvents(
   rows: MonthChallengeRow[],
   options: {
@@ -40,6 +47,8 @@ export function buildMonthEvents(
     accessByChallenge?: Map<number, boolean>
     accessLimit: number | null
     adminCreatedIds: Set<number>
+    // Jogos de volta da licença (marca do evento de criação).
+    licenseReturnIds?: Set<number>
   }
 ): { events: RankingRoundEvent[]; autoWalkoverIds: number[] } {
   const events: RankingRoundEvent[] = []
@@ -70,6 +79,7 @@ export function buildMonthEvents(
       challengedId: row.challenged_id,
       result,
       isAccess,
+      isLicenseReturn: Boolean(options.licenseReturnIds?.has(row.id)),
       accessLimit: isAccess ? options.accessLimit : null,
       ignoreRules: options.adminCreatedIds.has(row.id),
       challengerSnapshot: row.challenger_position_at_challenge ?? null,
@@ -148,10 +158,11 @@ export function describeMonthGames(
     if (event.result === "challenger_win") {
       return `${a} venceu ${b}: ${a} termina ${atWith(event.challengerId)} e ${b} ${atWith(event.challengedId)}.`
     }
+    const licenseReturn = event.isLicenseReturn ? " (volta da licença)" : ""
     if (event.result === "double_wo") {
-      return `${a} x ${b}: W.O. duplo; terminam em ${at(event.challengerId)} e ${at(event.challengedId)}.`
+      return `${a} x ${b}${licenseReturn}: W.O. duplo; terminam em ${at(event.challengerId)} e ${at(event.challengedId)}.`
     }
-    const access = event.isAccess ? " (acesso)" : ""
+    const access = event.isAccess ? " (acesso)" : licenseReturn
     return `${a}${access} perdeu para ${b}: ${a} termina ${atWith(event.challengerId)}.`
   })
 }

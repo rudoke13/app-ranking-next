@@ -17,6 +17,9 @@ export type MonthGame = {
   challengedRetired?: boolean
   // Desafio de acesso, como gravado ao criar o desafio; null = desafio antigo, sem a marca
   access?: boolean | null
+  // Jogo de volta da licença, como gravado ao criar o desafio (R7 do spec
+  // 2026-12-04-volta-licenca-design.md)
+  licenseReturn?: boolean
 }
 
 export type CrossReason =
@@ -44,6 +47,8 @@ export type OwnGame = {
   retired: boolean
   // Só para o desafiante: era desafio de acesso; null = desafio antigo, sem a marca
   access: boolean | null
+  // Só para o desafiante: era o desafio de volta da licença (não cai pela derrota)
+  licenseReturn: boolean
 }
 
 export type PositionChange = {
@@ -147,6 +152,7 @@ export function explainPositionChange(input: {
       outcome: ownOutcome(game, userId),
       retired: Boolean(game.challengerId === userId ? game.challengerRetired : game.challengedRetired),
       access: game.challengerId === userId ? (game.access ?? null) : false,
+      licenseReturn: game.challengerId === userId && Boolean(game.licenseReturn),
     }
   })
 

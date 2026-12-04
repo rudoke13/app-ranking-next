@@ -1,7 +1,7 @@
 import { db } from "@/lib/db"
 import { monthKeyFromValue, shiftMonthValue } from "@/lib/date"
 import { challengesInPeriod } from "@/lib/domain/challenge-month"
-import { accessFromCreatedEvent, buildMonthEvents } from "@/lib/domain/month-flow"
+import { accessFromCreatedEvent, buildMonthEvents, licenseReturnFromCreatedEvent } from "@/lib/domain/month-flow"
 import { explainPositionChange, type MonthGame, type PositionChange } from "@/lib/domain/position-change"
 import { monthPeriodLines } from "@/lib/domain/position-log"
 import { loadPositionLog } from "@/lib/domain/position-log-loader"
@@ -99,9 +99,12 @@ export async function loadPositionChanges(input: {
       })
     : []
   const accessByChallenge = new Map<number, boolean>()
+  // Jogo de volta da licença: a mesma marca do evento de criação.
+  const licenseReturnIds = new Set<number>()
   for (const event of createdEvents) {
     const access = accessFromCreatedEvent(event.payload)
     if (access !== null) accessByChallenge.set(event.challenge_id, access)
+    if (licenseReturnFromCreatedEvent(event.payload)) licenseReturnIds.add(event.challenge_id)
   }
 
   const changes = new Map<string, PositionChange | null>()
@@ -126,6 +129,7 @@ export async function loadPositionChanges(input: {
       accessByUser: new Map(),
       accessLimit: null,
       adminCreatedIds: new Set(),
+      licenseReturnIds,
     })
     const games: MonthGame[] = events.map((event) => {
       const row = rowById.get(event.challengeId ?? -1)
@@ -138,6 +142,7 @@ export async function loadPositionChanges(input: {
         challengerRetired: Boolean(row?.challenger_retired),
         challengedRetired: Boolean(row?.challenged_retired),
         access: accessByChallenge.get(event.challengeId ?? -1) ?? null,
+        licenseReturn: Boolean(event.isLicenseReturn),
       }
     })
     changes.set(month, explainPositionChange({ userId: input.userId, start, end, games }))

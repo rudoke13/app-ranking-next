@@ -44,7 +44,7 @@ test("quem venceu não lista quem passou; lista quem caiu por conta própria", (
   })
   assert.ok(change)
   assert.deepEqual(change.ownGames, [
-    { role: "challenger", opponentId: 3, opponentStart: 3, outcome: "won", retired: false, access: null },
+    { role: "challenger", opponentId: 3, opponentStart: 3, outcome: "won", retired: false, access: null, licenseReturn: false },
   ])
   assert.deepEqual(change.fellBehind, [
     { userId: 2, startPosition: 2, reason: { kind: "lost_challenge", opponentId: 1 } },
@@ -81,7 +81,7 @@ test("W.O. duplo e W.O. de um lado", () => {
 
   const four = explainPositionChange({ ...input, userId: 4 })
   assert.deepEqual(four?.ownGames, [
-    { role: "challenged", opponentId: 6, opponentStart: 6, outcome: "walkover_given", retired: false, access: false },
+    { role: "challenged", opponentId: 6, opponentStart: 6, outcome: "walkover_given", retired: false, access: false, licenseReturn: false },
   ])
   assert.deepEqual(four?.fellBehind, [
     { userId: 3, startPosition: 3, reason: { kind: "double_walkover", opponentId: 1 } },
@@ -205,4 +205,14 @@ test("desafio de acesso: a marca gravada no desafio vai para o jogo do desafiant
   )
   // desafio antigo, sem a marca
   assert.equal(explainPositionChange({ ...input, userId: 6, games: [game(6, 2, "challenger_loss")] })?.ownGames[0].access, null)
+})
+
+// Volta da licença (spec 2026-12-04-volta-licenca-design.md, R7): a marca do
+// jogo de volta vai só para quem voltou (o desafiante).
+test("volta da licença: a marca vai para o jogo de quem voltou, não para o adversário", () => {
+  const input = { start: ids(6), end: positions({ 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 }) }
+  const back = { ...game(6, 5, "challenger_loss"), licenseReturn: true }
+  assert.equal(explainPositionChange({ ...input, userId: 6, games: [back] })?.ownGames[0].licenseReturn, true)
+  assert.equal(explainPositionChange({ ...input, userId: 5, games: [back] })?.ownGames[0].licenseReturn, false)
+  assert.equal(explainPositionChange({ ...input, userId: 6, games: [game(6, 5, "challenger_loss")] })?.ownGames[0].licenseReturn, false)
 })

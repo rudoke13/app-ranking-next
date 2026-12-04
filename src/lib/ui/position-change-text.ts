@@ -13,7 +13,7 @@ import {
 // 2026-12-03-historico-jogador-design.md).
 // Sem "você": a janela do Ranking mostra a explicação de outros jogadores.
 
-export type RuleRef = "7.1" | "7.3" | "7.4" | "7.6" | "7.7" | "7.8" | "7.9"
+export type RuleRef = "7.1" | "7.3" | "7.4" | "7.6" | "7.7" | "7.8" | "7.9" | "7.10"
 export type ExplanationLine = { text: string; rules: RuleRef[] }
 
 export type PositionChangeText = {
@@ -149,6 +149,17 @@ const ownLines = (
         ? `Não compareceu contra ${opponent} (W.O.): fica atrás de quem o venceu.`
         : `Defendeu a posição contra ${who} e ${game.retired ? "perdeu por desistência" : "perdeu"}: fica atrás de quem o venceu.`
     return [{ text, rules: ["7.7"] }]
+  }
+  // Desafio de volta da licença perdido: quem voltou não cai pelo jogo
+  // (regulamento 7.10).
+  if (game.licenseReturn && game.role === "challenger") {
+    const text =
+      game.outcome === "double_walkover"
+        ? `W.O. duplo com ${opponent} no desafio de volta da licença: não cai por esse jogo.`
+        : game.outcome === "walkover_given"
+          ? `Não compareceu contra ${who} no desafio de volta da licença (W.O.): não cai por essa derrota.`
+          : `Desafiou ${who} no desafio de volta da licença e ${game.retired ? "perdeu por desistência" : "perdeu"}: não cai por essa derrota.`
+    return [{ text, rules: ["7.10"] }]
   }
   // Desafio de acesso perdido: vai para o último lugar (regulamento 7.1).
   if (lostAccess(game, change, context, limit)) {

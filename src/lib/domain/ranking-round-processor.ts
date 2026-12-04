@@ -16,6 +16,9 @@ export type RankingRoundEvent = {
   challengedId: number
   result: "challenger_win" | "challenger_loss" | "double_wo"
   isAccess: boolean
+  // Jogo de volta da licença (spec 2026-12-04-volta-licenca-design.md, R7):
+  // quem volta não cai pela derrota; no W.O. duplo só o adversário cai.
+  isLicenseReturn?: boolean
   accessLimit?: number | null
   ignoreRules?: boolean
   challengerSnapshot?: number | null
@@ -95,6 +98,7 @@ const buildLogs = (
     challenger: string
     challenged: string
     isAccess?: boolean
+    isLicenseReturn?: boolean
   }>,
   info: Record<string, unknown>,
   finalPositions: Record<string, number>
@@ -112,6 +116,12 @@ const buildLogs = (
     }
 
     if (event.tipo === "challenger_loss") {
+      if (event.isLicenseReturn) {
+        logs.push(
+          `Desafio de volta da licença: ${challengerName} perdeu para ${challengedName} e não cai por essa derrota.`
+        )
+        continue
+      }
       if (event.isAccess) {
         logs.push(
           `Desafio de acesso: ${challengerName} perdeu para ${challengedName} e foi para a última posição.`
@@ -125,6 +135,12 @@ const buildLogs = (
     }
 
     if (event.tipo === "double_wo") {
+      if (event.isLicenseReturn) {
+        logs.push(
+          `Desafio de volta da licença: W.O. duplo entre ${challengerName} e ${challengedName}; quem voltou não cai pelo jogo.`
+        )
+        continue
+      }
       logs.push(
         `${challengerName} e ${challengedName} tiveram WO duplo; ambos cairam uma posição.`
       )
@@ -163,6 +179,7 @@ export function atualizarRanking(
     challenger: string
     challenged: string
     isAccess?: boolean
+    isLicenseReturn?: boolean
   }> = []
   const defeatProtectionEntries: Array<{
     userId: number
@@ -197,6 +214,7 @@ export function atualizarRanking(
       challenger: String(rawEvent.challengerId),
       challenged: String(rawEvent.challengedId),
       isAccess: rawEvent.isAccess,
+      isLicenseReturn: rawEvent.isLicenseReturn,
     })
   })
 
@@ -286,22 +304,23 @@ export function atualizarRanking(
     }
 
     if (result === "double_wo") {
-      simulator.applyPenalty(challengerId, 1, baseline.length)
+      // No jogo de volta da licença, quem volta não cai pelo W.O. duplo (R7).
+      if (!event.isLicenseReturn) simulator.applyPenalty(challengerId, 1, baseline.length)
       simulator.applyPenalty(challengedId, 1, baseline.length)
       // W.O. duplo não cai mais que 1 (regra de 02/12/2026), mesmo com
       // vencedores de baixo passando. A penalidade de W.O. vem depois.
-      defeatProtectionEntries.push(
-        {
+      if (!event.isLicenseReturn) {
+        defeatProtectionEntries.push({
           userId: challengerId,
           maximumPosition: Math.min(baseline.length, challengerSnapshot + 1),
           baselinePosition: challengerBaseline,
-        },
-        {
-          userId: challengedId,
-          maximumPosition: Math.min(baseline.length, challengedSnapshot + 1),
-          baselinePosition: challengedBaseline,
-        }
-      )
+        })
+      }
+      defeatProtectionEntries.push({
+        userId: challengedId,
+        maximumPosition: Math.min(baseline.length, challengedSnapshot + 1),
+        baselinePosition: challengedBaseline,
+      })
       continue
     }
 
@@ -311,7 +330,10 @@ export function atualizarRanking(
     }
 
     if (result === "challenger_loss") {
-      if (event.isAccess) {
+      if (event.isLicenseReturn) {
+        // Volta da licença: quem volta não cai pela derrota e oscila como
+        // quem não jogou (R7).
+      } else if (event.isAccess) {
         simulator.applyPenalty(challengerId, baseline.length, baseline.length)
       } else {
         const maximumPosition = Math.min(

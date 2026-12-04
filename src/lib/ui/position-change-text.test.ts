@@ -29,6 +29,7 @@ const game = (overrides: Partial<OwnGame> = {}): OwnGame => ({
   outcome: "lost",
   retired: false,
   access: null,
+  licenseReturn: false,
   ...overrides,
 })
 const own = (overrides: Partial<PositionChange>, extra: Partial<Context> = {}) =>
@@ -326,4 +327,25 @@ test("registro do mês: antes de a rodada começar vai num campo próprio", () =
   })
   // O período tem registro: o texto genérico sai.
   assert.deepEqual(movedOnlyBefore.own, [])
+})
+
+// Volta da licença (spec 2026-12-04-volta-licenca-design.md, R7): quem voltou
+// e perdeu o desafio de volta não cai por essa derrota (regulamento 7.10).
+test("volta da licença: derrota, W.O. e W.O. duplo de quem voltou não fazem cair", () => {
+  const back = (overrides: Partial<OwnGame>) =>
+    own({ startPosition: 13, endPosition: 13, ownGames: [game({ licenseReturn: true, ...overrides })] })
+  assert.deepEqual(back({}), [
+    { text: "Desafiou Ana Souza (12º) no desafio de volta da licença e perdeu: não cai por essa derrota.", rules: ["7.10"] },
+  ])
+  assert.deepEqual(back({ outcome: "walkover_given" }), [
+    {
+      text: "Não compareceu contra Ana Souza (12º) no desafio de volta da licença (W.O.): não cai por essa derrota.",
+      rules: ["7.10"],
+    },
+  ])
+  assert.deepEqual(back({ outcome: "double_walkover" }), [
+    { text: "W.O. duplo com Ana Souza no desafio de volta da licença: não cai por esse jogo.", rules: ["7.10"] },
+  ])
+  // vitória: como qualquer vitória
+  assert.deepEqual(back({ outcome: "won" }), [{ text: "Desafiou Ana Souza (12º) e venceu.", rules: ["7.1"] }])
 })

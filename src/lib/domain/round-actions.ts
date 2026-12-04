@@ -16,6 +16,7 @@ import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import {
   accessFromCreatedEvent,
   buildMonthEvents,
+  licenseReturnFromCreatedEvent,
   closeBlockReason,
   describeMonthGames,
   saveBlockReason,
@@ -231,6 +232,7 @@ const loadMonthCalculation = async (rankingId: number, referenceMonth: string) =
 
   const adminCreatedIds = new Set<number>()
   const accessByChallenge = new Map<number, boolean>()
+  const licenseReturnIds = new Set<number>()
   if (challenges.length) {
     const createdEvents = await db.challenge_events.findMany({
       where: {
@@ -243,6 +245,7 @@ const loadMonthCalculation = async (rankingId: number, referenceMonth: string) =
       if (event.users?.role === "admin") adminCreatedIds.add(event.challenge_id)
       const access = accessFromCreatedEvent(event.payload)
       if (access !== null) accessByChallenge.set(event.challenge_id, access)
+      if (licenseReturnFromCreatedEvent(event.payload)) licenseReturnIds.add(event.challenge_id)
     })
   }
 
@@ -253,6 +256,7 @@ const loadMonthCalculation = async (rankingId: number, referenceMonth: string) =
     accessByChallenge,
     accessLimit: getAccessThreshold(ranking.slug) ?? null,
     adminCreatedIds,
+    licenseReturnIds,
   })
   const autoWalkoverSet = new Set(autoWalkoverIds)
   const autoChallenges = challenges.filter((challenge) => autoWalkoverSet.has(challenge.id))
