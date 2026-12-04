@@ -19,6 +19,7 @@ import {
   Trophy,
 } from "lucide-react"
 
+import ChallengeResultForm from "@/components/dashboard/ChallengeResultForm"
 import EmptyState from "@/components/app/EmptyState"
 import SectionTitle from "@/components/app/SectionTitle"
 import StatPill from "@/components/app/StatPill"
@@ -36,18 +37,16 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { appMonthOf } from "@/lib/app-month"
-import { apiGet, apiPatch, apiPost } from "@/lib/http"
+import { apiGet } from "@/lib/http"
 import { prefetchApiGet } from "@/lib/http-prefetch"
 import {
   CHALLENGES_UPDATED_EVENT,
   consumeChallengesRefreshMarker,
-  markChallengesUpdated,
   readChallengesRefreshMarker,
 } from "@/lib/preferences/challenge-refresh-client"
 import {
   formatDateInAppTz,
   formatDayTimeInAppTz,
-  toDateTimeInputInAppTz,
 } from "@/lib/timezone-client"
 import { isCurrentOrPending } from "@/lib/ui/my-challenges"
 import {
@@ -57,15 +56,6 @@ import {
 import type { PositionChangeText } from "@/lib/ui/position-change-text"
 import { roundMonthLabel } from "@/lib/ui/round-month-label"
 import { roundStatusLabel } from "@/lib/ui/round-status"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { buildWhatsAppUrl } from "@/lib/whatsapp"
 import { scheduledDateLabel } from "@/lib/domain/challenge-schedule"
 import { categorySummaryText, type CategorySummary } from "@/lib/domain/dashboard-categories"
@@ -236,14 +226,6 @@ export default function DashboardCards() {
     error: string | null
     change: PositionChangeText | null
   }>({ month: null, open: false, loading: false, error: null, change: null })
-  const [resultType, setResultType] = useState("score")
-  const [resultPlayedAt, setResultPlayedAt] = useState("")
-  const [resultChallengerGames, setResultChallengerGames] = useState("")
-  const [resultChallengedGames, setResultChallengedGames] = useState("")
-  const [resultChallengerTiebreak, setResultChallengerTiebreak] = useState("")
-  const [resultChallengedTiebreak, setResultChallengedTiebreak] = useState("")
-  const [resultError, setResultError] = useState<string | null>(null)
-  const [resultLoading, setResultLoading] = useState<string | null>(null)
   const [challengeRefreshToken, setChallengeRefreshToken] = useState(0)
   const mountedRef = useRef(true)
   const lastChallengeMarkerRef = useRef<string | null>(null)
@@ -498,166 +480,8 @@ export default function DashboardCards() {
     }))
   }
 
-  const openResultFor = (challenge: DashboardData["myChallenges"][number]) => {
-    setResultOpenId(challenge.id)
-    setResultType("score")
-    setResultPlayedAt(toDateTimeInputInAppTz(challenge.scheduledFor))
-    setResultChallengerGames("")
-    setResultChallengedGames("")
-    setResultChallengerTiebreak("")
-    setResultChallengedTiebreak("")
-    setResultError(null)
-  }
-
-  const handleSaveSchedule = async (challengeId: number) => {
-    if (!resultPlayedAt) {
-      setResultError("Informe a data do jogo.")
-      return
-    }
-    setResultLoading("schedule")
-    setResultError(null)
-
-    const response = await apiPatch(`/api/challenges/${challengeId}`, {
-      scheduled_for: resultPlayedAt,
-    })
-
-    if (!response.ok) {
-      setResultError(response.message)
-      setResultLoading(null)
-      return
-    }
-
-    setResultLoading(null)
+  const handleResultDone = () => {
     setResultOpenId(null)
-    markChallengesUpdated()
-    loadDashboard({ preserveUi: true, fresh: true })
-  }
-
-  const handleSaveResult = async (challengeId: number) => {
-    const playedAt = resultPlayedAt || undefined
-
-    if (resultType === "score") {
-      if (!resultChallengerGames.trim() || !resultChallengedGames.trim()) {
-        setResultError("Informe o placar do resultado.")
-        return
-      }
-
-      const challengerGames = Number(resultChallengerGames)
-      const challengedGames = Number(resultChallengedGames)
-
-      if (
-        !Number.isInteger(challengerGames) ||
-        !Number.isInteger(challengedGames) ||
-        challengerGames < 0 ||
-        challengedGames < 0
-      ) {
-        setResultError("Informe o placar do resultado.")
-        return
-      }
-
-      if (challengerGames === challengedGames) {
-        setResultError("O placar não pode ser empate.")
-        return
-      }
-
-      const challengerTiebreak = resultChallengerTiebreak.trim()
-        ? Number(resultChallengerTiebreak)
-        : null
-      const challengedTiebreak = resultChallengedTiebreak.trim()
-        ? Number(resultChallengedTiebreak)
-        : null
-
-      if (
-        (challengerTiebreak !== null && challengedTiebreak === null) ||
-        (challengerTiebreak === null && challengedTiebreak !== null)
-      ) {
-        setResultError("Informe o tiebreak para ambos os jogadores.")
-        return
-      }
-
-      if (
-        challengerTiebreak !== null &&
-        challengedTiebreak !== null &&
-        (!Number.isInteger(challengerTiebreak) ||
-          !Number.isInteger(challengedTiebreak) ||
-          challengerTiebreak < 0 ||
-          challengedTiebreak < 0)
-      ) {
-        setResultError("Informe o tiebreak corretamente.")
-        return
-      }
-
-      const winner =
-        challengerGames > challengedGames ? "challenger" : "challenged"
-
-      setResultLoading("result")
-      const response = await apiPost(`/api/challenges/${challengeId}/result`, {
-        winner,
-        played_at: playedAt,
-        challenger_games: challengerGames,
-        challenged_games: challengedGames,
-        challenger_tiebreak: challengerTiebreak,
-        challenged_tiebreak: challengedTiebreak,
-      })
-
-      if (!response.ok) {
-        setResultError(response.message)
-        setResultLoading(null)
-        return
-      }
-
-      setResultLoading(null)
-      setResultOpenId(null)
-      markChallengesUpdated()
-      loadDashboard({ preserveUi: true, fresh: true })
-      return
-    }
-
-    setResultLoading("result")
-    const payload =
-      resultType === "wo_challenger"
-        ? {
-            winner: "challenger",
-            played_at: playedAt,
-            challenged_walkover: true,
-          }
-        : resultType === "wo_challenged"
-        ? {
-            winner: "challenged",
-            played_at: playedAt,
-            challenger_walkover: true,
-          }
-        : resultType === "retired_challenger"
-        ? {
-            winner: "challenged",
-            played_at: playedAt,
-            challenger_retired: true,
-          }
-        : resultType === "retired_challenged"
-        ? {
-            winner: "challenger",
-            played_at: playedAt,
-            challenged_retired: true,
-          }
-        : {
-            double_walkover: true,
-            played_at: playedAt,
-          }
-
-    const response = await apiPost(
-      `/api/challenges/${challengeId}/result`,
-      payload
-    )
-
-    if (!response.ok) {
-      setResultError(response.message)
-      setResultLoading(null)
-      return
-    }
-
-    setResultLoading(null)
-    setResultOpenId(null)
-    markChallengesUpdated()
     loadDashboard({ preserveUi: true, fresh: true })
   }
 
@@ -961,10 +785,6 @@ export default function DashboardCards() {
               isPending &&
               (!currentRoundKey || challengeKey === currentRoundKey)
             const isOpen = resultOpenId === challenge.id
-            const woChallengerOptionLabel = `Vitória de W.O. para ${challenge.challenger.name}`
-            const woChallengedOptionLabel = `Vitória de W.O. para ${challenge.challenged.name}`
-            const retiredChallengerOptionLabel = `Desistência para ${challenge.challenger.name}`
-            const retiredChallengedOptionLabel = `Desistência para ${challenge.challenged.name}`
 
             return (
               <Card key={challenge.id} className="shadow-none">
@@ -1014,7 +834,7 @@ export default function DashboardCards() {
                           <Button
                             variant="default"
                             className="w-full shadow-sm sm:w-auto"
-                            onClick={() => openResultFor(challenge)}
+                            onClick={() => setResultOpenId(challenge.id)}
                           >
                             Atualizar placar
                           </Button>
@@ -1024,153 +844,16 @@ export default function DashboardCards() {
                   </div>
 
                   {isOpen ? (
-                    <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
-                      {resultError ? (
-                        <p className="text-xs text-destructive">{resultError}</p>
-                      ) : null}
-                      <div className="grid gap-3 md:grid-cols-2">
-                        <div className="space-y-2 md:col-span-2">
-                          <Label htmlFor={`dashboard-played-${challenge.id}`}>
-                            Data do jogo
-                          </Label>
-                          <Input
-                            id={`dashboard-played-${challenge.id}`}
-                            type="datetime-local"
-                            step="1"
-                            value={resultPlayedAt}
-                            onChange={(event) =>
-                              setResultPlayedAt(event.target.value)
-                            }
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor={`dashboard-type-${challenge.id}`}>
-                            Tipo de resultado
-                          </Label>
-                          <Select value={resultType} onValueChange={setResultType}>
-                            <SelectTrigger id={`dashboard-type-${challenge.id}`}>
-                              <SelectValue placeholder="Selecione" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="score">Placar</SelectItem>
-                              <SelectItem value="wo_challenger">
-                                {woChallengerOptionLabel}
-                              </SelectItem>
-                              <SelectItem value="wo_challenged">
-                                {woChallengedOptionLabel}
-                              </SelectItem>
-                              <SelectItem value="retired_challenger">
-                                {retiredChallengerOptionLabel}
-                              </SelectItem>
-                              <SelectItem value="retired_challenged">
-                                {retiredChallengedOptionLabel}
-                              </SelectItem>
-                              <SelectItem value="double_wo">W.O. duplo</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      </div>
-                      {resultType === "score" ? (
-                        <div className="grid gap-3 md:grid-cols-2">
-                          <div className="space-y-2">
-                            <Label
-                              htmlFor={`dashboard-score-challenger-${challenge.id}`}
-                            >
-                              Games do desafiante
-                            </Label>
-                            <Input
-                              id={`dashboard-score-challenger-${challenge.id}`}
-                              type="number"
-                              min={0}
-                              value={resultChallengerGames}
-                              onChange={(event) =>
-                                setResultChallengerGames(event.target.value)
-                              }
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label
-                              htmlFor={`dashboard-score-challenged-${challenge.id}`}
-                            >
-                              Games do desafiado
-                            </Label>
-                            <Input
-                              id={`dashboard-score-challenged-${challenge.id}`}
-                              type="number"
-                              min={0}
-                              value={resultChallengedGames}
-                              onChange={(event) =>
-                                setResultChallengedGames(event.target.value)
-                              }
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label
-                              htmlFor={`dashboard-tiebreak-challenger-${challenge.id}`}
-                            >
-                              Tiebreak do desafiante (opcional)
-                            </Label>
-                            <Input
-                              id={`dashboard-tiebreak-challenger-${challenge.id}`}
-                              type="number"
-                              min={0}
-                              value={resultChallengerTiebreak}
-                              onChange={(event) =>
-                                setResultChallengerTiebreak(event.target.value)
-                              }
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label
-                              htmlFor={`dashboard-tiebreak-challenged-${challenge.id}`}
-                            >
-                              Tiebreak do desafiado (opcional)
-                            </Label>
-                            <Input
-                              id={`dashboard-tiebreak-challenged-${challenge.id}`}
-                              type="number"
-                              min={0}
-                              value={resultChallengedTiebreak}
-                              onChange={(event) =>
-                                setResultChallengedTiebreak(event.target.value)
-                              }
-                            />
-                          </div>
-                        </div>
-                      ) : null}
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          onClick={() => handleSaveResult(challenge.id)}
-                          disabled={resultLoading === "result"}
-                        >
-                          {resultLoading === "result"
-                            ? "Salvando..."
-                            : "Salvar resultado"}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleSaveSchedule(challenge.id)}
-                          disabled={resultLoading === "schedule"}
-                        >
-                          {resultLoading === "schedule"
-                            ? "Salvando..."
-                            : "Salvar horário"}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setResultOpenId(null)}
-                          disabled={
-                            resultLoading === "result" ||
-                            resultLoading === "schedule"
-                          }
-                        >
-                          Fechar
-                        </Button>
-                      </div>
-                    </div>
+                    <ChallengeResultForm
+                      challenge={{
+                        id: challenge.id,
+                        scheduledFor: challenge.scheduledFor,
+                        challengerName: challenge.challenger.name,
+                        challengedName: challenge.challenged.name,
+                      }}
+                      onDone={handleResultDone}
+                      onCancel={() => setResultOpenId(null)}
+                    />
                   ) : null}
                 </CardContent>
               </Card>
