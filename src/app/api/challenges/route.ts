@@ -17,12 +17,13 @@ import { accessApplies } from "@/lib/domain/access-rules"
 import { canSeeParticipantPhone } from "@/lib/domain/challenge-phone"
 import { hasAdminAccess, hasStaffAccess } from "@/lib/domain/permissions"
 import {
+  challengeRoundMonthValue,
+  challengeRoundSelect,
   challengesInPeriod,
   resultButtonsForViewer,
   savedMonthBlockReason,
   savedMonthKey,
 } from "@/lib/domain/challenge-month"
-import { appMonthOf } from "@/lib/app-month"
 import { isDateToBeAgreed } from "@/lib/domain/challenge-schedule"
 import { isMonthSaved } from "@/lib/domain/round-actions"
 import {
@@ -384,6 +385,8 @@ export async function GET(request: Request) {
       challenged_retired: true,
       challenger_id: true,
       challenged_id: true,
+      // Mês do jogo = mês da rodada dele (spec 2026-12-04, R2).
+      ...challengeRoundSelect,
       rankings: {
         select: {
           id: true,
@@ -528,7 +531,7 @@ export async function GET(request: Request) {
       const monthValues = [
         ...new Set(
           viewerRows
-            .map((entry) => appMonthOf(entry.challenge.scheduled_for))
+            .map((entry) => challengeRoundMonthValue(entry.challenge))
             .filter(Boolean)
         ),
       ]
@@ -583,7 +586,7 @@ export async function GET(request: Request) {
         (isChallenger || isChallenged || isAdmin),
       isAdmin,
       monthSaved: savedMonths.has(
-        savedMonthKey(challenge.ranking_id, appMonthOf(challenge.scheduled_for))
+        savedMonthKey(challenge.ranking_id, challengeRoundMonthValue(challenge))
       ),
     })
     const { canResult, canEditResult } = resultButtons
@@ -601,6 +604,8 @@ export async function GET(request: Request) {
       viewerRole: isChallenger ? "challenger" : isChallenged ? "challenged" : null,
       createdAt: challenge.created_at?.toISOString() ?? scheduledFor.toISOString(),
       scheduledFor: scheduledFor.toISOString(),
+      // "YYYY-MM" da rodada do jogo; null em jogo antigo sem rodada.
+      roundMonth: challengeRoundMonthValue(challenge) || null,
       dateToBeAgreed: isDateToBeAgreed({
         createdAt: challenge.created_at ?? null,
         scheduledFor: challenge.scheduled_for,

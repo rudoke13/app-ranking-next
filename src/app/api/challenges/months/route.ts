@@ -75,26 +75,22 @@ export async function GET(request: Request) {
           })
         ).map((membership) => membership.ranking_id)
     const rankingFilter =
-      rankingIds === null ? Prisma.empty : Prisma.sql`AND ranking_id = ANY(${rankingIds}::int[])`
+      rankingIds === null ? Prisma.empty : Prisma.sql`AND c.ranking_id = ANY(${rankingIds}::int[])`
 
     const [rounds, challenges, openRounds, challengeMonths] = await Promise.all([
+      // Rodadas programadas (ainda sem jogo) não entram na lista de meses.
       db.rounds.findMany({
+        where: { status: { not: "draft" } },
         distinct: ["reference_month"],
         select: { reference_month: true },
         orderBy: { reference_month: "desc" },
         take: 24,
       }),
+      // Mês de um jogo = mês da rodada dele (spec 2026-12-04, R2).
       db.$queryRaw<Array<{ month_start: Date }>>`
-        SELECT month_start
-        FROM (
-          SELECT date_trunc('month', scheduled_for AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
-          FROM challenges
-          WHERE scheduled_for IS NOT NULL
-          UNION
-          SELECT date_trunc('month', played_at AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
-          FROM challenges
-          WHERE played_at IS NOT NULL
-        ) AS months
+        SELECT DISTINCT r.reference_month AS month_start
+        FROM challenges c
+        JOIN rounds r ON r.id = c.round_id
         ORDER BY month_start DESC
         LIMIT 24
       `,
@@ -103,9 +99,10 @@ export async function GET(request: Request) {
         select: { ranking_id: true, reference_month: true },
       }),
       db.$queryRaw<Array<{ month: string }>>`
-        SELECT DISTINCT to_char(scheduled_for AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM') AS month
-        FROM challenges
-        WHERE scheduled_for IS NOT NULL AND status <> 'cancelled' ${rankingFilter}
+        SELECT DISTINCT to_char(r.reference_month, 'YYYY-MM') AS month
+        FROM challenges c
+        JOIN rounds r ON r.id = c.round_id
+        WHERE c.status <> 'cancelled' ${rankingFilter}
         ORDER BY month DESC
         LIMIT 24
       `,

@@ -112,6 +112,7 @@ const resolveRecentReferenceMonthKeys = async (
   const [roundRows, snapshotRows] = await Promise.all([
     db.rounds.findMany({
       where: {
+        status: { not: "draft" },
         ranking_id: rankingId,
         reference_month: { lt: currentMonthKey },
       },

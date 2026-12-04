@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
-import { appMonthOf, appMonthStart } from "@/lib/app-month"
+import { appMonthOf } from "@/lib/app-month"
 import {
   formatMonthYearPt,
   monthKeyFromValue,
@@ -186,6 +186,7 @@ export async function GET(
 
   const roundRows = await db.rounds.findMany({
     where: {
+      status: { not: "draft" },
       reference_month: {
         lte: baseMonthStart,
       },
@@ -204,23 +205,14 @@ export async function GET(
   if (monthParam.data) monthsSet.add(baseMonth)
 
   if (monthsSet.size < 3) {
+    // Mês de um jogo = mês da rodada dele (spec 2026-12-04, R2).
     const playedMonthRows = await db.$queryRaw<PlayedMonthRow[]>`
-      SELECT month_start
-      FROM (
-        SELECT date_trunc('month', scheduled_for AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
-        FROM challenges
-        WHERE ranking_id = ${rankingId}
-          AND scheduled_for IS NOT NULL
-          AND status <> 'cancelled'
-          AND scheduled_for <= ${appMonthStart(baseMonth)}
-        UNION
-        SELECT date_trunc('month', played_at AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
-        FROM challenges
-        WHERE ranking_id = ${rankingId}
-          AND played_at IS NOT NULL
-          AND status <> 'cancelled'
-          AND played_at <= ${appMonthStart(baseMonth)}
-      ) AS months
+      SELECT DISTINCT r.reference_month AS month_start
+      FROM challenges c
+      JOIN rounds r ON r.id = c.round_id
+      WHERE c.ranking_id = ${rankingId}
+        AND c.status <> 'cancelled'
+        AND r.reference_month <= ${monthKeyFromValue(baseMonth)}
       ORDER BY month_start DESC
       LIMIT 24
     `

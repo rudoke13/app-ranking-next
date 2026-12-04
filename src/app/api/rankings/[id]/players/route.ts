@@ -107,37 +107,22 @@ const writePlayersResponseCache = (
   })
 }
 
+// Meses com jogo com resultado: o mês da rodada de cada jogo (spec 2026-12-04, R2).
 const queryPlayedMonths = (rankingId: number) =>
   db.$queryRaw<PlayedMonthRow[]>`
-      SELECT month_start
-      FROM (
-        SELECT date_trunc('month', scheduled_for AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
-        FROM challenges
-        WHERE ranking_id = ${rankingId}
-          AND scheduled_for IS NOT NULL
-          AND (
-            status = 'completed'
-            OR winner IS NOT NULL
-            OR played_at IS NOT NULL
-            OR challenger_games IS NOT NULL
-            OR challenged_games IS NOT NULL
-            OR challenger_walkover = true
-            OR challenged_walkover = true
-          )
-        UNION
-        SELECT date_trunc('month', played_at AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
-        FROM challenges
-        WHERE ranking_id = ${rankingId}
-          AND played_at IS NOT NULL
-          AND (
-            status = 'completed'
-            OR winner IS NOT NULL
-            OR challenger_games IS NOT NULL
-            OR challenged_games IS NOT NULL
-            OR challenger_walkover = true
-            OR challenged_walkover = true
-          )
-      ) AS months
+      SELECT DISTINCT r.reference_month AS month_start
+      FROM challenges c
+      JOIN rounds r ON r.id = c.round_id
+      WHERE c.ranking_id = ${rankingId}
+        AND (
+          c.status = 'completed'
+          OR c.winner IS NOT NULL
+          OR c.played_at IS NOT NULL
+          OR c.challenger_games IS NOT NULL
+          OR c.challenged_games IS NOT NULL
+          OR c.challenger_walkover = true
+          OR c.challenged_walkover = true
+        )
       ORDER BY month_start DESC
       LIMIT 24
     `
@@ -433,6 +418,7 @@ export async function GET(
     shouldLoadMonthHistory
       ? db.rounds.findMany({
           where: {
+            status: { not: "draft" },
             OR: [{ ranking_id: rankingId }, { ranking_id: null }],
           },
           distinct: ["reference_month"],

@@ -144,7 +144,7 @@ export const monthOfGame = (row: ChallengeRecord) => resolveChallengeMonthValue(
 export async function loadMonthInputs(rankingId: number, userId: number) {
   const [roundRows, playerSnapshots, startMonthRows] = await Promise.all([
     db.rounds.findMany({
-      where: { OR: [{ ranking_id: rankingId }, { ranking_id: null }] },
+      where: { status: { not: "draft" }, OR: [{ ranking_id: rankingId }, { ranking_id: null }] },
       distinct: ["reference_month"],
       select: { reference_month: true },
     }),

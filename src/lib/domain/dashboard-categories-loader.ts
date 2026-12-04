@@ -1,10 +1,11 @@
 import { db } from "@/lib/db"
 import type { CategorySummary } from "@/lib/domain/dashboard-categories"
+import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import { dashboardMonthRange, openRoundQuery } from "@/lib/domain/dashboard-round"
 
 // Item 1.1: uma linha por categoria ativa, com a rodada aberta de cada uma.
-// "Jogos sem resultado" segue a mesma conta do card do jogador (pendentes no
-// mês da rodada aberta; sem rodada aberta, no mês do calendário).
+// "Jogos sem resultado" segue a mesma conta do card do jogador: pendentes da
+// rodada aberta; sem rodada aberta, das rodadas do mês do calendário.
 export async function loadCategorySummaries(now: Date): Promise<CategorySummary[]> {
   const rankings = await db.rankings.findMany({
     where: { is_active: true },
@@ -15,7 +16,7 @@ export async function loadCategorySummaries(now: Date): Promise<CategorySummary[
     rankings.map(async (ranking) => {
       const round = await db.rounds.findFirst({
         ...openRoundQuery(ranking.id),
-        select: { reference_month: true },
+        select: { id: true, reference_month: true },
       })
       const { start, end } = dashboardMonthRange(round?.reference_month ?? null, now)
       const [activePlayers, pendingCount] = await Promise.all([
@@ -26,7 +27,7 @@ export async function loadCategorySummaries(now: Date): Promise<CategorySummary[
           where: {
             ranking_id: ranking.id,
             status: { in: ["scheduled", "accepted"] },
-            scheduled_for: { gte: start, lt: end },
+            ...(round ? { round_id: round.id } : challengesInPeriod(start, end)),
           },
         }),
       ])

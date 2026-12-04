@@ -1,5 +1,5 @@
 import { formatMonthYearPt, monthKeyFromValue, shiftMonthValue } from "@/lib/date"
-import { appMonthStart } from "@/lib/app-month"
+
 import { db } from "@/lib/db"
 import {
   challengeRoundMonthValue,
@@ -78,6 +78,7 @@ export async function listRankingReferenceMonths(
 
   const roundRows = await db.rounds.findMany({
     where: {
+      status: { not: "draft" },
       reference_month: { lte: baseMonthStart },
       OR: [{ ranking_id: rankingId }, { ranking_id: null }],
     },
@@ -92,16 +93,14 @@ export async function listRankingReferenceMonths(
   )
 
   if (monthsSet.size < take) {
+    // Mês de um jogo = mês da rodada dele (spec 2026-12-04, R2).
     const playedMonthRows = await db.$queryRaw<PlayedMonthRow[]>`
-      SELECT month_start
-      FROM (
-        SELECT date_trunc('month', scheduled_for AT TIME ZONE 'America/Sao_Paulo')::date AS month_start
-        FROM challenges
-        WHERE ranking_id = ${rankingId}
-          AND scheduled_for IS NOT NULL
-          AND status <> 'cancelled'
-          AND scheduled_for <= ${appMonthStart(baseMonth)}
-      ) AS months
+      SELECT DISTINCT r.reference_month AS month_start
+      FROM challenges c
+      JOIN rounds r ON r.id = c.round_id
+      WHERE c.ranking_id = ${rankingId}
+        AND c.status <> 'cancelled'
+        AND r.reference_month <= ${baseMonthStart}
       ORDER BY month_start DESC
       LIMIT ${Math.max(24, take * 4)}
     `
@@ -200,6 +199,7 @@ export async function getPlayerWalkoverPenaltyHistory(
     }),
     db.rounds.findMany({
       where: {
+        status: { not: "draft" },
         reference_month: { in: monthKeys },
         OR: [{ ranking_id: rankingId }, { ranking_id: null }],
       },
