@@ -52,6 +52,15 @@ import {
 import type { MonthPreview } from "@/lib/domain/round-actions"
 import { cn } from "@/lib/utils"
 import { playerCardClassName, rankingRowActions } from "@/lib/ui/ranking-card-class"
+import {
+  canChallengeNow,
+  challengeTypeAllowed,
+  showChallengeTo,
+  type ChallengePhase,
+  type ChallengeRules,
+  type ChallengeTarget,
+  type ChallengeViewer,
+} from "@/lib/domain/challenge-eligibility"
 import { savedMonthBlockReason } from "@/lib/domain/challenge-month"
 import { challengeStatusLine } from "@/lib/ui/challenge-reason"
 import { windowOpensLabel } from "@/lib/ui/window-label"
@@ -138,7 +147,7 @@ type PlayersResponse = {
   accessThreshold: number | null
   maxPositionsUp?: number
   challengeWindow: {
-    phase: string
+    phase: ChallengePhase
     canChallenge: boolean
     requiresBlue: boolean
     requiresRegular: boolean
@@ -1707,48 +1716,39 @@ export default function RankingList() {
         }
       }
 
-      const isSelf = player.userId === (playersData?.viewerId ?? 0)
       const rowActions = rankingRowActions({ canManage, editing, isPastMonth })
       const showChallenge = rowActions.challenge
-      const isBluePhase = effectivePhase === "blue"
-      const isOpenPhase = effectivePhase === "open"
-      const typeAllowed = viewerIsSuspended
-        ? false
-        : isBluePhase
-        ? viewerIsBlue
-        : isOpenPhase
-        ? !viewerIsBlue || viewerBlueCanChallengeInOpen
-        : true
-      const targetBlueBlocked = isBluePhase && viewerIsBlue && player.isBluePoint
-      const withinRange =
-        viewerPosition > 0 &&
-        player.position > 0 &&
-        player.position < viewerPosition &&
-        viewerPosition - player.position <= maxUp
-      const accessAllowed =
-        viewerIsAccess &&
-        Boolean(playersData?.accessThreshold) &&
-        player.position >= (playersData?.accessThreshold ?? 0)
-      const rangeAllowed = viewerIsAccess ? accessAllowed : withinRange
-      const targetHasChallenge = Boolean(player.summary)
+      // Regra compartilhada com as sugestões do Dashboard (challenge-eligibility.ts).
+      const viewer: ChallengeViewer = {
+        userId: playersData?.viewerId ?? 0,
+        position: viewerPosition,
+        isBlue: viewerIsBlue,
+        blueCanChallengeInOpen: viewerBlueCanChallengeInOpen,
+        isAccess: viewerIsAccess,
+        isSuspended: viewerIsSuspended,
+        hasChallenge: viewerHasChallenge,
+        monthLocked: viewerMonthLocked,
+      }
+      const target: ChallengeTarget = {
+        userId: player.userId,
+        position: player.position,
+        isBluePoint: player.isBluePoint,
+        isSuspended: player.isSuspended,
+        hasChallenge: Boolean(player.summary),
+      }
+      const rules: ChallengeRules = {
+        phase: effectivePhase,
+        maxUp,
+        accessThreshold: playersData?.accessThreshold ?? null,
+      }
+      const targetHasChallenge = target.hasChallenge
       const challengeClaimed = viewerChallengeTargetId === player.userId
-      const showChallengeButton =
-        showChallenge &&
-        !viewerIsSuspended &&
-        !targetBlueBlocked &&
-        rangeAllowed &&
-        !player.isSuspended &&
-        !isSelf
+      const showChallengeButton = showChallenge && showChallengeTo(viewer, target, rules)
       // Se ESTE jogador ja pode desafiar agora (fase liberada + tipo permitido
       // para o perfil dele). Durante a janela exclusiva de ponto azul, quem nao
       // tem ponto azul ainda nao pode — e por isso deve ver o cronometro.
-      const viewerCanChallengeNow = clientCanChallenge && typeAllowed
-      const canChallenge =
-        showChallengeButton &&
-        viewerCanChallengeNow &&
-        !viewerMonthLocked &&
-        !viewerHasChallenge &&
-        !targetHasChallenge
+      const viewerCanChallengeNow = clientCanChallenge && challengeTypeAllowed(viewer, effectivePhase)
+      const canChallenge = showChallenge && canChallengeNow(viewer, target, rules)
       const challengeDisabled = showChallengeButton && !canChallenge
       const showCountdown =
         !viewerIsSuspended &&
