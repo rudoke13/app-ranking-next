@@ -56,7 +56,7 @@ export async function POST(
   }
 
   try {
-    await restoreMonth(rankingId, parsed.data.referenceMonth)
+    await restoreMonth(rankingId, parsed.data.referenceMonth, Number(session.userId) || null)
     return NextResponse.json({
       ok: true,
       data: {

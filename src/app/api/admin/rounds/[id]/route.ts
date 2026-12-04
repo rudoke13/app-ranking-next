@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
+import { logAction, monthOfDate } from "@/lib/domain/admin-log"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 import {
   parseRoundDatesInput,
@@ -84,6 +85,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         data: { ...roundDateColumns(update.dates), updated_at: now, updated_by: actorId },
       })
     }
+    const edited = rows.find((row) => row.id === roundId)
+    await logAction(tx, {
+      action: "round_edited",
+      actorId,
+      rankingId: target.ranking_id,
+      roundId,
+      details: {
+        month: edited ? monthOfDate(edited.reference_month) : null,
+        updatedIds: plan.updates.map((item) => item.id),
+        days: plan.days,
+      },
+    })
     return plan
   })
 
@@ -112,7 +125,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   }
   const round = await db.rounds.findUnique({
     where: { id: roundId },
-    select: { status: true, _count: { select: { challenges: true } } },
+    select: { status: true, ranking_id: true, reference_month: true, _count: { select: { challenges: true } } },
   })
   if (!round) {
     return NextResponse.json({ ok: false, message: "Rodada não encontrada." }, { status: 404 })
@@ -127,7 +140,20 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     return NextResponse.json({ ok: false, message: "Esta rodada já tem desafios." }, { status: 422 })
   }
   // Só apaga se ainda estiver programada (não abriu no meio do caminho).
-  const deleted = await db.rounds.deleteMany({ where: { id: roundId, status: "draft" } })
+  const actorId = Number(session.userId) || null
+  const deleted = await db.$transaction(async (tx) => {
+    const removed = await tx.rounds.deleteMany({ where: { id: roundId, status: "draft" } })
+    if (removed.count) {
+      await logAction(tx, {
+        action: "round_deleted",
+        actorId,
+        rankingId: round.ranking_id,
+        roundId,
+        details: { month: monthOfDate(round.reference_month) },
+      })
+    }
+    return removed
+  })
   if (!deleted.count) {
     return NextResponse.json(
       { ok: false, message: "Só rodada programada pode ser excluída." },

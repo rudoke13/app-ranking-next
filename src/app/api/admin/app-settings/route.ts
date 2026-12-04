@@ -4,6 +4,7 @@ import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
+import { logAction } from "@/lib/domain/admin-log"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 
 const optionalString = (max: number) =>
@@ -127,23 +128,46 @@ export async function PATCH(request: Request) {
       updated_by: Number(session?.userId) || null,
     }
 
-    const settings = existing
-      ? await db.app_settings.update({
-          where: { id: existing.id },
-          data: updateData,
+    // Só os nomes dos campos que mudaram vão para o histórico, nunca os valores.
+    const settingFields = [
+      "app_name",
+      "logo_url",
+      "favicon_url",
+      "pwa_icon_url",
+      "maintenance_enabled",
+      "maintenance_message",
+    ] as const
+    const fields = settingFields.filter(
+      (field) => updateData[field] !== undefined && updateData[field] !== (existing?.[field] ?? null)
+    )
+
+    const settings = await db.$transaction(async (tx) => {
+      const saved = existing
+        ? await tx.app_settings.update({
+            where: { id: existing.id },
+            data: updateData,
+          })
+        : await tx.app_settings.create({
+            data: {
+              app_name: updateData.app_name ?? null,
+              logo_url: updateData.logo_url ?? null,
+              favicon_url: updateData.favicon_url ?? null,
+              pwa_icon_url: updateData.pwa_icon_url ?? null,
+              maintenance_enabled: updateData.maintenance_enabled,
+              maintenance_message: updateData.maintenance_message ?? null,
+              updated_at: updateData.updated_at,
+              updated_by: updateData.updated_by,
+            },
+          })
+      if (fields.length) {
+        await logAction(tx, {
+          action: "settings_changed",
+          actorId: updateData.updated_by,
+          details: { fields: [...fields] },
         })
-      : await db.app_settings.create({
-          data: {
-            app_name: updateData.app_name ?? null,
-            logo_url: updateData.logo_url ?? null,
-            favicon_url: updateData.favicon_url ?? null,
-            pwa_icon_url: updateData.pwa_icon_url ?? null,
-            maintenance_enabled: updateData.maintenance_enabled,
-            maintenance_message: updateData.maintenance_message ?? null,
-            updated_at: updateData.updated_at,
-            updated_by: updateData.updated_by,
-          },
-        })
+      }
+      return saved
+    })
 
     revalidateTag("app-branding", "max")
 

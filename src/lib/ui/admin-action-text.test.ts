@@ -87,3 +87,14 @@ test("rodada abriu e dados alterados sem valores", () => {
     "Dados alterados: Fulano (telefone, e-mail)"
   )
 })
+
+test("categoria editada e configurações mostram os campos em português", () => {
+  assert.deepEqual(
+    describeAdminAction({ ...base, action: "category_edited", details: { name: "Feminino", fields: ["name", "is_active"] } }),
+    { title: "Categoria editada: Feminino", lines: ["campos: nome, ativa"] }
+  )
+  assert.deepEqual(
+    describeAdminAction({ ...base, action: "settings_changed", details: { fields: ["maintenance_enabled", "logo_url"] } }),
+    { title: "Configurações do app alteradas (manutenção, logo)", lines: [] }
+  )
+})

@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
+import { logAction } from "@/lib/domain/admin-log"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 
 const patchSchema = z
@@ -55,15 +56,29 @@ export async function PATCH(
     )
   }
 
-  const ranking = await db.rankings.update({
-    where: { id: rankingId },
-    data: {
-      name: parsed.data.name ?? undefined,
-      description: parsed.data.description,
-      is_active: parsed.data.isActive ?? undefined,
-      only_for_enrolled_players:
-        parsed.data.onlyForEnrolledPlayers ?? undefined,
-    },
+  const data = {
+    name: parsed.data.name ?? undefined,
+    description: parsed.data.description,
+    is_active: parsed.data.isActive ?? undefined,
+    only_for_enrolled_players:
+      parsed.data.onlyForEnrolledPlayers ?? undefined,
+  }
+  // Só os nomes dos campos que mudaram vão para o histórico.
+  const fields = (Object.keys(data) as Array<keyof typeof data>).filter(
+    (field) => data[field] !== undefined && data[field] !== existing[field]
+  )
+
+  const ranking = await db.$transaction(async (tx) => {
+    const updated = await tx.rankings.update({ where: { id: rankingId }, data })
+    if (fields.length) {
+      await logAction(tx, {
+        action: "category_edited",
+        actorId: Number(session?.userId) || null,
+        rankingId,
+        details: { name: updated.name, fields },
+      })
+    }
+    return updated
   })
 
   return NextResponse.json({

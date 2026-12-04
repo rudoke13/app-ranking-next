@@ -62,3 +62,34 @@ test("Admin → Rodadas: programar, editar, abrir agora e excluir", () => {
 test("Admin tem atalho para Rodadas", () => {
   assert.ok(source("../../app/(app)/admin/usuarios/page.tsx").includes('href="/admin/rodadas"'))
 })
+
+// Spec 2026-12-04-historico-acoes-design.md, R5: Ordenação manual pede o motivo
+// (o jogador vai ver) e grava tudo numa transação com o registro.
+test("Ordenação manual: motivo obrigatório na tela e no servidor", () => {
+  const list = source("../../components/ranking/RankingList.tsx")
+  assert.match(list, /title: "Motivo do ajuste"/)
+  assert.match(list, /O jogador vai ver este motivo\./)
+  assert.match(list, /orderedUserIds[\s\S]{0,200}reason/)
+
+  const route = source("../../app/api/admin/rankings/[id]/reorder/route.ts")
+  assert.match(route, /REASON_REQUIRED_MESSAGE/)
+  assert.match(route, /cleanReason\(/)
+  assert.match(route, /\$transaction\(/)
+  assert.match(route, /action: "manual_order"/)
+})
+
+test("Salvar, Restaurar, Fechar mês e rodadas gravam o registro", () => {
+  const actions = source("../domain/round-actions.ts")
+  for (const code of ["month_saved", "month_restored", "month_closed"]) {
+    assert.match(actions, new RegExp(`action: "${code}"`))
+  }
+  const lifecycle = source("../domain/round-lifecycle.ts")
+  assert.match(lifecycle, /action: "round_opened"/)
+  assert.match(source("../../app/api/admin/rounds/route.ts"), /action: "rounds_programmed"/)
+  const roundRoute = source("../../app/api/admin/rounds/[id]/route.ts")
+  assert.match(roundRoute, /action: "round_edited"/)
+  assert.match(roundRoute, /action: "round_deleted"/)
+  assert.match(source("../../app/api/admin/rankings/route.ts"), /action: "category_created"/)
+  assert.match(source("../../app/api/admin/rankings/[id]/route.ts"), /action: "category_edited"/)
+  assert.match(source("../../app/api/admin/app-settings/route.ts"), /action: "settings_changed"/)
+})

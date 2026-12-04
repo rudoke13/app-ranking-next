@@ -1535,6 +1535,19 @@ export default function RankingList() {
       setReorderError("A ordenação manual só pode ser feita no mês atual.")
       return
     }
+    // R5 (spec 2026-12-04-historico-acoes): o motivo é obrigatório e o
+    // jogador lê "ajuste da administração: <motivo>".
+    const reason = await dialog.prompt({
+      title: "Motivo do ajuste",
+      description: "O jogador vai ver este motivo.",
+      placeholder: "Ex.: troca combinada entre os jogadores",
+      confirmLabel: "Salvar ordem",
+      validate: (value) =>
+        value.trim().length >= 5 && value.trim().length <= 200
+          ? null
+          : "Escreva o motivo (de 5 a 200 caracteres).",
+    })
+    if (reason === null) return
     setReorderLoading(true)
     setReorderError(null)
 
@@ -1544,6 +1557,7 @@ export default function RankingList() {
       {
         orderedUserIds,
         referenceMonth: selectedAdminMonth || playersData.month.value,
+        reason: reason.trim(),
       }
     )
 
@@ -1559,7 +1573,7 @@ export default function RankingList() {
     setDraftPlayers([])
     setDraggingId(null)
     setReorderLoading(false)
-  }, [adminMonth, draftPlayers, editing, isOpenMonthSelected, playersData, refreshPlayers, selectedAdminMonth])
+  }, [adminMonth, dialog, draftPlayers, editing, isOpenMonthSelected, playersData, refreshPlayers, selectedAdminMonth])
 
   const handleCancelOrder = useCallback(() => {
     setEditing(false)

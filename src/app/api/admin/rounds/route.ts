@@ -5,6 +5,7 @@ import { getSessionFromCookies } from "@/lib/auth/session"
 import { monthKeyFromValue } from "@/lib/date"
 import { db } from "@/lib/db"
 import { adminRoundsListData } from "@/lib/domain/admin-rounds-list"
+import { logAction } from "@/lib/domain/admin-log"
 import { getAllowedRankingIds } from "@/lib/domain/collaborator-access"
 import { hasAdminAccess, hasStaffAccess } from "@/lib/domain/permissions"
 import { ensureRoundsOpened } from "@/lib/domain/round-auto-open"
@@ -136,6 +137,12 @@ export async function POST(request: Request) {
         })
         created += 1
       }
+      await logAction(tx, {
+        action: "rounds_programmed",
+        actorId,
+        rankingId: target.id,
+        details: { months: incomingRows.map((row) => row.referenceMonth) },
+      })
     }
     return { problems, created }
   })

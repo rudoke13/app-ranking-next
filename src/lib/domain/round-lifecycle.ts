@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client"
 
 import { db } from "@/lib/db"
+import { logAction, monthOfDate } from "@/lib/domain/admin-log"
 import {
   datesFromRoundRow,
   manualOpenProblem,
@@ -171,7 +172,19 @@ export async function openDueRounds(
             where: { id: id, status: "draft" },
             data: { status: "open", updated_at: now },
           })
-          if (updated.count) opened.push(id)
+          if (updated.count) {
+            opened.push(id)
+            // Registro (spec 2026-12-04-historico-acoes): abriu sozinha pela data.
+            const month = rows.find((item) => item.id === id)?.reference_month ?? null
+            await logAction(tx, {
+              action: "round_opened",
+              actorId: null,
+              rankingId,
+              roundId: id,
+              roundMonth: month,
+              details: { month: month ? monthOfDate(month) : null },
+            })
+          }
         }
       }
       return { opened, waiting: decided.waiting, late: decided.late }
@@ -185,7 +198,7 @@ export async function openDueRounds(
 
 // "Abrir agora" (R5 e decisão 8): mesmas condições da abertura sozinha; abrir
 // antes da data mantém as datas programadas e o período começa na abertura real.
-export async function openRoundNow(roundId: number, now: Date): Promise<string | null> {
+export async function openRoundNow(roundId: number, now: Date, actorId: number | null = null): Promise<string | null> {
   const target = await db.rounds.findUnique({ where: { id: roundId }, select: { ranking_id: true, status: true } })
   if (!target) return "Rodada não encontrada."
   if (target.ranking_id === null) return "Esta rodada não tem categoria."
@@ -206,7 +219,16 @@ export async function openRoundNow(roundId: number, now: Date): Promise<string |
       where: { id: roundId, status: "draft" },
       data: { status: "open", updated_at: now, ...(opensEarly ? { round_opens_at: now } : {}) },
     })
-    return updated.count ? null : "Esta rodada não está programada."
+    if (!updated.count) return "Esta rodada não está programada."
+    await logAction(tx, {
+      action: "round_opened",
+      actorId,
+      rankingId,
+      roundId,
+      roundMonth: row.reference_month,
+      details: { month: monthOfDate(row.reference_month) },
+    })
+    return null
   })
 }
 

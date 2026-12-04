@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
+import { logAction } from "@/lib/domain/admin-log"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 import { slugify } from "@/lib/slug"
 
@@ -85,14 +86,24 @@ export async function POST(request: Request) {
   const baseSlug = slugify(parsed.data.name)
   const slug = await buildUniqueSlug(baseSlug)
 
-  const ranking = await db.rankings.create({
-    data: {
-      name: parsed.data.name,
-      slug,
-      description: parsed.data.description ?? null,
-      is_active: true,
-      only_for_enrolled_players: parsed.data.onlyForEnrolledPlayers ?? false,
-    },
+  const ranking = await db.$transaction(async (tx) => {
+    const created = await tx.rankings.create({
+      data: {
+        name: parsed.data.name,
+        slug,
+        description: parsed.data.description ?? null,
+        is_active: true,
+        only_for_enrolled_players: parsed.data.onlyForEnrolledPlayers ?? false,
+      },
+    })
+    await logAction(tx, {
+      action: "category_created",
+      actorId: Number(session?.userId) || null,
+      rankingId: created.id,
+      roundMonth: null,
+      details: { name: created.name },
+    })
+    return created
   })
 
   return NextResponse.json({

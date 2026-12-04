@@ -11,6 +11,7 @@ import {
   rankingConfig,
   getAccessThreshold,
 } from "@/lib/domain/ranking"
+import { diffPositions, logAction, readPositions } from "@/lib/domain/admin-log"
 import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import {
   accessFromCreatedEvent,
@@ -470,7 +471,18 @@ export async function saveMonth(
         })
       }
 
+      const positionsBefore = await readPositions(tx, [rankingId])
       await applyMembershipPositions(tx, rankingId, positionsFromOrder(calc.order))
+      // Registro (spec 2026-12-04-historico-acoes): o Salvar e as posições do
+      // resultado; o jogador não vê como "fora do fechamento".
+      await logAction(tx, {
+        action: "month_saved",
+        actorId,
+        rankingId,
+        roundMonth: calc.monthKey,
+        details: { month: referenceMonth, autoWalkovers: calc.autoChallenges.map((challenge) => challenge.id) },
+        positions: diffPositions(positionsBefore, await readPositions(tx, [rankingId])),
+      })
 
       await tx.ranking_snapshots.createMany({
         data: calc.order.map((userId, index) => ({
@@ -512,7 +524,7 @@ export async function saveMonth(
   }
 }
 
-export async function restoreMonth(rankingId: number, referenceMonth: string) {
+export async function restoreMonth(rankingId: number, referenceMonth: string, actorId: number | null = null) {
   if (!(await isOpenMonth(rankingId, referenceMonth))) {
     throw new MonthFlowError("Restaurar só está disponível para o mês aberto.")
   }
@@ -540,11 +552,20 @@ export async function restoreMonth(rankingId: number, referenceMonth: string) {
   })
 
   await db.$transaction(async (tx) => {
+    const positionsBefore = await readPositions(tx, [rankingId])
     await applyMembershipPositions(
       tx,
       rankingId,
       positionsFromOrder([...result.active, ...result.suspended])
     )
+    await logAction(tx, {
+      action: "month_restored",
+      actorId,
+      rankingId,
+      roundMonth: monthKey,
+      details: { month: referenceMonth },
+      positions: diffPositions(positionsBefore, await readPositions(tx, [rankingId])),
+    })
     await tx.ranking_snapshots.deleteMany({
       where: { ranking_id: rankingId, round_month: monthKey, snapshot_type: "end" },
     })
@@ -679,23 +700,36 @@ export async function closeRound(
     new Set(targets.map((target) => target.openRound?.id).filter((id): id is number => typeof id === "number"))
   )
   const closedAt = new Date()
-  await db.rounds.updateMany({
-    where: { id: { in: roundIds }, status: "open" },
-    data: { status: "closed", closed_at: closedAt, updated_at: closedAt, updated_by: actorId ?? null },
-  })
-
   const clear = targetIds
     .map((targetId) => ({
       ranking_id: targetId,
       user_id: { in: inMonth.filter((row) => row.ranking_id === targetId).map((row) => row.user_id) },
     }))
     .filter((condition) => condition.user_id.in.length)
-  if (clear.length) {
-    await db.ranking_memberships.updateMany({
-      where: { is_access_challenge: true, OR: clear },
-      data: { is_access_challenge: false },
+
+  // Fechar, limpar o acesso e registrar numa transação só (spec 2026-12-04-historico-acoes).
+  await db.$transaction(async (tx) => {
+    await tx.rounds.updateMany({
+      where: { id: { in: roundIds }, status: "open" },
+      data: { status: "closed", closed_at: closedAt, updated_at: closedAt, updated_by: actorId ?? null },
     })
-  }
+    if (clear.length) {
+      await tx.ranking_memberships.updateMany({
+        where: { is_access_challenge: true, OR: clear },
+        data: { is_access_challenge: false },
+      })
+    }
+    for (const target of targets) {
+      await logAction(tx, {
+        action: "month_closed",
+        actorId,
+        rankingId: target.targetId,
+        roundId: target.openRound?.id ?? null,
+        roundMonth: monthKey,
+        details: { month: referenceMonth, includeAll: Boolean(options.includeAll) },
+      })
+    }
+  })
 
   return openDueRounds(new Date(), targetIds)
 }
@@ -708,11 +742,24 @@ export async function updateSavedMonthOrder(
   order: number[]
 ) {
   if (!order.length) return
+  await db.$transaction((tx) => writeSavedMonthOrder(tx, rankingId, monthStart, order))
+  await reevaluateSavedMonthBluePoints(rankingId, monthStart, order)
+}
+
+// A parte de banco do Modo edição, para rodar dentro de outra transação (a
+// Ordenação manual grava o registro junto; spec 2026-12-04-historico-acoes).
+export async function writeSavedMonthOrder(
+  tx: Prisma.TransactionClient,
+  rankingId: number,
+  monthStart: Date,
+  order: number[]
+) {
+  if (!order.length) return
   const monthKey = monthKeyFromDate(monthStart)
   const values = Prisma.join(
     order.map((userId, index) => Prisma.sql`(${userId}::int, ${index + 1}::int)`)
   )
-  await db.$transaction(async (tx) => {
+  {
     await tx.$executeRaw(
       Prisma.sql`
         UPDATE ranking_snapshots AS rs
@@ -734,7 +781,11 @@ export async function updateSavedMonthOrder(
       })),
       skipDuplicates: true,
     })
-  })
+  }
+}
+
+export async function reevaluateSavedMonthBluePoints(rankingId: number, monthStart: Date, order: number[]) {
+  if (!order.length) return
   await evaluateBluePoints(
     rankingId,
     monthStart,

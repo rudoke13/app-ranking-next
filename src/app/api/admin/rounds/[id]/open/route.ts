@@ -18,7 +18,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   if (!Number.isInteger(roundId) || roundId <= 0) {
     return NextResponse.json({ ok: false, message: "Rodada inválida." }, { status: 400 })
   }
-  const problem = await openRoundNow(roundId, new Date())
+  const problem = await openRoundNow(roundId, new Date(), Number(session.userId) || null)
   if (problem) {
     return NextResponse.json({ ok: false, message: problem }, { status: 422 })
   }

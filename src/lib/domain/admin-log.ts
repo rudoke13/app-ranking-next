@@ -103,6 +103,10 @@ export function diffPositions(before: PositionMap, after: PositionMap): Position
   )
 }
 
+// Mês "AAAA-MM" de uma data guardada em UTC (mês de referência da rodada).
+export const monthOfDate = (date: Date): string =>
+  `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`
+
 export const REASON_REQUIRED_MESSAGE = "Escreva o motivo do ajuste (o jogador vai ver)."
 export const POSITION_EDIT_REFUSED_MESSAGE = "Para mudar a posição, use a Ordenação manual."
 const REASON_MIN = 5

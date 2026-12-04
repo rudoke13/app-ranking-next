@@ -24,6 +24,18 @@ const FIELD_NAMES: Record<string, string> = {
   phone: "telefone",
   birth_date: "nascimento",
   avatarUrl: "foto",
+  // Categoria
+  name: "nome",
+  description: "descrição",
+  is_active: "ativa",
+  only_for_enrolled_players: "só inscritos",
+  // Configurações do app
+  app_name: "nome do app",
+  logo_url: "logo",
+  favicon_url: "favicon",
+  pwa_icon_url: "ícone do app",
+  maintenance_enabled: "manutenção",
+  maintenance_message: "aviso de manutenção",
 }
 
 const ROLE_NAMES: Record<string, string> = {
@@ -152,10 +164,10 @@ export function describeAdminAction(input: ActionTextInput): { title: string; li
     case "category_edited":
       return {
         title: `Categoria editada: ${str(d.name) ?? input.ranking ?? "?"}`,
-        lines: list(d.fields).length ? [`campos: ${list(d.fields).join(", ")}`] : [],
+        lines: list(d.fields).length ? [`campos: ${fields(d.fields)}`] : [],
       }
     case "settings_changed":
-      return { title: `Configurações do app alteradas (${list(d.fields).join(", ")})`, lines: [] }
+      return { title: `Configurações do app alteradas (${fields(d.fields)})`, lines: [] }
   }
 }
 
