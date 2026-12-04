@@ -242,3 +242,21 @@ test("violação mostra o nome dos jogadores", () => {
   })
   assert.match(result.violations.join(" "), /Fulano x Ciclano/)
 })
+
+// Volta da licença (spec 2026-12-04-volta-licenca-design.md, R7): a garantia de
+// queda (7.6) não vale para quem voltou e perdeu o desafio de volta; no W.O.
+// duplo, só o adversário cai. Caso do fluxo de teste: o 13º voltou desafiando o
+// 12º e perdeu; terminava em 14º, passado por quem não jogou.
+test("volta da licença: quem voltou e perdeu não cai pela garantia; no W.O. duplo só o adversário cai", () => {
+  const ids = [1, 2, 3, 4, 5, 6, 7, 8]
+  const back = (result: RankingRoundEvent["result"]): RankingRoundEvent => ({
+    ...game(6, 5, result, 6, 5),
+    isLicenseReturn: true,
+  })
+  const lost = run({ start: startOf(ids), members: membersOf(ids), events: [back("challenger_loss")] })
+  assert.deepEqual(lost.active, [1, 2, 3, 4, 5, 6, 7, 8])
+  const doubleWo = run({ start: startOf(ids), members: membersOf(ids), events: [back("double_wo")] })
+  assert.deepEqual(doubleWo.active, [1, 2, 3, 4, 6, 5, 7, 8])
+  const won = run({ start: startOf(ids), members: membersOf(ids), events: [back("challenger_win")] })
+  assert.deepEqual(won.active, [1, 2, 3, 4, 6, 5, 7, 8])
+})
