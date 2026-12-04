@@ -334,6 +334,7 @@ export async function GET(
         ranking_id: rankingId,
       },
       select: {
+        id: true,
         reference_month: true,
         round_opens_at: true,
         matches_deadline: true,
@@ -350,6 +351,7 @@ export async function GET(
         ranking_id: null,
       },
       select: {
+        id: true,
         reference_month: true,
         round_opens_at: true,
         matches_deadline: true,
@@ -513,16 +515,15 @@ export async function GET(
   const blueCandidateUserIds = memberships
     .filter((membership) => membership.is_blue_point)
     .map((membership) => membership.user_id)
-  const blueChallengesInWindow = challengeWindow && bluePhaseEnd && blueCandidateUserIds.length
+  // Usou o ponto azul = desafiou nesta rodada durante a janela azul (como o POST).
+  const blueChallengesInWindow = openRound && challengeWindow && bluePhaseEnd && blueCandidateUserIds.length
     ? await db.challenges.findMany({
         where: {
           ranking_id: rankingId,
           challenger_id: { in: blueCandidateUserIds },
           status: { in: blueChallengeStatuses },
-          scheduled_for: {
-            gte: challengeWindow.blueStart,
-            lt: bluePhaseEnd,
-          },
+          round_id: openRound.id,
+          created_at: { gte: challengeWindow.blueStart, lt: bluePhaseEnd },
         },
         select: { challenger_id: true },
         distinct: ["challenger_id"],

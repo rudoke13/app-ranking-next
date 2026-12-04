@@ -80,6 +80,7 @@ const OTHER_GAMES_LIMIT = 5
 export type LeavePlayer = { id: number; name: string; avatarUrl: string | null }
 
 const roundSelect = {
+  id: true,
   reference_month: true,
   round_opens_at: true,
   matches_deadline: true,
@@ -218,13 +219,15 @@ export async function loadDashboardPlayer(input: {
       where: { ranking_id: rankingId, status: { in: busyStatuses }, ...challengesInPeriod(monthStart, nextMonth) },
       select: { challenger_id: true, challenged_id: true },
     }),
-    window && bluePhaseEnd && blueMemberIds.length
+    // Usou o ponto azul = desafiou nesta rodada durante a janela azul (como o POST).
+    openRound && window && bluePhaseEnd && blueMemberIds.length
       ? db.challenges.findMany({
           where: {
             ranking_id: rankingId,
             challenger_id: { in: blueMemberIds },
             status: { in: busyStatuses },
-            scheduled_for: { gte: window.blueStart, lt: bluePhaseEnd },
+            round_id: openRound.id,
+            created_at: { gte: window.blueStart, lt: bluePhaseEnd },
           },
           select: { challenger_id: true },
           distinct: ["challenger_id"],

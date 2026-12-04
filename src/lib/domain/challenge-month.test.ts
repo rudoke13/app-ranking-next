@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import {
@@ -158,4 +159,35 @@ test("mês não salvo: jogador vê os botões como antes", () => {
   )
   assert.notEqual(savedMonthKey(1, "2026-11"), savedMonthKey(2, "2026-11"))
   assert.notEqual(savedMonthKey(1, "2026-11"), savedMonthKey(1, "2026-10"))
+})
+
+// Spec 2026-12-04 (R2): o desafio é criado na rodada aberta da categoria e fica
+// nela para sempre; sem rodada aberta, ninguém cria desafio (nem o admin).
+test("criar desafio grava a rodada aberta", () => {
+  const route = readFileSync(new URL("../../app/api/challenges/route.ts", import.meta.url), "utf8")
+  const post = route.slice(route.indexOf("const handleCreateChallenge = async"), route.indexOf("export async function POST"))
+  assert.match(post, /const openRound = await findOpenRound\(rankingId\)/)
+  assert.match(post, /"Não há rodada aberta nesta categoria\."/)
+  assert.match(post, /round_id: openRound\.id,/)
+  // "Um por rodada" e "confronto não repete" (fora e dentro da transação) pela rodada.
+  assert.match(post, /const roundPeriodFilter: Prisma\.challengesWhereInput = \{ round_id: openRound\.id \}/)
+  assert.doesNotMatch(post, /challengesInPeriod\(/)
+  assert.doesNotMatch(post, /monthStartFrom\(scheduledFor\)/)
+  // Ponto azul já usado: desafio desta rodada criado dentro da janela azul.
+  assert.match(post, /round_id: openRound\.id,\s*created_at: \{\s*gte: bluePhaseStart,\s*lt: bluePhaseEnd,?\s*\}/)
+  assert.match(post, /ensureBaselineSnapshot\(rankingId, openRound\.referenceMonth\)/)
+
+  const patch = readFileSync(new URL("../../app/api/challenges/[id]/route.ts", import.meta.url), "utf8")
+  assert.doesNotMatch(patch, /round_id/)
+})
+
+// A tela (Ranking e Início) e o servidor decidem "já usou o ponto azul" do
+// mesmo jeito: desafio desta rodada criado dentro da janela azul.
+test("ponto azul usado: Ranking e Início usam a mesma regra do servidor", () => {
+  const players = readFileSync(new URL("../../app/api/rankings/[id]/players/route.ts", import.meta.url), "utf8")
+  const dashboard = readFileSync(new URL("./dashboard-player-loader.ts", import.meta.url), "utf8")
+  for (const source of [players, dashboard]) {
+    assert.match(source, /round_id: openRound\.id,\s*created_at: \{ gte: [a-zA-Z.]*blueStart, lt: bluePhaseEnd \}/)
+    assert.doesNotMatch(source, /scheduled_for: \{\s*gte: [a-zA-Z.]*blueStart/)
+  }
 })

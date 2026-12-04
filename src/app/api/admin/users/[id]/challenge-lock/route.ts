@@ -14,6 +14,7 @@ import {
 } from "@/lib/domain/challenge-month"
 import { monthStartFrom } from "@/lib/domain/ranking"
 import { isSavedOpenMonth } from "@/lib/domain/round-actions"
+import { findOpenRound } from "@/lib/domain/round-lifecycle"
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -39,9 +40,13 @@ const scheduledAcceptedStatuses: Array<"scheduled" | "accepted"> = [
   "accepted",
 ]
 
-function resolveMonthWindow(monthRaw?: string) {
-  // Sem mês pedido: o mês de agora no horário de Brasília.
-  const monthStart = monthRaw ? monthKeyFromValue(monthRaw) : monthStartFrom(new Date())
+async function resolveMonthWindow(monthRaw: string | undefined, rankingId: number) {
+  // Sem mês pedido: o da rodada aberta da categoria (spec 2026-12-04); sem
+  // rodada aberta, o mês de agora no horário de Brasília.
+  const openRound = monthRaw ? null : await findOpenRound(rankingId)
+  const monthStart = monthRaw
+    ? monthKeyFromValue(monthRaw)
+    : openRound?.referenceMonth ?? monthStartFrom(new Date())
   if (Number.isNaN(monthStart.getTime())) {
     throw new Error("Mês inválido.")
   }
@@ -60,9 +65,7 @@ function buildRoundPeriodFilter(
   monthStart: Date,
   monthEnd: Date
 ): Prisma.challengesWhereInput {
-  // O desafio pertence ao periodo do agendamento (scheduled_for),
-  // evitando bloqueio indevido por conclusao tardia (played_at em outro mes).
-  // Limites a meia-noite de Brasilia (03/12/2026).
+  // O desafio pertence à rodada em que foi criado (spec 2026-12-04, R2).
   return challengesInPeriod(monthStart, monthEnd)
 }
 
@@ -157,8 +160,8 @@ export async function GET(
   }
 
   try {
-    const { monthStart, monthEnd, monthKey } = resolveMonthWindow(parsedQuery.data.month)
     const rankingId = parsedQuery.data.ranking_id
+    const { monthStart, monthEnd, monthKey } = await resolveMonthWindow(parsedQuery.data.month, rankingId)
     const challenges = await findBlockingChallenges(
       userId,
       rankingId,
@@ -242,8 +245,8 @@ export async function POST(
   const actorUserId = Number(session.userId)
 
   try {
-    const { monthStart, monthEnd, monthKey } = resolveMonthWindow(parsedBody.data.month)
     const rankingId = parsedBody.data.ranking_id
+    const { monthStart, monthEnd, monthKey } = await resolveMonthWindow(parsedBody.data.month, rankingId)
 
     if (parsedBody.data.action === "cancel_pending") {
       const pendingChallenges = await findBlockingChallenges(

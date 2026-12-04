@@ -9,8 +9,9 @@ import {
   resolveChallengeWinner,
 } from "@/lib/challenges/result"
 import { resolveChallengeWindows } from "@/lib/domain/challenges"
+import { findOpenRound } from "@/lib/domain/round-lifecycle"
 import { notifyChallengeReceived } from "@/lib/domain/notifications"
-import { maxPositionsUp, ensureBaselineSnapshot, getAccessThreshold, monthStartFrom } from "@/lib/domain/ranking"
+import { maxPositionsUp, ensureBaselineSnapshot, getAccessThreshold } from "@/lib/domain/ranking"
 import { monthKeyFromValue, shiftMonthValue } from "@/lib/date"
 import { accessApplies } from "@/lib/domain/access-rules"
 import { canSeeParticipantPhone } from "@/lib/domain/challenge-phone"
@@ -752,6 +753,15 @@ const handleCreateChallenge = async (request: Request) => {
   })
 
   const now = new Date()
+  // Spec 2026-12-04 (R2): o desafio nasce na rodada aberta da categoria e fica
+  // nela. Sem rodada aberta ninguém cria desafio, nem o admin (R9).
+  const openRound = await findOpenRound(rankingId)
+  if (!openRound) {
+    return NextResponse.json(
+      { ok: false, message: "Não há rodada aberta nesta categoria." },
+      { status: 422 }
+    )
+  }
   if (!isAdmin) {
     const window = await resolveChallengeWindows(rankingId, now)
     if (!window) {
@@ -840,12 +850,14 @@ const handleCreateChallenge = async (request: Request) => {
           "accepted",
           "completed",
         ]
+        // Usou o ponto azul = desafiou nesta rodada durante a janela azul.
         const challengedDuringBlue = await db.challenges.findFirst({
           where: {
             ranking_id: rankingId,
             challenger_id: challengerId,
             status: { in: blueStatuses },
-            scheduled_for: {
+            round_id: openRound.id,
+            created_at: {
               gte: bluePhaseStart,
               lt: bluePhaseEnd,
             },
@@ -932,19 +944,13 @@ const handleCreateChallenge = async (request: Request) => {
   const scheduledFor = isAdmin
     ? parseAppDateTime(normalizeAppDateTimeInput(parsed.data.scheduled_for)) ?? now
     : now
-  const monthStart = monthStartFrom(scheduledFor)
-  const monthEnd = new Date(monthStart)
-  monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1)
-  // Regra de bloqueio por periodo:
-  // o desafio sempre pertence ao mes da rodada em que foi agendado (scheduled_for),
-  // nao ao mes em que foi marcado como concluido (played_at).
-  // Isso evita travar jogador no mes seguinte por resultado lancado atrasado.
-  // Limites do mês à meia-noite de Brasília (03/12/2026).
-  const roundPeriodFilter: Prisma.challengesWhereInput = challengesInPeriod(monthStart, monthEnd)
+  // Um desafio por jogador por rodada e confronto sem repetir na rodada: pela
+  // rodada aberta (não pela data marcada nem pela do resultado).
+  const roundPeriodFilter: Prisma.challengesWhereInput = { round_id: openRound.id }
 
   const savedMonthReason = savedMonthBlockReason({
     isAdmin,
-    monthSaved: await isMonthSaved(rankingId, monthStart),
+    monthSaved: await isMonthSaved(rankingId, openRound.referenceMonth),
   })
   if (savedMonthReason) {
     return NextResponse.json(
@@ -1033,7 +1039,7 @@ const handleCreateChallenge = async (request: Request) => {
     )
   }
 
-  await ensureBaselineSnapshot(rankingId, monthStart)
+  await ensureBaselineSnapshot(rankingId, openRound.referenceMonth)
 
   const created = await db.$transaction(async (tx) => {
     // Serialize attempts against the same challenged player in this ranking
@@ -1127,6 +1133,7 @@ const handleCreateChallenge = async (request: Request) => {
     const challenge = await tx.challenges.create({
       data: {
         ranking_id: rankingId,
+        round_id: openRound.id,
         challenger_id: challengerId,
         challenged_id: challengedId,
         scheduled_for: scheduledFor,
