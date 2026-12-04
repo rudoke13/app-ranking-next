@@ -289,6 +289,42 @@ model ranking_removal_requests {
   @@index([ranking_id])
 }
 
+// Histórico de ações da equipe (prisma/admin_actions.sql). As chaves para
+// users/rankings existem só no SQL (ON DELETE SET NULL), sem relação aqui.
+model admin_actions {
+  id             Int                      @id @default(autoincrement())
+  created_at     DateTime                 @default(now())
+  actor_id       Int?
+  action         String
+  ranking_id     Int?
+  ranking_ids    Int[]                    @default([])
+  round_month    DateTime?                @db.Date
+  target_user_id Int?
+  challenge_id   Int?
+  round_id       Int?
+  reason         String?
+  details        Json?
+  undated        Boolean                  @default(false)
+  positions      admin_action_positions[]
+
+  @@index([created_at])
+  @@index([ranking_id, created_at])
+  @@index([target_user_id])
+}
+
+model admin_action_positions {
+  id            Int           @id @default(autoincrement())
+  action_id     Int
+  ranking_id    Int
+  user_id       Int
+  from_position Int?
+  to_position   Int?
+  admin_actions admin_actions @relation(fields: [action_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id, ranking_id])
+  @@index([action_id])
+}
+
 enum users_role {
   admin
   collaborator
