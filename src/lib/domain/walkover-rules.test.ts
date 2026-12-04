@@ -85,28 +85,37 @@ test("W.O. justificado não conta em nenhuma regra", () => {
   assert.deepEqual(decisionFor(7, "2027-08", year, yearRounds)?.reasons, ["year"])
 })
 
-test("walkoversFromChallenges: W.O. duplo conta para os dois, no mês do desafio", () => {
+test("walkoversFromChallenges: W.O. duplo conta para os dois, no mês da rodada do jogo", () => {
+  const round = (month: string) => ({ reference_month: new Date(`${month}-01T00:00:00Z`) })
   const entries = walkoversFromChallenges([
     {
       challenger_id: 1,
       challenged_id: 2,
       challenger_walkover: true,
       challenged_walkover: true,
-      scheduled_for: new Date("2026-11-20T15:00:00Z"),
+      rounds: round("2026-11"),
     },
     {
       challenger_id: 3,
       challenged_id: 4,
       challenger_walkover: false,
       challenged_walkover: true,
-      scheduled_for: new Date("2026-10-05T15:00:00Z"),
+      rounds: round("2026-10"),
     },
     {
       challenger_id: 5,
       challenged_id: 6,
       challenger_walkover: false,
       challenged_walkover: false,
-      scheduled_for: new Date("2026-10-05T15:00:00Z"),
+      rounds: round("2026-10"),
+    },
+    // Jogo sem rodada (antigo, não ligado): não conta, como hoje.
+    {
+      challenger_id: 7,
+      challenged_id: 8,
+      challenger_walkover: true,
+      challenged_walkover: false,
+      rounds: null,
     },
   ])
   assert.deepEqual(entries, [
@@ -114,6 +123,21 @@ test("walkoversFromChallenges: W.O. duplo conta para os dois, no mês do desafio
     { userId: 2, month: "2026-11" },
     { userId: 4, month: "2026-10" },
   ])
+})
+
+// Antes, o mês do W.O. saía da data marcada em UTC: jogo de 30/11 às 22:00 de
+// Brasília (01/12 01:00 UTC) contava em dezembro. Agora é o mês da rodada.
+test("walkoversFromChallenges: W.O. de 30/11 às 22h da rodada de novembro conta em novembro", () => {
+  const entries = walkoversFromChallenges([
+    {
+      challenger_id: 1,
+      challenged_id: 2,
+      challenger_walkover: true,
+      challenged_walkover: false,
+      rounds: { reference_month: new Date("2026-11-01T00:00:00Z") },
+    },
+  ])
+  assert.deepEqual(entries, [{ userId: 1, month: "2026-11" }])
 })
 
 // Decidido em 02/12/2026: a regra dos 3 no ano começa em janeiro de 2027. Em 2026,

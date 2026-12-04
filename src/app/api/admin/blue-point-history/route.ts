@@ -5,7 +5,8 @@ import { formatMonthYearPt, monthKeyFromValue, shiftMonthValue } from "@/lib/dat
 import { db } from "@/lib/db"
 import { getBluePointEvaluation } from "@/lib/domain/blue-point"
 import {
-  challengeReferenceDate,
+  challengeRoundMonthValue,
+  challengeRoundSelect,
   challengesInPeriod,
 } from "@/lib/domain/challenge-month"
 import { hasAdminAccess } from "@/lib/domain/permissions"
@@ -150,8 +151,7 @@ export async function GET(request: Request) {
           select: {
             challenger_id: true,
             challenged_id: true,
-            scheduled_for: true,
-            played_at: true,
+            ...challengeRoundSelect,
           },
         }),
         db.blue_point_history.findMany({
@@ -173,9 +173,7 @@ export async function GET(request: Request) {
       const totalMatchesByUserMonth = new Map<string, number>()
 
       for (const challenge of historyChallenges) {
-        const historyMonthValue = monthValueFromDate(
-          challengeReferenceDate(challenge)
-        )
+        const historyMonthValue = challengeRoundMonthValue(challenge)
         if (!historyMonthSet.has(historyMonthValue)) continue
 
         const challengerKey = `${challenge.challenger_id}:${historyMonthValue}`

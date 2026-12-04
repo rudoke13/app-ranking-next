@@ -9,6 +9,7 @@ import {
 import { openRoundQuery } from "@/lib/domain/dashboard-round"
 import { loadDashboardPlayer } from "@/lib/domain/dashboard-player-loader"
 import { isDateToBeAgreed } from "@/lib/domain/challenge-schedule"
+import { challengeRoundMonthValue, challengeRoundSelect } from "@/lib/domain/challenge-month"
 import { loadCategorySummaries } from "@/lib/domain/dashboard-categories-loader"
 import { db } from "@/lib/db"
 
@@ -111,6 +112,7 @@ async function loadWithoutCategory(userId: number, now: Date) {
         challenger_id: true,
         challenged_id: true,
         rankings: { select: { name: true } },
+        ...challengeRoundSelect,
         users_challenges_challenger_idTousers: {
           select: {
             id: true,
@@ -247,6 +249,8 @@ async function loadWithoutCategory(userId: number, now: Date) {
           challenged_walkover: challenge.challenged_walkover,
         }),
         scheduledFor: challenge.scheduled_for.toISOString(),
+        // Mês da rodada do jogo (spec 2026-12-04, R2); null sem rodada.
+        roundMonth: challengeRoundMonthValue(challenge) || null,
         dateToBeAgreed: isDateToBeAgreed({
           createdAt: challenge.created_at,
           scheduledFor: challenge.scheduled_for,

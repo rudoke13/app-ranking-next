@@ -7,7 +7,8 @@ import { db } from "@/lib/db"
 import { monthKeyFromValue } from "@/lib/date"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 import {
-  challengeReferenceDate,
+  challengeRoundMonth,
+  challengeRoundSelect,
   challengesInPeriod,
   savedMonthAdminBlockReason,
 } from "@/lib/domain/challenge-month"
@@ -320,7 +321,7 @@ export async function POST(
         ranking_id: rankingId,
         AND: [userChallengeScope(userId), buildRoundPeriodFilter(monthStart, monthEnd)],
       },
-      select: { id: true, scheduled_for: true },
+      select: { id: true, ...challengeRoundSelect },
     })
 
     if (!challenge) {
@@ -330,13 +331,13 @@ export async function POST(
       )
     }
 
-    const deleteReason = savedMonthAdminBlockReason({
-      ...(await isSavedOpenMonth(
-        rankingId,
-        monthStartFrom(challengeReferenceDate(challenge))
-      )),
-      action: "delete",
-    })
+    const roundMonth = challengeRoundMonth(challenge)
+    const deleteReason = roundMonth
+      ? savedMonthAdminBlockReason({
+          ...(await isSavedOpenMonth(rankingId, roundMonth)),
+          action: "delete",
+        })
+      : null
     if (deleteReason) {
       return NextResponse.json(
         { ok: false, message: deleteReason },

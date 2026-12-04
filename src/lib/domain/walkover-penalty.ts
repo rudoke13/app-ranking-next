@@ -1,9 +1,11 @@
 import { formatMonthYearPt, monthKeyFromValue, shiftMonthValue } from "@/lib/date"
-import { appMonthOf, appMonthStart } from "@/lib/app-month"
+import { appMonthStart } from "@/lib/app-month"
 import { db } from "@/lib/db"
 import {
-  challengeReferenceDate,
+  challengeRoundMonthValue,
+  challengeRoundSelect,
   challengesInPeriod,
+  type ChallengeRoundRef,
 } from "@/lib/domain/challenge-month"
 import {
   WALKOVER_PENALTY_POSITIONS,
@@ -23,15 +25,6 @@ export const WALKOVER_CONSECUTIVE_TRIGGER = 2
 export { WALKOVER_PENALTY_POSITIONS }
 
 type PlayedMonthRow = { month_start: Date }
-
-type WalkoverChallengeRow = {
-  challenger_id: number
-  challenged_id: number
-  scheduled_for: Date
-  played_at: Date | null
-  challenger_walkover: boolean | null
-  challenged_walkover: boolean | null
-}
 
 export type WalkoverPenaltyMonthItem = {
   month: { value: string; label: string }
@@ -69,9 +62,9 @@ const monthValueFromDate = (value: Date) => {
   return `${year}-${month}`
 }
 
-// Mês do desafio: o da data agendada, no horário de Brasília (03/12/2026).
-export const resolveChallengeMonthValue = (challenge: WalkoverChallengeRow) =>
-  appMonthOf(challengeReferenceDate(challenge))
+// Mês do desafio: o da rodada dele (spec 2026-12-04, R2); "" sem rodada.
+export const resolveChallengeMonthValue = (challenge: ChallengeRoundRef) =>
+  challengeRoundMonthValue(challenge)
 
 export async function listRankingReferenceMonths(
   rankingId: number,
@@ -190,9 +183,9 @@ export async function getPlayerWalkoverPenaltyHistory(
       select: {
         challenger_id: true,
         challenged_id: true,
-        scheduled_for: true,
         challenger_walkover: true,
         challenged_walkover: true,
+        ...challengeRoundSelect,
       },
     }),
     // Mês salvo = tem a foto de fim (Salvar), como em isMonthSaved.
@@ -274,9 +267,9 @@ export async function getAutomaticWalkoverPenaltiesForRound(
     select: {
       challenger_id: true,
       challenged_id: true,
-      scheduled_for: true,
       challenger_walkover: true,
       challenged_walkover: true,
+      ...challengeRoundSelect,
     },
   })
 

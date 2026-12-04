@@ -6,13 +6,13 @@ import { resolveChallengeStatus } from "@/lib/challenges/result"
 import { db } from "@/lib/db"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 import {
-  challengeReferenceDate,
+  challengeRoundMonth,
   rescheduleBlockReason,
   savedMonthAdminBlockReason,
   savedMonthBlockReason,
 } from "@/lib/domain/challenge-month"
 import { isMonthSaved, isSavedOpenMonth } from "@/lib/domain/round-actions"
-import { ensureBaselineSnapshot, monthStartFrom } from "@/lib/domain/ranking"
+import { ensureBaselineSnapshot } from "@/lib/domain/ranking"
 import { normalizeAppDateTimeInput, parseAppDateTime } from "@/lib/timezone"
 
 const resultSchema = z.object({
@@ -66,6 +66,11 @@ export async function PATCH(
 
   const challenge = await db.challenges.findUnique({
     where: { id: challengeId },
+    include: {
+      rounds: {
+        select: { reference_month: true, round_opens_at: true, matches_deadline: true },
+      },
+    },
   })
 
   if (!challenge) {
@@ -138,12 +143,12 @@ export async function PATCH(
     }
   }
 
+  // O jogo é da rodada em que foi criado (spec 2026-12-04, R2); sem rodada,
+  // não há mês salvo para travar.
+  const roundMonth = challengeRoundMonth(challenge)
   const savedMonthReason = savedMonthBlockReason({
     isAdmin,
-    monthSaved: await isMonthSaved(
-      challenge.ranking_id,
-      monthStartFrom(challengeReferenceDate(challenge))
-    ),
+    monthSaved: roundMonth ? await isMonthSaved(challenge.ranking_id, roundMonth) : false,
   })
   if (savedMonthReason) {
     return NextResponse.json(
@@ -165,44 +170,19 @@ export async function PATCH(
         { status: 400 }
       )
     }
+    // R3: o jogador remarca só dentro do período da rodada do jogo; o admin
+    // muda a data livremente e o jogo continua na mesma rodada.
     if (!isAdmin) {
-      const rounds = await db.rounds.findMany({
-        where: {
-          reference_month: monthStartFrom(
-            challengeReferenceDate(challenge)
-          ),
-          OR: [{ ranking_id: challenge.ranking_id }, { ranking_id: null }],
-        },
-        select: { ranking_id: true, matches_deadline: true },
-      })
-      const round =
-        rounds.find((row) => row.ranking_id === challenge.ranking_id) ??
-        rounds[0]
       const blockReason = rescheduleBlockReason({
         newScheduledFor: scheduledFor,
-        matchesDeadline: round?.matches_deadline ?? null,
-        monthStart: monthStartFrom(challengeReferenceDate(challenge)),
+        roundOpensAt: challenge.rounds?.round_opens_at ?? null,
+        roundClosesAt: challenge.rounds?.matches_deadline ?? null,
       })
       if (blockReason) {
         return NextResponse.json(
           { ok: false, message: blockReason },
           { status: 422 }
         )
-      }
-    }
-    if (isAdmin) {
-      const currentMonth = monthStartFrom(challengeReferenceDate(challenge))
-      if (monthStartFrom(scheduledFor).getTime() !== currentMonth.getTime()) {
-        const moveReason = savedMonthAdminBlockReason({
-          ...(await isSavedOpenMonth(challenge.ranking_id, currentMonth)),
-          action: "move",
-        })
-        if (moveReason) {
-          return NextResponse.json(
-            { ok: false, message: moveReason },
-            { status: 422 }
-          )
-        }
       }
     }
     updates.scheduled_for = scheduledFor
@@ -237,17 +217,10 @@ export async function PATCH(
       )
     }
 
-    // O resultado pertence ao mês do desafio, mesmo lançado depois (challenge-month.ts).
-    await ensureBaselineSnapshot(
-      challenge.ranking_id,
-      monthStartFrom(
-        challengeReferenceDate({
-          scheduled_for:
-            (updates.scheduled_for as Date | undefined) ??
-            challenge.scheduled_for,
-        })
-      )
-    )
+    // O resultado pertence à rodada do jogo, mesmo lançado depois (challenge-month.ts).
+    if (roundMonth) {
+      await ensureBaselineSnapshot(challenge.ranking_id, roundMonth)
+    }
 
     updates.winner = doubleWalkover ? null : payloadResult.winner ?? null
     updates.played_at = playedAt
@@ -329,7 +302,7 @@ export async function DELETE(
 
   const challenge = await db.challenges.findUnique({
     where: { id: challengeId },
-    select: { id: true, ranking_id: true, scheduled_for: true },
+    select: { id: true, ranking_id: true, rounds: { select: { reference_month: true } } },
   })
 
   if (!challenge) {
@@ -339,13 +312,13 @@ export async function DELETE(
     )
   }
 
-  const deleteReason = savedMonthAdminBlockReason({
-    ...(await isSavedOpenMonth(
-      challenge.ranking_id,
-      monthStartFrom(challengeReferenceDate(challenge))
-    )),
-    action: "delete",
-  })
+  const roundMonth = challengeRoundMonth(challenge)
+  const deleteReason = roundMonth
+    ? savedMonthAdminBlockReason({
+        ...(await isSavedOpenMonth(challenge.ranking_id, roundMonth)),
+        action: "delete",
+      })
+    : null
   if (deleteReason) {
     return NextResponse.json(
       { ok: false, message: deleteReason },

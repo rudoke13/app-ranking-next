@@ -1,8 +1,9 @@
-import { appMonthOf, appWallTime } from "@/lib/app-month"
+import { appWallTime } from "@/lib/app-month"
 import { monthKeyFromDate } from "@/lib/date"
 import { db } from "@/lib/db"
 import {
-  challengeReferenceDate,
+  challengeRoundMonthValue,
+  challengeRoundSelect,
   challengesInPeriod,
 } from "@/lib/domain/challenge-month"
 import { getAccessThreshold, rankingConfig } from "@/lib/domain/ranking"
@@ -388,12 +389,13 @@ export async function getBluePointEvaluation({
         played_at: true,
         scheduled_for: true,
         created_at: true,
+        ...challengeRoundSelect,
       },
     })
 
     for (const challenge of relevantChallenges) {
-      // Mês do desafio no horário de Brasília (03/12/2026).
-      const monthKey = appMonthOf(challengeReferenceDate(challenge))
+      // Mês do desafio = mês da rodada dele (spec 2026-12-04, R2).
+      const monthKey = challengeRoundMonthValue(challenge)
       if (!monthKey || !selectedMonthKeys.has(monthKey)) continue
       const challengedMonths =
         challengedCountInRecentMonthsByUser.get(challenge.challenged_id) ??

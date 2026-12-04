@@ -1,49 +1,53 @@
 import type { Prisma } from "@prisma/client"
 
-import { appMonthStart } from "@/lib/app-month"
+// Rodadas independentes (spec 2026-12-04-rodadas-independentes-design.md, R2):
+// o jogo pertence à rodada que estava aberta na categoria quando o desafio foi
+// criado (challenges.round_id), para sempre. O mês do jogo é o mês dessa rodada
+// (rounds.reference_month); remarcar ou lançar o resultado depois não muda nada.
+// Jogo sem rodada (antigo, não ligado) não tem mês e não conta, como hoje.
 
-// Regra do clube (confirmada em 02/12/2026): o desafio pertence ao mês em que
-// está agendado em Desafios (scheduled_for). Lançar o resultado no mês seguinte
-// não muda o mês do desafio; a data do resultado (played_at) nunca decide o mês.
+export type ChallengeRoundRef = { rounds: { reference_month: Date } | null }
 
-export function challengeReferenceDate(challenge: { scheduled_for: Date }) {
-  return challenge.scheduled_for
+// Para buscar o mês da rodada junto com o desafio.
+export const challengeRoundSelect = { rounds: { select: { reference_month: true } } } as const
+
+export function challengeRoundMonth(challenge: ChallengeRoundRef): Date | null {
+  return challenge.rounds?.reference_month ?? null
 }
 
-// start e end chegam como o mês (dia 1, meia-noite UTC), igual a round_month.
-// O mês vira à meia-noite de Brasília (decisão do usuário em 03/12/2026).
-const monthValueOfKey = (key: Date) =>
-  `${key.getUTCFullYear()}-${String(key.getUTCMonth() + 1).padStart(2, "0")}`
+// "YYYY-MM" da rodada do jogo; "" sem rodada.
+export function challengeRoundMonthValue(challenge: ChallengeRoundRef): string {
+  const month = challengeRoundMonth(challenge)
+  if (!month) return ""
+  return `${month.getUTCFullYear()}-${String(month.getUTCMonth() + 1).padStart(2, "0")}`
+}
+
+// start e end chegam como o mês (dia 1, meia-noite UTC), igual a
+// rounds.reference_month e ranking_snapshots.round_month. Alguns chamadores
+// mandam o dia 1 à meia-noite local ou de Brasília: vale o dia 1 em UTC.
+const monthKeyOf = (value: Date) =>
+  new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), 1))
 
 export function challengesInPeriod(
   start: Date,
   end: Date
 ): Prisma.challengesWhereInput {
-  return {
-    scheduled_for: {
-      gte: appMonthStart(monthValueOfKey(start)),
-      lt: appMonthStart(monthValueOfKey(end)),
-    },
-  }
+  return { rounds: { reference_month: { gte: monthKeyOf(start), lt: monthKeyOf(end) } } }
 }
 
-// Trava (confirmada em 02/12/2026): o jogador não remarca o desafio para depois
-// do prazo de jogos da rodada; assim o desafio não muda de mês. O admin não passa
-// por esta trava (ele corrige datas quando precisa).
+// R3: o jogador remarca só dentro do período da rodada do jogo (da abertura ao
+// encerramento). O admin não passa por esta trava; a rodada do jogo não muda.
 export function rescheduleBlockReason(input: {
   newScheduledFor: Date
-  matchesDeadline: Date | null
-  // Início do mês do desafio: remarcar para antes tiraria o desafio do mês.
-  monthStart?: Date
+  roundOpensAt: Date | null
+  roundClosesAt: Date | null
 }): string | null {
-  if (input.monthStart && input.newScheduledFor.getTime() < input.monthStart.getTime()) {
-    return "A nova data fica antes do mês do desafio. Se precisar, fale com o admin."
+  const when = input.newScheduledFor.getTime()
+  if (input.roundOpensAt && when < input.roundOpensAt.getTime()) {
+    return "A nova data fica antes do início da rodada. Se precisar, fale com o admin."
   }
-  if (
-    input.matchesDeadline &&
-    input.newScheduledFor.getTime() > input.matchesDeadline.getTime()
-  ) {
-    return "A nova data passa do prazo de jogos da rodada. Se precisar, fale com o admin."
+  if (input.roundClosesAt && when > input.roundClosesAt.getTime()) {
+    return "A nova data passa do encerramento da rodada. Se precisar, fale com o admin."
   }
   return null
 }

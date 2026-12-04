@@ -58,7 +58,7 @@ export async function loadPositionChanges(input: {
       where: {
         ranking_id: input.rankingId,
         status: "completed",
-        // Limites à meia-noite de Brasília (03/12/2026).
+        // Pelo mês da rodada do jogo (spec 2026-12-04, R2).
         ...challengesInPeriod(
           monthKeyFromValue(months[0]),
           monthKeyFromValue(shiftMonthValue(months[months.length - 1], 1))
@@ -81,6 +81,7 @@ export async function loadPositionChanges(input: {
         challenged_position_at_challenge: true,
         played_at: true,
         scheduled_for: true,
+        rounds: { select: { reference_month: true } },
       },
     }),
   ])

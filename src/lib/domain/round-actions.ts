@@ -353,6 +353,7 @@ const loadMonthCalculation = async (rankingId: number, referenceMonth: string) =
       challenged_position_at_challenge: true,
       played_at: true,
       scheduled_for: true,
+      rounds: { select: { reference_month: true } },
     },
   })
 

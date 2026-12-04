@@ -271,6 +271,7 @@ export async function GET(
         challenged_walkover: true,
         challenger_retired: true,
         challenged_retired: true,
+        rounds: { select: { reference_month: true } },
         users_challenges_challenger_idTousers: {
           select: {
             id: true,
@@ -349,8 +350,8 @@ export async function GET(
   }
 
   for (const challenge of challenges) {
-    // Mês do desafio = mês do agendamento, mesmo com resultado lançado depois
-    // (regulamento, item 2.2), como nos cards de W.O.
+    // Mês do desafio = mês da rodada dele, mesmo com resultado lançado depois
+    // (spec 2026-12-04, R2), como nos cards de W.O.
     const monthValue = resolveChallengeMonthValue(challenge)
     if (!itemsByMonth.has(monthValue)) continue
 

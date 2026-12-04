@@ -4,7 +4,7 @@ import { test } from "node:test"
 import {
   resultButtonsForViewer,
   savedMonthKey,
-  challengeReferenceDate,
+  challengeRoundMonth,
   challengesInPeriod,
   rescheduleBlockReason,
   savedMonthAdminBlockReason,
@@ -13,79 +13,88 @@ import {
 import { monthStartFrom } from "./ranking"
 import { resolveChallengeMonthValue } from "./walkover-penalty"
 
-// Caso real (Master 45+, desafio #776): criado em 04/11, resultado lançado em 01/12.
-const lateResult = {
-  challenger_id: 1,
-  challenged_id: 2,
-  scheduled_for: new Date("2026-11-04T21:37:53Z"),
-  played_at: new Date("2026-12-01T21:37:39Z"),
-  challenger_walkover: false,
-  challenged_walkover: false,
-}
+// Rodadas independentes (spec 2026-12-04, R2): o jogo pertence à rodada que
+// estava aberta quando foi criado (challenges.round_id). O mês do jogo é o mês
+// dessa rodada; a data marcada e a data do resultado não decidem o mês.
 
-test("resultado lançado no mês seguinte continua no mês do desafio", () => {
+const november = { reference_month: new Date("2026-11-01T00:00:00Z") }
+
+test("o mês do jogo é o da rodada dele", () => {
   assert.equal(
-    challengeReferenceDate(lateResult).toISOString(),
-    "2026-11-04T21:37:53.000Z"
+    challengeRoundMonth({ rounds: { reference_month: new Date("2027-02-01T00:00:00Z") } })?.toISOString(),
+    "2027-02-01T00:00:00.000Z"
   )
+  // Jogo sem rodada (antigo, não ligado) não tem mês: não conta.
+  assert.equal(challengeRoundMonth({ rounds: null }), null)
 })
 
-test("o período do mês filtra pela data do desafio, da meia-noite de Brasília à meia-noite de Brasília", () => {
+test("o período do mês filtra pela rodada do jogo", () => {
   // Recebe o mês como data (dia 1, meia-noite UTC), igual a round_month.
   const start = new Date("2026-11-01T00:00:00Z")
   const end = new Date("2026-12-01T00:00:00Z")
   assert.deepEqual(challengesInPeriod(start, end), {
-    scheduled_for: {
-      gte: new Date("2026-11-01T03:00:00Z"),
-      lt: new Date("2026-12-01T03:00:00Z"),
-    },
+    rounds: { reference_month: { gte: start, lt: end } },
   })
+  // Dia 1 à meia-noite de Brasília (03:00 UTC) vale o mesmo mês.
+  assert.deepEqual(
+    challengesInPeriod(new Date("2026-11-01T03:00:00Z"), new Date("2026-12-01T03:00:00Z")),
+    { rounds: { reference_month: { gte: start, lt: end } } }
+  )
 })
 
-// Decisão do usuário (03/12/2026): o mês vira à meia-noite de Brasília.
-test("jogo marcado às 21h30 de Brasília do último dia conta no próprio mês", () => {
-  const lateNight = { ...lateResult, scheduled_for: new Date("2026-12-01T00:30:00Z") }
+test("jogo marcado às 22h de Brasília do último dia conta na rodada dele", () => {
+  // 30/11 22:00 em Brasília = 01/12 01:00 UTC.
+  const lateNight = { rounds: november }
   assert.equal(resolveChallengeMonthValue(lateNight), "2026-11")
-  assert.equal(monthStartFrom(lateNight.scheduled_for).toISOString(), "2026-11-01T00:00:00.000Z")
+  assert.equal(resolveChallengeMonthValue({ rounds: null }), "")
+  // O mês do calendário continua virando à meia-noite de Brasília.
+  assert.equal(monthStartFrom(new Date("2026-12-01T01:00:00Z")).toISOString(), "2026-11-01T00:00:00.000Z")
   assert.equal(monthStartFrom(new Date("2026-12-01T03:00:00Z")).toISOString(), "2026-12-01T00:00:00.000Z")
 })
 
-test("W.O. conta no mês do desafio, mesmo com resultado lançado no mês seguinte", () => {
+test("jogo da rodada de fevereiro marcado em 29/01 é de fevereiro", () => {
+  // Rodada de fevereiro aberta de 28/01 a 28/02 (exemplo do usuário).
   assert.equal(
-    resolveChallengeMonthValue({ ...lateResult, challenger_walkover: true }),
-    "2026-11"
+    resolveChallengeMonthValue({ rounds: { reference_month: new Date("2027-02-01T00:00:00Z") } }),
+    "2027-02"
   )
 })
 
-// Prazo real da rodada de novembro/2026: 30/11 às 23:59 (horário de Brasília).
-const novemberDeadline = new Date("2026-12-01T02:59:00Z")
+// Rodada de fevereiro/2027 do exemplo: abre 28/01 07:00, encerra 28/02 23:59 (Brasília).
+const roundOpensAt = new Date("2027-01-28T10:00:00Z")
+const roundClosesAt = new Date("2027-03-01T02:59:00Z")
 
-test("jogador pode remarcar até o prazo da rodada", () => {
+test("jogador remarca dentro do período da rodada", () => {
+  for (const when of ["2027-01-28T10:00:00Z", "2027-01-29T22:00:00Z", "2027-03-01T02:59:00Z"]) {
+    assert.equal(
+      rescheduleBlockReason({ newScheduledFor: new Date(when), roundOpensAt, roundClosesAt }),
+      null,
+      when
+    )
+  }
+})
+
+test("jogador não remarca para antes do início da rodada", () => {
   assert.equal(
-    rescheduleBlockReason({
-      newScheduledFor: new Date("2026-11-30T22:00:00-03:00"),
-      matchesDeadline: novemberDeadline,
-    }),
+    rescheduleBlockReason({ newScheduledFor: new Date("2027-01-28T09:59:00Z"), roundOpensAt, roundClosesAt }),
+    "A nova data fica antes do início da rodada. Se precisar, fale com o admin."
+  )
+})
+
+test("jogador não remarca para depois do encerramento da rodada", () => {
+  assert.equal(
+    rescheduleBlockReason({ newScheduledFor: new Date("2027-03-01T03:00:00Z"), roundOpensAt, roundClosesAt }),
+    "A nova data passa do encerramento da rodada. Se precisar, fale com o admin."
+  )
+})
+
+test("rodada sem data de abertura ou de encerramento não trava aquele lado", () => {
+  assert.equal(
+    rescheduleBlockReason({ newScheduledFor: new Date("2026-01-01T00:00:00Z"), roundOpensAt: null, roundClosesAt }),
     null
   )
-})
-
-test("jogador não pode remarcar para depois do prazo da rodada", () => {
-  assert.match(
-    rescheduleBlockReason({
-      newScheduledFor: new Date("2026-12-02T20:00:00-03:00"),
-      matchesDeadline: novemberDeadline,
-    }) ?? "",
-    /prazo/
-  )
-})
-
-test("sem rodada cadastrada para o mês, a remarcação não é bloqueada", () => {
   assert.equal(
-    rescheduleBlockReason({
-      newScheduledFor: new Date("2026-12-02T20:00:00-03:00"),
-      matchesDeadline: null,
-    }),
+    rescheduleBlockReason({ newScheduledFor: new Date("2028-01-01T00:00:00Z"), roundOpensAt, roundClosesAt: null }),
     null
   )
 })
@@ -102,27 +111,6 @@ test("admin mexe em desafio de mês já salvo", () => {
 
 test("jogador mexe normalmente em mês ainda não salvo", () => {
   assert.equal(savedMonthBlockReason({ isAdmin: false, monthSaved: false }), null)
-})
-
-// Revisão final (02/12/2026): o jogador não remarca para antes do mês do
-// desafio (o desafio sairia do mês sem virar W.O.).
-test("remarcar: recusa data antes do mês do desafio", () => {
-  assert.match(
-    rescheduleBlockReason({
-      newScheduledFor: new Date("2027-01-28T15:00:00Z"),
-      matchesDeadline: new Date("2027-02-28T23:59:00Z"),
-      monthStart: new Date("2027-02-01T00:00:00Z"),
-    }) ?? "",
-    /antes do mês do desafio/
-  )
-  assert.equal(
-    rescheduleBlockReason({
-      newScheduledFor: new Date("2027-02-03T15:00:00Z"),
-      matchesDeadline: new Date("2027-02-28T23:59:00Z"),
-      monthStart: new Date("2027-02-01T00:00:00Z"),
-    }),
-    null
-  )
 })
 
 // Com o mês salvo, o admin não apaga nem tira do mês um desafio: o Fechar mês

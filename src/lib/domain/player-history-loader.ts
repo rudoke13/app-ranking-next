@@ -96,6 +96,8 @@ export const gameSelect = {
   challenged_walkover: true,
   challenger_retired: true,
   challenged_retired: true,
+  // Mês do jogo = mês da rodada dele (spec 2026-12-04, R2).
+  rounds: { select: { reference_month: true } },
 } as const
 
 export type ChallengeRecord = {
@@ -116,6 +118,7 @@ export type ChallengeRecord = {
   challenged_walkover: boolean | null
   challenger_retired: boolean | null
   challenged_retired: boolean | null
+  rounds: { reference_month: Date } | null
 }
 
 export const toGameRow = (row: ChallengeRecord): GameRow => ({

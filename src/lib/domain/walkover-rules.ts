@@ -1,9 +1,9 @@
-import { challengeReferenceDate } from "@/lib/domain/challenge-month"
+import { challengeRoundMonthValue } from "@/lib/domain/challenge-month"
 
 // Regras de penalidade de W.O. (confirmadas em 02/12/2026), sem acesso a banco:
 // - perde 10 posições quem levar W.O. no mês e na rodada anterior do ranking
 //   (rodadas seguidas; meses sem rodada não quebram a sequência);
-// - ou quem chegar a 3 W.O. no ano civil (jan–dez, pelo mês do desafio); ao ser
+// - ou quem chegar a 3 W.O. no ano civil (jan–dez, pelo mês da rodada do jogo); ao ser
 //   penalizado por esta regra, a conta do ano volta a zero. Vale a partir de
 //   janeiro de 2027 (decidido em 02/12/2026: os W.O. de 2026 não contam para ela);
 // - as duas no mesmo mês = uma penalidade só;
@@ -34,16 +34,15 @@ type WalkoverChallenge = {
   challenged_id: number
   challenger_walkover: boolean | null
   challenged_walkover: boolean | null
-  scheduled_for: Date
+  // Mês do W.O. = mês da rodada do jogo (spec 2026-12-04, R2).
+  rounds: { reference_month: Date } | null
 }
-
-const monthValue = (value: Date) =>
-  `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, "0")}`
 
 export function walkoversFromChallenges(rows: WalkoverChallenge[]): WalkoverEntry[] {
   const entries: WalkoverEntry[] = []
   for (const row of rows) {
-    const month = monthValue(challengeReferenceDate(row))
+    const month = challengeRoundMonthValue(row)
+    if (!month) continue
     if (row.challenger_walkover) entries.push({ userId: row.challenger_id, month })
     if (row.challenged_walkover) entries.push({ userId: row.challenged_id, month })
   }

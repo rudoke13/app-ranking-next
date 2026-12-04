@@ -5,11 +5,12 @@ import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 import {
-  challengeReferenceDate,
+  challengeRoundMonth,
+  challengeRoundSelect,
   savedMonthBlockReason,
 } from "@/lib/domain/challenge-month"
 import { isMonthSaved } from "@/lib/domain/round-actions"
-import { ensureBaselineSnapshot, monthStartFrom } from "@/lib/domain/ranking"
+import { ensureBaselineSnapshot } from "@/lib/domain/ranking"
 import { normalizeAppDateTimeInput, parseAppDateTime } from "@/lib/timezone"
 
 const penaltySchema = z.object({
@@ -64,6 +65,7 @@ export async function POST(
 
   const challenge = await db.challenges.findUnique({
     where: { id: challengeId },
+    include: challengeRoundSelect,
   })
 
   if (!challenge) {
@@ -97,11 +99,11 @@ export async function POST(
     )
   }
 
-  // O resultado pertence ao mês do desafio, mesmo lançado depois (challenge-month.ts).
-  const monthStart = monthStartFrom(challengeReferenceDate(challenge))
+  // O resultado pertence à rodada do jogo, mesmo lançado depois (challenge-month.ts).
+  const monthStart = challengeRoundMonth(challenge)
   const savedMonthReason = savedMonthBlockReason({
     isAdmin,
-    monthSaved: await isMonthSaved(challenge.ranking_id, monthStart),
+    monthSaved: monthStart ? await isMonthSaved(challenge.ranking_id, monthStart) : false,
   })
   if (savedMonthReason) {
     return NextResponse.json(
@@ -148,7 +150,7 @@ export async function POST(
 
   const playedAt =
     parseAppDateTime(normalizeAppDateTimeInput(data.played_at)) ?? new Date()
-  await ensureBaselineSnapshot(challenge.ranking_id, monthStart)
+  if (monthStart) await ensureBaselineSnapshot(challenge.ranking_id, monthStart)
 
   const updatePayload = {
     winner: doubleWalkover ? null : data.winner ?? null,

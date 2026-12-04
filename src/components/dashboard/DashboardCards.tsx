@@ -139,6 +139,7 @@ type DashboardData = {
     id: number
     status: keyof typeof statusLabel
     scheduledFor: string
+    roundMonth: string | null
     dateToBeAgreed?: boolean
     ranking: string
     isChallenger: boolean
