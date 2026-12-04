@@ -1,0 +1,164 @@
+import { scheduledDateLabel } from "@/lib/domain/challenge-schedule"
+import type { NextAction, PlayerStats, Suggestion } from "@/lib/domain/dashboard-player"
+import type { GameOutcome } from "@/lib/domain/player-history"
+import type { HistorySituation } from "@/lib/domain/player-history-loader"
+import { monthSlashYear } from "@/lib/domain/ranking-past-months"
+import { formatDateInAppTz, formatDateTimeInAppTz } from "@/lib/timezone-client"
+
+// Textos do Dashboard do jogador (spec 2026-12-03-dashboard-jogador-design.md).
+// Datas no horário de Brasília; ano só quando não é o de hoje.
+
+const SHORT_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+
+const yearOf = (value: string | Date) => formatDateInAppTz(value, { year: "numeric" }).slice(-4)
+
+const withYear = (value: string, now: Date) => yearOf(value) !== yearOf(now)
+
+export function shortDate(value: string, now: Date): string {
+  return formatDateInAppTz(value, withYear(value, now) ? { year: "numeric" } : {})
+}
+
+export function shortDateTime(value: string, now: Date): string {
+  const time = formatDateTimeInAppTz(value, { day: undefined, month: undefined })
+  return `${shortDate(value, now)} às ${time}`
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+
+const RESULT_LABEL: Record<GameOutcome["result"], string> = {
+  win: "Vitória",
+  loss: "Derrota",
+  double_wo: "W.O. duplo",
+  pending: "Pendente",
+}
+
+// "Vitória 6/4 contra X", "Vitória por W.O. contra X", "W.O. duplo contra X"
+export function gameResultSentence(outcome: GameOutcome, opponentName: string): string {
+  const label = RESULT_LABEL[outcome.result]
+  const detail =
+    outcome.result === "double_wo"
+      ? null
+      : outcome.walkoverGiven || outcome.walkoverReceived
+        ? "por W.O."
+        : outcome.retired
+          ? outcome.score
+            ? `${outcome.score} (desistência)`
+            : "por desistência"
+          : outcome.score
+  return `${label}${detail ? ` ${detail}` : ""} contra ${opponentName}`
+}
+
+export function nextActionText(action: NextAction, now: Date): { text: string; detail: string | null } {
+  const at = (value: string) => shortDateTime(value, now)
+  const day = (value: string) => shortDate(value, now)
+  switch (action.kind) {
+    case "suspended":
+      return { text: "Você está em licença neste ranking.", detail: null }
+    case "saved":
+      return {
+        text: action.month
+          ? `Ranking de ${monthSlashYear(action.month)} salvo. Aguardando o fechamento.`
+          : "Ranking do mês salvo. Aguardando o fechamento.",
+        detail: null,
+      }
+    case "game_done": {
+      const deadline = action.matchesDeadline ? ` (${day(action.matchesDeadline)})` : ""
+      return {
+        text: `${gameResultSentence(action.game.outcome, action.game.opponentName)}. O ranking do mês sai depois do prazo dos jogos${deadline}.`,
+        detail: null,
+      }
+    }
+    case "game_pending": {
+      const game = action.game
+      const position = game.opponentPosition ? ` (${game.opponentPosition}º)` : ""
+      const date = scheduledDateLabel({
+        status: "scheduled",
+        dateToBeAgreed: game.dateToBeAgreed,
+        formatted: at(game.scheduledFor),
+      })
+      const deadline = action.matchesDeadline ? ` · prazo dos jogos: ${day(action.matchesDeadline)}` : ""
+      return { text: `Desafio marcado com ${game.opponentName}${position}`, detail: `Jogo: ${date}${deadline}` }
+    }
+    case "before_round":
+      return {
+        text: `${action.month ? `Rodada de ${monthSlashYear(action.month)}` : "A rodada"} abre em ${day(action.opensAt)}. Ponto azul até ${at(action.blueUntil)}; desafios livres a partir de ${at(action.openFrom)}.`,
+        detail: null,
+      }
+    case "blue_self":
+      return { text: `Você é ponto azul: pode desafiar até ${at(action.until)}.`, detail: null }
+    case "blue_other":
+      return {
+        text: `Janela do ponto azul até ${at(action.until)}. Desafios livres a partir de ${at(action.openFrom)}.`,
+        detail: null,
+      }
+    case "waiting_open":
+      return { text: `Desafios livres a partir de ${at(action.openFrom)}.`, detail: null }
+    case "open":
+      return {
+        text: `Você pode desafiar ${plural(action.count, "jogador", "jogadores")}${action.until ? ` até ${at(action.until)}` : ""}.`,
+        detail: null,
+      }
+    case "closed":
+      return { text: "Você não tem jogo nesta rodada.", detail: null }
+    case "no_round":
+      return { text: "Nenhuma rodada aberta no momento.", detail: null }
+  }
+}
+
+const percent = (value: number | null) => (value === null ? "—" : `${value}%`)
+const short = (value: { wins: number; losses: number }) => `${value.wins}V ${value.losses}D`
+
+export function statsLines(stats: PlayerStats, year: number) {
+  return {
+    year: `${year}: ${plural(stats.year.wins, "vitória", "vitórias")}, ${plural(stats.year.losses, "derrota", "derrotas")} (${percent(stats.year.percent)}) · Total: ${short(stats.total)} (${percent(stats.total.percent)})`,
+    byRole: `Como desafiante ${short(stats.asChallenger)} · Como desafiado ${short(stats.asChallenged)}`,
+    walkovers: `W.O.: deu ${stats.walkoversGiven}, recebeu ${stats.walkoversReceived} · Desistências: ${stats.retirements}`,
+    streak: stats.streak
+      ? `Sequência: ${
+          stats.streak.kind === "win"
+            ? stats.streak.count === 1
+              ? "1 vitória"
+              : `${stats.streak.count} vitórias seguidas`
+            : stats.streak.count === 1
+              ? "1 derrota"
+              : `${stats.streak.count} derrotas seguidas`
+        }`
+      : null,
+  }
+}
+
+export function suggestionsHeader(count: number): string {
+  return `Você pode desafiar ${plural(count, "jogador", "jogadores")}. É sugestão, não previsão.`
+}
+
+const letter = (result: "win" | "loss") => (result === "win" ? "V" : "D")
+
+export function suggestionLines(item: Suggestion) {
+  const h2h = item.headToHead
+  const record = h2h.wins + h2h.losses > 0 ? `Confronto ${h2h.wins}V ${h2h.losses}D` : "Confronto: nenhum"
+  const recent = item.recent.length ? item.recent.map(letter).join(" ") : "nenhum"
+  return {
+    title: `${item.target.position}º ${item.name} · ${item.distance} acima`,
+    reason: item.reason,
+    // "Últimos jogos", não "dele": há categorias femininas
+    record: `${record} · Últimos jogos: ${recent}`,
+    risk: item.riskText,
+  }
+}
+
+export function situationText(situation: HistorySituation): string {
+  const year =
+    situation.yearCount === null
+      ? `0/${situation.yearTrigger} no ano (vale a partir de ${situation.yearRuleStart.slice(0, 4)})`
+      : `${situation.yearCount}/${situation.yearTrigger} no ano`
+  return `Ponto azul: ${situation.bluePoint ? "sim" : "não"} · W.O.: ${situation.consecutive}/${situation.consecutiveTrigger} seguidos · ${year}`
+}
+
+export function lastResultLine(
+  item: { month: string; outcome: GameOutcome; opponentName: string },
+  now: Date
+): string {
+  const monthYear = item.month.slice(0, 4)
+  const month = `${SHORT_MONTHS[Number(item.month.slice(5, 7)) - 1] ?? item.month}${monthYear !== yearOf(now) ? `/${monthYear}` : ""}`
+  return `${month} · ${gameResultSentence(item.outcome, item.opponentName)}`
+}

@@ -20,11 +20,11 @@ import {
 } from "lucide-react"
 
 import ChallengeResultForm from "@/components/dashboard/ChallengeResultForm"
+import PlayerDashboard from "@/components/dashboard/PlayerDashboard"
 import EmptyState from "@/components/app/EmptyState"
 import SectionTitle from "@/components/app/SectionTitle"
 import StatPill from "@/components/app/StatPill"
 import UserAvatar from "@/components/app/UserAvatar"
-import { PositionChangeExplanation } from "@/components/ranking/PositionChangeDetails"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -44,21 +44,13 @@ import {
   consumeChallengesRefreshMarker,
   readChallengesRefreshMarker,
 } from "@/lib/preferences/challenge-refresh-client"
-import {
-  formatDateInAppTz,
-  formatDayTimeInAppTz,
-} from "@/lib/timezone-client"
+import { formatDayTimeInAppTz } from "@/lib/timezone-client"
 import { isCurrentOrPending } from "@/lib/ui/my-challenges"
-import {
-  lastMonthChangeLabel,
-  type LastMonthChange,
-} from "@/lib/ui/position-change-label"
-import type { PositionChangeText } from "@/lib/ui/position-change-text"
-import { roundMonthLabel } from "@/lib/ui/round-month-label"
-import { roundStatusLabel } from "@/lib/ui/round-status"
+import type { LastMonthChange } from "@/lib/ui/position-change-label"
 import { buildWhatsAppUrl } from "@/lib/whatsapp"
 import { scheduledDateLabel } from "@/lib/domain/challenge-schedule"
 import { categorySummaryText, type CategorySummary } from "@/lib/domain/dashboard-categories"
+import type { DashboardPlayer } from "@/lib/domain/dashboard-player-loader"
 
 const statusTone = {
   scheduled: "warning",
@@ -102,7 +94,10 @@ type DashboardData = {
     slug: string
     position: number | null
   } | null
-  round: {
+  // Jogador com categoria: os cartões do Dashboard novo (bloco 3).
+  player?: DashboardPlayer | null
+  // Daqui para baixo, só para quem não tem categoria (o admin), como antes.
+  round?: {
     id: number
     title: string
     referenceMonth: string
@@ -112,7 +107,7 @@ type DashboardData = {
     matchesDeadline: string
     status: string
   } | null
-  stats: {
+  stats?: {
     activePlayers: number
     bluePoints: number
     challengeMonthCount: number
@@ -123,24 +118,24 @@ type DashboardData = {
     // Item 4: variação no último mês salvo (ausente em resposta antiga da API).
     lastMonthChange?: LastMonthChange | null
   }
-  licensePlayers: {
+  licensePlayers?: {
     id: number
     name: string
     avatarUrl: string | null
   }[]
-  inactivePlayers: {
+  inactivePlayers?: {
     id: number
     name: string
     avatarUrl: string | null
   }[]
-  received: {
+  received?: {
     id: number
     status: keyof typeof statusLabel
     scheduledFor: string
     dateToBeAgreed?: boolean
     opponent: string
   }[]
-  myChallenges: {
+  myChallenges?: {
     id: number
     status: keyof typeof statusLabel
     scheduledFor: string
@@ -150,7 +145,7 @@ type DashboardData = {
     challenger: { id: number; name: string; avatarUrl: string | null; phone: string | null }
     challenged: { id: number; name: string; avatarUrl: string | null; phone: string | null }
   }[]
-  recentResults: {
+  recentResults?: {
     id: number
     winner: "challenger" | "challenged" | null
     result: "win" | "loss" | "pending"
@@ -170,11 +165,11 @@ type DashboardData = {
   }[]
 }
 
-const EMPTY_LICENSE_PLAYERS: DashboardData["licensePlayers"] = []
-const EMPTY_INACTIVE_PLAYERS: DashboardData["inactivePlayers"] = []
-const EMPTY_RECEIVED_CHALLENGES: DashboardData["received"] = []
-const EMPTY_MY_CHALLENGES: DashboardData["myChallenges"] = []
-const EMPTY_RECENT_RESULTS: DashboardData["recentResults"] = []
+const EMPTY_LICENSE_PLAYERS: NonNullable<DashboardData["licensePlayers"]> = []
+const EMPTY_INACTIVE_PLAYERS: NonNullable<DashboardData["inactivePlayers"]> = []
+const EMPTY_RECEIVED_CHALLENGES: NonNullable<DashboardData["received"]> = []
+const EMPTY_MY_CHALLENGES: NonNullable<DashboardData["myChallenges"]> = []
+const EMPTY_RECENT_RESULTS: NonNullable<DashboardData["recentResults"]> = []
 
 const DASHBOARD_CACHE_TTL_MS = 30_000
 
@@ -199,7 +194,7 @@ const clearDashboardCache = () => {
 // "28/11 às 19:30": sem segundos (item 3 das telas).
 const formatDate = (value: string | null) => formatDayTimeInAppTz(value, "-")
 
-const formatScore = (score: DashboardData["recentResults"][number]["score"]) => {
+const formatScore = (score: NonNullable<DashboardData["recentResults"]>[number]["score"]) => {
   if (score.challengerWalkover || score.challengedWalkover) return "W.O."
   if (score.challengerRetired || score.challengedRetired) return "Desistência"
   if (score.challengerGames === null || score.challengedGames === null) return "-"
@@ -216,16 +211,6 @@ export default function DashboardCards() {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [resultOpenId, setResultOpenId] = useState<number | null>(null)
-  // Hora em que a tela abriu: decide se a rodada aberta já começou.
-  const [openedAt] = useState(() => Date.now())
-  // "Ver por quê" do quadro "Sua posição": busca a explicação só no clique.
-  const [explanation, setExplanation] = useState<{
-    month: string | null
-    open: boolean
-    loading: boolean
-    error: string | null
-    change: PositionChangeText | null
-  }>({ month: null, open: false, loading: false, error: null, change: null })
   const [challengeRefreshToken, setChallengeRefreshToken] = useState(0)
   const mountedRef = useRef(true)
   const lastChallengeMarkerRef = useRef<string | null>(null)
@@ -370,23 +355,16 @@ export default function DashboardCards() {
     })
   }, [challengeRefreshToken, loadDashboard])
 
-  const monthLabel = useMemo(
-    () =>
-      data?.round
-        ? roundMonthLabel(data.round.referenceMonth, "Rodada")
-        : "Rodada",
-    [data]
-  )
   const currentRoundKey = useMemo(
     () => (data?.round ? monthKeyFromValue(data.round.referenceMonth) : null),
     [data]
   )
   const welcomeMessage = useMemo(() => {
-    const pendingCount = data?.stats.myPendingCount ?? 0
+    const pendingCount = data?.stats?.myPendingCount ?? 0
     return pendingCount > 0
       ? `Você tem ${pendingCount} desafios pendentes nesta rodada.`
       : "Sem desafios pendentes nesta rodada."
-  }, [data?.stats.myPendingCount])
+  }, [data?.stats?.myPendingCount])
   const receivedChallenges = useMemo(() => {
     return deferredReceivedChallenges.map((challenge) => ({
       ...challenge,
@@ -447,39 +425,6 @@ export default function DashboardCards() {
     )
   }
   const isAdmin = data.isAdmin
-  const lastChange = lastMonthChangeLabel(data.stats.lastMonthChange ?? null)
-  const lastChangeMonth = data.stats.lastMonthChange?.month ?? null
-  const explanationOpen = explanation.open && explanation.month === lastChangeMonth
-
-  const togglePositionExplanation = async () => {
-    if (explanationOpen) {
-      setExplanation((current) => ({ ...current, open: false }))
-      return
-    }
-    if (explanation.month === lastChangeMonth && explanation.change) {
-      setExplanation((current) => ({ ...current, open: true }))
-      return
-    }
-    const rankingId = data.defaultRanking?.id
-    if (!lastChangeMonth || !rankingId) return
-    setExplanation({ month: lastChangeMonth, open: true, loading: true, error: null, change: null })
-    const response = await apiGet<{
-      months: Array<{ month: { value: string }; positionChange?: PositionChangeText | null }>
-    }>(`/api/rankings/${rankingId}/players/${data.viewerId}/history?month=${lastChangeMonth}`)
-    const block = response.ok
-      ? response.data.months.find((month) => month.month.value === lastChangeMonth)
-      : undefined
-    if (!mountedRef.current) return
-    // Se fecharam enquanto carregava, guarda a resposta e continua fechado.
-    setExplanation((current) => ({
-      month: lastChangeMonth,
-      open: current.month === lastChangeMonth && current.open,
-      loading: false,
-      error: block?.positionChange ? null : "Não foi possível carregar a explicação.",
-      change: block?.positionChange ?? null,
-    }))
-  }
-
   const handleResultDone = () => {
     setResultOpenId(null)
     loadDashboard({ preserveUi: true, fresh: true })
@@ -508,6 +453,15 @@ export default function DashboardCards() {
         <p className="text-xs text-muted-foreground">Atualizando dados...</p>
       ) : null}
 
+      {data.player ? (
+        <PlayerDashboard
+          player={data.player}
+          rankingName={data.defaultRanking?.name ?? ""}
+          viewerId={data.viewerId}
+          onReload={() => loadDashboard({ preserveUi: true, fresh: true })}
+        />
+      ) : (
+        <>
       <Card className="border-primary/20 bg-primary/10">
         <CardContent className="flex flex-col gap-2">
           <div className="flex items-center gap-2 text-primary">
@@ -550,107 +504,7 @@ export default function DashboardCards() {
             )}
           </CardContent>
         </Card>
-      ) : (
-        <Card>
-          <CardHeader>
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <CardTitle>Rodada do mês</CardTitle>
-                <CardDescription>{monthLabel}</CardDescription>
-              </div>
-              <Badge variant="secondary" className="gap-1">
-                <CalendarDays className="size-3" />
-                {roundStatusLabel(data.round, openedAt)}
-              </Badge>
-            </div>
-            {data.round ? (
-              <div className="flex flex-wrap gap-2 pt-1">
-                <StatPill
-                  tone="info"
-                  label={`Ponto azul: ${formatDate(data.round.bluePointOpensAt)}`}
-                />
-                <StatPill
-                  tone="neutral"
-                  label={`Livres: ${formatDate(data.round.openChallengesAt)}`}
-                />
-                <StatPill
-                  tone="warning"
-                  label={`Prazo dos jogos: ${formatDate(data.round.matchesDeadline)}`}
-                />
-              </div>
-            ) : null}
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-lg border bg-muted/50 p-4">
-              <p className="text-sm text-muted-foreground">Jogadores ativos</p>
-              <p className="text-2xl font-semibold">{data.stats.activePlayers}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <StatPill tone="info" label={`${data.stats.bluePoints} ponto azul`} />
-              </div>
-            </div>
-            <div className="rounded-lg border bg-muted/50 p-4">
-              <p className="text-sm text-muted-foreground">Desafios do mês</p>
-              <p className="text-2xl font-semibold">
-                {data.stats.challengeMonthCount}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <StatPill
-                  tone="warning"
-                  label={`${data.stats.pendingMonthCount} pendentes no ranking`}
-                />
-                <StatPill
-                  tone="neutral"
-                  label={`${data.stats.myPendingCount} seus pendentes`}
-                />
-              </div>
-            </div>
-            <div className="rounded-lg border bg-muted/50 p-4">
-              <p className="text-sm text-muted-foreground">Sua posição</p>
-              <p className="text-2xl font-semibold">
-                {data.stats.myPosition ? `#${data.stats.myPosition}` : "-"}
-              </p>
-              {lastChange || data.stats.rankingUpdatedAt ? (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {lastChange ? (
-                    <StatPill tone={lastChange.tone} label={lastChange.text} />
-                  ) : null}
-                  {data.stats.rankingUpdatedAt ? (
-                    <StatPill
-                      tone="neutral"
-                      label={`Atualizado em ${formatDateInAppTz(data.stats.rankingUpdatedAt, { year: "numeric" })}`}
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-              {lastChange?.canExplain ? (
-                <div className="mt-2">
-                  <button
-                    type="button"
-                    onClick={togglePositionExplanation}
-                    aria-expanded={explanationOpen}
-                    className="text-xs font-medium text-primary hover:underline"
-                  >
-                    {explanationOpen ? "Fechar explicação" : "Ver por quê"}
-                  </button>
-                  {explanationOpen ? (
-                    <div className="mt-2">
-                      {explanation.loading ? (
-                        <p className="text-xs text-muted-foreground">Carregando…</p>
-                      ) : explanation.change ? (
-                        <PositionChangeExplanation change={explanation.change} />
-                      ) : (
-                        <p className="text-xs text-destructive">
-                          {explanation.error ?? "Não foi possível carregar a explicação."}
-                        </p>
-                      )}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      ) : null}
 
       <SectionTitle
         title="Jogadores em licença"
@@ -908,6 +762,8 @@ export default function DashboardCards() {
           title="Sem resultados recentes"
           description="Quando um desafio for concluído, ele aparecerá aqui."
         />
+      )}
+        </>
       )}
     </div>
   )
