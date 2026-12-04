@@ -34,3 +34,7 @@ test("Por que mudou?: grupo 'Antes de a rodada começar' na explicação usada p
   assert.match(source("../../components/history/PlayerHistory.tsx"), /<PositionChangeExplanation change=/)
   assert.match(source("../../components/dashboard/PlayerDashboard.tsx"), /<PositionChangeExplanation change=/)
 })
+
+test("loader: mudanças com a mesma hora saem na ordem em que foram gravadas", () => {
+  assert.match(source("../domain/position-log-loader.ts"), /orderBy: \{ action_id: "asc" \}/)
+})

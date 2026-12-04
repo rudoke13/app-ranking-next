@@ -37,6 +37,8 @@ export async function loadPositionLog(
   const [rows, ends, startPhotos] = await Promise.all([
     db.admin_action_positions.findMany({
       where: { ranking_id: rankingId, user_id: userId },
+      // O registro inicial grava duas ações com a mesma hora: vale a ordem de gravação.
+      orderBy: { action_id: "asc" },
       select: {
         from_position: true,
         to_position: true,
