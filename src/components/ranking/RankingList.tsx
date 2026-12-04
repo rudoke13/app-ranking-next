@@ -65,6 +65,7 @@ import {
 import { savedMonthBlockReason } from "@/lib/domain/challenge-month"
 import { formatRoundMoment } from "@/lib/domain/round-schedule"
 import { noRoundText } from "@/lib/ui/no-round-text"
+import { adminRoundOptionLabel } from "@/lib/ui/admin-round-option"
 import { challengeStatusLine } from "@/lib/ui/challenge-reason"
 import { windowOpensLabel } from "@/lib/ui/window-label"
 import { useDialog } from "@/components/app/DialogProvider"
@@ -1911,6 +1912,7 @@ export default function RankingList() {
           position: viewerPosition,
           maxUp,
           windowLabel: countdownText || null,
+          hasOpenRound,
         })
       : null
   const viewerId = playersData?.viewerId ?? null
@@ -2094,8 +2096,13 @@ export default function RankingList() {
                         <SelectContent>
                           {monthOptions.map((option) => (
                             <SelectItem key={option.value} value={option.value}>
-                              {playersData.roundLabels?.[option.value] ?? option.label}
-                              {option.value === openRoundMonth ? " (aberta)" : ""}
+                              {adminRoundOptionLabel({
+                                value: option.value,
+                                liveMonth: openMonthValue,
+                                openRoundMonth,
+                                roundLabel: playersData.roundLabels?.[option.value],
+                                fallback: option.label,
+                              })}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -2152,6 +2159,7 @@ export default function RankingList() {
                       size="sm"
                       onClick={() => runAdminAction("recalculate")}
                       disabled={
+                        !hasOpenRound ||
                         adminActionLoading !== null ||
                         monthSaved ||
                         visiblePreview !== null

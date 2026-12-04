@@ -29,6 +29,7 @@ import {
   inputsToDates,
   inputsToPayload,
   itemDates,
+  lateHint,
   lateSuggestion,
   periodText,
   roundSummary,
@@ -342,7 +343,7 @@ export default function AdminRodadasPage() {
         {item.late ? (
           <p className="text-xs text-muted-foreground">
             {editing.suggestedDays
-              ? `O ponto azul já passou: as datas abaixo vêm empurradas ${editing.suggestedDays} dia(s). Confira e salve; a rodada abre se a data de abrir já tiver chegado.`
+              ? lateHint(editing.suggestedDays)
               : "O ponto azul já passou. Ajuste as datas: ao salvar, a rodada abre se a data de abrir já tiver chegado."}
           </p>
         ) : null}
@@ -476,7 +477,7 @@ export default function AdminRodadasPage() {
 
       {warnings.length ? (
         <Card className="border-amber-500/60">
-          <CardContent className="space-y-3 pt-6">
+          <CardContent className="space-y-3">
             {warnings.map((warning) => {
               const item = roundById.get(warning.roundId)
               return (

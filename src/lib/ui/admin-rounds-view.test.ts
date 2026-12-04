@@ -10,6 +10,7 @@ import {
   datesToInputs,
   editPreview,
   fromDateInput,
+  lateHint,
   lateSuggestion,
   periodText,
   roundSummary,
@@ -193,4 +194,15 @@ test("atrasada: sugere empurrar as datas pelo atraso (R5)", () => {
   assert.equal(suggestion.inputs.closesAt, "2027-03-03T23:59")
   // Sem atraso, nada muda.
   assert.equal(lateSuggestion(feb, at(2027, 1, 20, 12, 0)).days, 0)
+})
+
+test("aviso da rodada atrasada no formulário: 1 dia / N dias", () => {
+  assert.equal(
+    lateHint(1),
+    "O ponto azul já passou: as datas abaixo vêm empurradas 1 dia. Confira e salve; a rodada abre se a data de abrir já tiver chegado."
+  )
+  assert.equal(
+    lateHint(3),
+    "O ponto azul já passou: as datas abaixo vêm empurradas 3 dias. Confira e salve; a rodada abre se a data de abrir já tiver chegado."
+  )
 })

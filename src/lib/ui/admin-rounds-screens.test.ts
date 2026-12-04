@@ -19,6 +19,12 @@ test("painel do Ranking: fechar rodada sem escolher a próxima", () => {
   }
 })
 
+test("painel do Ranking sem rodada aberta: Atualizar desligado e 'Agora' no seletor", () => {
+  const list = source("../../components/ranking/RankingList.tsx")
+  assert.match(list, /onClick=\{\(\) => runAdminAction\("recalculate"\)\}\s*disabled=\{\s*!hasOpenRound \|\|/)
+  assert.match(list, /adminRoundOptionLabel\(\{/)
+})
+
 test("Ranking recebe a rodada aberta, a próxima e os nomes das rodadas", () => {
   const route = source("../../app/api/rankings/[id]/players/route.ts")
   assert.match(route, /roundState: await roundStateFor\(/)

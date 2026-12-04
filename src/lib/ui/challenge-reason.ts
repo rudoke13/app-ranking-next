@@ -16,9 +16,13 @@ export type ChallengeStatusInput = {
   maxUp: number
   // Texto de windowOpensLabel quando a janela deste jogador ainda não abriu.
   windowLabel: string | null
+  // A categoria tem rodada aberta. Sem ela, o aviso "Sem rodada aberta" acima
+  // da lista já explica (spec 2026-12-04-rodadas-independentes, R9).
+  hasOpenRound: boolean
 }
 
 export function challengeStatusLine(input: ChallengeStatusInput): string | null {
+  if (!input.hasOpenRound) return null
   if (input.suspended) return "Você está em licença neste ranking e não pode desafiar."
   if (!input.inCategory) return null
   if (input.hasChallenge) return "Você já tem um desafio neste mês."

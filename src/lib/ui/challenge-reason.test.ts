@@ -18,7 +18,13 @@ const base: ChallengeStatusInput = {
   position: 15,
   maxUp: 10,
   windowLabel: null,
+  hasOpenRound: true,
 }
+
+test("sem rodada aberta: sem linha (o aviso 'Sem rodada aberta' acima da lista já explica)", () => {
+  assert.equal(challengeStatusLine({ ...base, hasOpenRound: false, phase: "closed" }), null)
+  assert.equal(challengeStatusLine({ ...base, hasOpenRound: false, suspended: true }), null)
+})
 
 test("fora da categoria: sem linha", () => {
   assert.equal(challengeStatusLine({ ...base, inCategory: false }), null)
