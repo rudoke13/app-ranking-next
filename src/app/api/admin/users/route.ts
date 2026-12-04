@@ -442,6 +442,7 @@ export async function GET() {
           ranking_id: true,
           position: true,
           license_position: true,
+          return_mode: true,
           is_blue_point: true,
           is_access_challenge: true,
           is_suspended: true,
@@ -479,6 +480,8 @@ export async function GET() {
           rankingName: membership.rankings.name,
           position: membership.position ?? null,
           licensePosition: membership.license_position ?? null,
+          // Volta da licença marcada pelo jogador ("below" | "challenge")
+          returnMode: membership.return_mode ?? null,
           isBluePoint: Boolean(membership.is_blue_point),
           isAccessChallenge: Boolean(membership.is_access_challenge),
           isSuspended: Boolean(membership.is_suspended),

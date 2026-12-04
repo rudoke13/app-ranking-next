@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { existsSync, readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import { licenseReturnProblem, planLicenseReturns } from "./license-return"
@@ -131,4 +132,33 @@ test("quem pode marcar a volta: só quem está em licença na categoria", () => 
     "Você não está em licença nesta categoria."
   )
   assert.equal(licenseReturnProblem({ is_suspended: true, license_position: 12 }), null)
+})
+
+// Rota do jogador e limpeza pela equipe (R1). A prova com o banco fica no
+// fluxo de teste; aqui só a forma, para não voltar.
+const source = (path: string) => {
+  const url = new URL(path, import.meta.url)
+  return existsSync(url) ? readFileSync(url, "utf8") : ""
+}
+
+test("rota do jogador: trava da categoria e só quem está em licença", () => {
+  const route = source("../../app/api/rankings/[id]/license-return/route.ts")
+  assert.match(route, /export async function POST/)
+  assert.match(route, /export async function DELETE/)
+  assert.match(route, /db\.\$transaction\(/)
+  assert.match(route, /lockCategory\(tx, rankingId\)/)
+  assert.match(route, /licenseReturnProblem\(/)
+  // a trava vem antes de ler a inscrição
+  assert.ok(route.indexOf("lockCategory(tx") < route.indexOf("ranking_memberships.findUnique"))
+})
+
+test("equipe tirando a licença ou trocando a categoria apaga a volta marcada", () => {
+  const users = source("../../app/api/admin/users/[id]/route.ts")
+  const reactivate = users.slice(users.indexOf("const reactivateMembership"), users.indexOf("export async function PATCH"))
+  assert.match(reactivate, /return_mode: null/)
+  assert.match(reactivate, /return_requested_at: null/)
+  const moveStart = users.indexOf("if (moveToRankingId !== undefined) {")
+  const move = users.slice(moveStart, users.indexOf("if (Object.keys(membershipUpdates).length > 0) {", moveStart))
+  assert.ok(move.includes("ranking_id: moveToRankingId"))
+  assert.match(move, /return_mode: null/)
 })

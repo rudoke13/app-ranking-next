@@ -52,6 +52,8 @@ type Membership = {
   rankingName: string
   position: number | null
   licensePosition?: number | null
+  // Volta da licença marcada pelo jogador
+  returnMode?: string | null
   isBluePoint: boolean
   isAccessChallenge: boolean
   isSuspended: boolean
@@ -1733,7 +1735,12 @@ export default function AdminUsuariosPage() {
                                 </p>
                                 {membership.licensePosition ? (
                                   <p className="text-xs text-muted-foreground">
-                                    Licenca na posicao {membership.licensePosition}
+                                    Licença na posição {membership.licensePosition}
+                                  </p>
+                                ) : null}
+                                {membership.licensePosition && membership.returnMode ? (
+                                  <p className="text-xs font-medium text-foreground">
+                                    Volta marcada: {membership.returnMode === "challenge" ? "desafio" : "abaixo"}
                                   </p>
                                 ) : null}
                               </div>

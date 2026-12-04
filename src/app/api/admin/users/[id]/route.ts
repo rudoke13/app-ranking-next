@@ -23,6 +23,9 @@ type MembershipUpdate = {
   is_suspended?: boolean
   license_position?: number | null
   position?: number | null
+  // Volta da licença marcada pelo jogador: some quando a equipe troca a categoria.
+  return_mode?: null
+  return_requested_at?: null
 }
 
 const membershipSchema = z.object({
@@ -179,6 +182,9 @@ const reactivateMembership = async (
       is_suspended: false,
       position: insertionPosition,
       license_position: null,
+      // A equipe tirou a licença: a volta marcada pelo jogador não vale mais.
+      return_mode: null,
+      return_requested_at: null,
     },
     select: membershipResultSelect,
   })
@@ -743,6 +749,9 @@ export async function PATCH(
               // e cadastrado: com acesso, se nao jogou nela nos ultimos 6 meses.
               is_access_challenge: await accessOnJoin(moveToRankingId, userId, tx),
               is_suspended: nextSuspended,
+              // A volta marcada era para a categoria antiga.
+              return_mode: null,
+              return_requested_at: null,
             }
           }
 
