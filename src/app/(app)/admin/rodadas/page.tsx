@@ -17,31 +17,17 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
+import type { AdminRoundItem, AdminRoundsListData } from "@/lib/domain/admin-rounds-list"
 import { apiGet, apiPost } from "@/lib/http"
 
-type RoundItem = {
-  id: number
-  title: string
-  status: string
-  referenceMonth: string
-  referenceLabel: string
-  ranking: { id: number; name: string } | null
-  openChallengesAt: string
-  matchesDeadline: string
-}
+type RoundItem = AdminRoundItem
 
 type RankingItem = {
   id: number
   name: string
 }
 
-type RoundsPayload = {
-  data: RoundItem[]
-  viewer: {
-    role: string
-    allowedRankingIds: number[] | null
-  }
-}
+type RoundsPayload = AdminRoundsListData
 
 const monthValue = (date: Date) => {
   const year = date.getFullYear()
@@ -115,7 +101,7 @@ export default function AdminRodadasPage() {
       })
     }
 
-    setRounds(roundsResponse.data.data)
+    setRounds(roundsResponse.data.rounds)
     setLoading(false)
   }
 

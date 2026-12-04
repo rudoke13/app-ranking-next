@@ -4,6 +4,7 @@ import { z } from "zod"
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { monthKeyFromValue } from "@/lib/date"
 import { db } from "@/lib/db"
+import { adminRoundsListData } from "@/lib/domain/admin-rounds-list"
 import { getAllowedRankingIds } from "@/lib/domain/collaborator-access"
 import { hasStaffAccess } from "@/lib/domain/permissions"
 import { newRoundDefaultWindows } from "@/lib/domain/round-defaults"
@@ -13,9 +14,6 @@ const createSchema = z.object({
   reference_month: z.string().regex(/^\d{4}-\d{2}$/),
   ranking_id: z.number().int().positive().optional().nullable(),
 })
-
-const monthLabel = (value: Date) =>
-  value.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })
 
 export async function GET() {
   const session = await getSessionFromCookies()
@@ -37,8 +35,7 @@ export async function GET() {
   if (allowedRankingIds !== null && allowedRankingIds.length === 0) {
     return NextResponse.json({
       ok: true,
-      data: [],
-      viewer: { role: session.role, allowedRankingIds },
+      data: adminRoundsListData([], { role: session.role, allowedRankingIds }),
     })
   }
 
@@ -57,19 +54,7 @@ export async function GET() {
 
   return NextResponse.json({
     ok: true,
-    data: rounds.map((round) => ({
-      id: round.id,
-      title: round.title,
-      status: round.status,
-      referenceMonth: round.reference_month.toISOString().slice(0, 7),
-      referenceLabel: monthLabel(round.reference_month),
-      ranking: round.rankings
-        ? { id: round.rankings.id, name: round.rankings.name }
-        : null,
-      openChallengesAt: round.open_challenges_at.toISOString(),
-      matchesDeadline: round.matches_deadline.toISOString(),
-    })),
-    viewer: { role: session.role, allowedRankingIds },
+    data: adminRoundsListData(rounds, { role: session.role, allowedRankingIds }),
   })
 }
 
