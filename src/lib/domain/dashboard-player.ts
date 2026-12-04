@@ -226,8 +226,10 @@ export function pickSuggestions(input: {
     (item) => (item.headToHead.wins === item.headToHead.losses ? BALANCED_REASON : null),
   ]
   for (const reasonOf of criteria) {
+    // Só quem está acima é sugestão; o de acesso pode desafiar quem está logo
+    // abaixo (outro de acesso), mas isso nunca é ganho.
     const matches = items
-      .filter((item) => !picked.includes(item))
+      .filter((item) => !picked.includes(item) && item.distance > 0)
       .map((item) => ({ item, reason: reasonOf(item) }))
       .filter((entry) => entry.reason !== null)
       .sort((a, b) => byGain(a.item, b.item))
@@ -239,6 +241,13 @@ export function pickSuggestions(input: {
   }
   const rest = items.filter((item) => !picked.includes(item)).sort((a, b) => a.target.position - b.target.position)
   return [...picked, ...rest]
+}
+
+// O cartão de sugestões nunca contradiz o "O que fazer agora": com licença,
+// mês salvo (o admin ainda pode desafiar) ou jogo na rodada, não aparece.
+export function suggestionsVisible(action: NextAction, count: number): boolean {
+  const blocked: Array<NextAction["kind"]> = ["suspended", "saved", "game_pending", "game_done"]
+  return count > 0 && !blocked.includes(action.kind)
 }
 
 // Jogo da rodada (lista do mais novo ao mais velho): o pendente primeiro, que é

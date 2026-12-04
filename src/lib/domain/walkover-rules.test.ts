@@ -255,3 +255,32 @@ test("perfil: mês sem rodada não mostra penalidade", () => {
     null
   )
 })
+
+// Dashboard (linha "Situação"): só precisa de "seguidos" e "no ano", que dependem
+// só do mês mais recente; por isso busca 1 mês em vez de 6 (menos consultas).
+test("situação: o mês mais recente sozinho dá os mesmos seguidos e no ano que 6 meses", () => {
+  const six = shown(
+    ["2027-11", "2027-10"],
+    ["2027-10", "2027-09"],
+    ["2027-09", "2027-08"],
+    ["2027-08", "2027-07"],
+    ["2027-07", "2027-06"],
+    ["2027-06", "2027-05"]
+  )
+  const cases: WalkoverEntry[][] = [
+    [],
+    [wo(1, "2027-10"), wo(1, "2027-11")],
+    [wo(1, "2027-10")],
+    [wo(1, "2027-02"), wo(1, "2027-05"), wo(1, "2027-08"), wo(1, "2027-11")],
+    [wo(1, "2027-01"), wo(1, "2027-03", true), wo(1, "2027-11"), wo(2, "2027-11")],
+    [wo(1, "2026-12"), wo(1, "2027-06"), wo(1, "2027-07")],
+  ]
+  for (const walkovers of cases) {
+    const full = playerWalkoverSummary({ userId: 1, months: six, walkovers })
+    const latest = playerWalkoverSummary({ userId: 1, months: six.slice(0, 1), walkovers })
+    assert.deepEqual(
+      { consecutive: latest.consecutive, yearCount: latest.yearCount },
+      { consecutive: full.consecutive, yearCount: full.yearCount }
+    )
+  }
+})

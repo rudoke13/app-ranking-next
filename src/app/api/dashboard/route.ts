@@ -458,7 +458,13 @@ export async function GET(request: Request) {
   // Jogador com categoria: os cartões do Dashboard novo (bloco 3). Sem
   // categoria (o admin): o quadro de categorias, como hoje.
   const player = membership
-    ? await loadDashboardPlayer({ rankingId: membership.ranking_id, userId, isAdmin, now })
+    ? await loadDashboardPlayer({
+        rankingId: membership.ranking_id,
+        rankingSlug: membership.rankings.slug,
+        userId,
+        isAdmin,
+        now,
+      })
     : null
   const roundQueryMs = performance.now() - roundQueryStartedAt
 

@@ -433,10 +433,13 @@ export async function loadSituation(
   rankingId: number,
   userId: number,
   baseMonth: string,
-  membership: { position: number | null; is_blue_point: boolean | null } | null
+  membership: { position: number | null; is_blue_point: boolean | null } | null,
+  // Meses lidos: "seguidos" e "no ano" só dependem do mais recente, então o
+  // Dashboard lê 1 (menos consultas); o histórico continua lendo 6.
+  months = 6
 ): Promise<HistorySituation | null> {
   if (!membership) return null
-  const walkovers = await getPlayerWalkoverPenaltyHistory(rankingId, userId, baseMonth)
+  const walkovers = await getPlayerWalkoverPenaltyHistory(rankingId, userId, baseMonth, months)
   return {
     position: membership.position,
     bluePoint: Boolean(membership.is_blue_point),

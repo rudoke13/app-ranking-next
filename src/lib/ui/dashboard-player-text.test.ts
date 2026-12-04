@@ -7,6 +7,7 @@ import {
   gameResultSentence,
   lastResultLine,
   nextActionText,
+  otherGameText,
   shortDate,
   shortDateTime,
   situationText,
@@ -233,4 +234,22 @@ test("linhas com \" · \" quebram só entre as partes", () => {
     "Como desafiado 3V 1D",
   ])
   assert.deepEqual(textParts("Sem separador"), ["Sem separador"])
+})
+
+test("sugestão de quem está abaixo diz \"abaixo\"", () => {
+  assert.equal(
+    suggestionLines(suggestion({ target: { ...suggestion().target, position: 46 }, distance: -1, reason: null })).title,
+    "46º Carlos Souza · 1 abaixo"
+  )
+})
+
+test("desafio pendente em outra categoria: categoria, adversário e data do jogo", () => {
+  assert.deepEqual(otherGameText({ rankingName: "Master 45+", game: roundGame() }, NOW), {
+    text: "Master 45+: desafio marcado com Pedro Souza (14º)",
+    detail: "Jogo: 05/12 às 18:00",
+  })
+  assert.deepEqual(
+    otherGameText({ rankingName: "Master 45+", game: roundGame({ dateToBeAgreed: true, opponentPosition: null }) }, NOW),
+    { text: "Master 45+: desafio marcado com Pedro Souza", detail: "Jogo: A combinar" }
+  )
 })

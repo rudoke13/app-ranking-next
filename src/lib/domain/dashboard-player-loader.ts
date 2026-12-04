@@ -20,6 +20,7 @@ import {
   playerStats,
   recentChart,
   recentResultsByPlayer,
+  suggestionsVisible,
   type NextAction,
   type PlayerStats,
   type RoundGame,
@@ -69,7 +70,12 @@ export type DashboardPlayer = {
   // a tela do Ranking não mostra quem está suspenso.
   onLeave: LeavePlayer[]
   inactive: LeavePlayer[]
+  // Desafios sem resultado nas outras categorias do jogador (o Dashboard mostra
+  // uma categoria; sem isto, o WhatsApp e o "Lançar resultado" delas sumiriam).
+  otherGames: Array<{ rankingId: number; rankingName: string; game: RoundGame }>
 }
+
+const OTHER_GAMES_LIMIT = 5
 
 export type LeavePlayer = { id: number; name: string; avatarUrl: string | null }
 
@@ -92,15 +98,15 @@ const monthValueOf = (date: Date) =>
 
 export async function loadDashboardPlayer(input: {
   rankingId: number
+  rankingSlug: string
   userId: number
   isAdmin: boolean
   now: Date
 }): Promise<DashboardPlayer | null> {
   const { rankingId, userId, now } = input
 
-  const [ranking, memberships, openRankingRound, openGlobalRound, games, monthInputs, updatedAt, lastChangeRows] =
+  const [memberships, openRankingRound, openGlobalRound, games, otherRows, monthInputs, updatedAt, lastChangeRows] =
     await Promise.all([
-      db.rankings.findUniqueOrThrow({ where: { id: rankingId }, select: { slug: true } }),
       db.ranking_memberships.findMany({
         where: { ranking_id: rankingId },
         select: {
@@ -124,6 +130,17 @@ export async function loadDashboardPlayer(input: {
         },
         select: gameSelect,
         orderBy: [{ scheduled_for: "desc" }, { id: "desc" }],
+      }),
+      // Sem resultado nas outras categorias (status cru, como a rota do resultado)
+      db.challenges.findMany({
+        where: {
+          ranking_id: { not: rankingId },
+          status: { in: ["scheduled", "accepted"] },
+          OR: [{ challenger_id: userId }, { challenged_id: userId }],
+        },
+        select: { ...gameSelect, rankings: { select: { name: true } } },
+        orderBy: [{ scheduled_for: "asc" }, { id: "asc" }],
+        take: OTHER_GAMES_LIMIT,
       }),
       loadMonthInputs(rankingId, userId),
       db.ranking_snapshots.aggregate(rankingUpdatedAtQuery(rankingId)),
@@ -186,8 +203,11 @@ export async function loadDashboardPlayer(input: {
     .map((row) => ({ row, outcome: outcomeOf(row) }))
     .filter((game) => game.outcome.result !== "pending")
   const lastThree = finished.slice(0, 3)
+  const others = otherRows.map((row) => ({ row, outcome: outcomeOf(row) }))
   const opponentIds = [
-    ...new Set([...(roundPick ? [roundPick] : []), ...lastThree].map((game) => game.outcome.opponentId)),
+    ...new Set(
+      [...(roundPick ? [roundPick] : []), ...lastThree, ...others].map((game) => game.outcome.opponentId)
+    ),
   ]
 
   const [monthSaved, monthChallenges, blueUsedRows, situation, opponents] = await Promise.all([
@@ -208,7 +228,7 @@ export async function loadDashboardPlayer(input: {
           distinct: ["challenger_id"],
         })
       : Promise.resolve([] as Array<{ challenger_id: number }>),
-    loadSituation(rankingId, userId, roundMonth, viewer),
+    loadSituation(rankingId, userId, roundMonth, viewer, 1),
     opponentIds.length
       ? db.users.findMany({
           where: { id: { in: opponentIds } },
@@ -225,7 +245,7 @@ export async function loadDashboardPlayer(input: {
   const blueCanChallengeInOpen =
     effectiveBlue(viewer) && Boolean(viewer.is_blue_point) && !isBluePhaseOpen && !usedBlueWindow.has(userId)
   const busy = new Set(monthChallenges.flatMap((row) => [row.challenger_id, row.challenged_id]))
-  const baseThreshold = getAccessThreshold(ranking.slug)
+  const baseThreshold = getAccessThreshold(input.rankingSlug)
   const accessThreshold = baseThreshold ? Math.min(baseThreshold, memberships.length) : null
 
   const viewerState: ChallengeViewer = {
@@ -296,21 +316,22 @@ export async function loadDashboardPlayer(input: {
     })),
   })
 
+  // Telefone só do adversário de um jogo sem resultado, para o WhatsApp (como hoje)
+  const toRoundGame = (
+    pick: { row: ChallengeRecord; outcome: GameOutcome },
+    opponentPosition: number | null
+  ): RoundGame => ({
+    id: pick.row.id,
+    opponentName: nameOf(pick.outcome.opponentId),
+    opponentPosition,
+    opponentPhone: opponentById.get(pick.outcome.opponentId)?.phone ?? null,
+    scheduledFor: pick.row.scheduled_for.toISOString(),
+    dateToBeAgreed: isDateToBeAgreed({ createdAt: pick.row.created_at, scheduledFor: pick.row.scheduled_for }),
+    isChallenger: pick.row.challenger_id === userId,
+    outcome: pick.outcome,
+  })
   const roundGame: RoundGame | null = roundPick
-    ? {
-        id: roundPick.row.id,
-        opponentName: nameOf(roundPick.outcome.opponentId),
-        opponentPosition: memberById.get(roundPick.outcome.opponentId)?.position ?? null,
-        // Só o adversário do jogo da rodada, para o WhatsApp (como hoje)
-        opponentPhone: opponentById.get(roundPick.outcome.opponentId)?.phone ?? null,
-        scheduledFor: roundPick.row.scheduled_for.toISOString(),
-        dateToBeAgreed: isDateToBeAgreed({
-          createdAt: roundPick.row.created_at,
-          scheduledFor: roundPick.row.scheduled_for,
-        }),
-        isChallenger: roundPick.row.challenger_id === userId,
-        outcome: roundPick.outcome,
-      }
+    ? toRoundGame(roundPick, memberById.get(roundPick.outcome.opponentId)?.position ?? null)
     : null
 
   const leave = leaveLists(
@@ -333,26 +354,28 @@ export async function loadDashboardPlayer(input: {
     isMember: true,
   })
 
+  const action = nextAction({
+    suspended: viewerState.isSuspended,
+    monthSaved,
+    roundMonth,
+    roundGame,
+    phase: windowState.phase,
+    windows: {
+      roundStart: windowState.roundStart.toISOString(),
+      blueStart: windowState.blueStart.toISOString(),
+      blueEnd: windowState.blueEnd?.toISOString() ?? null,
+      openStart: windowState.openStart.toISOString(),
+      openEnd: windowState.openEnd?.toISOString() ?? null,
+    },
+    matchesDeadline: openRound?.matches_deadline?.toISOString() ?? null,
+    isBlue: viewerState.isBlue,
+    challengeableCount: challengeable.length,
+  })
+
   return {
     rankingId,
     playerName: playerFullName(viewer.users, userId),
-    nextAction: nextAction({
-      suspended: viewerState.isSuspended,
-      monthSaved,
-      roundMonth,
-      roundGame,
-      phase: windowState.phase,
-      windows: {
-        roundStart: windowState.roundStart.toISOString(),
-        blueStart: windowState.blueStart.toISOString(),
-        blueEnd: windowState.blueEnd?.toISOString() ?? null,
-        openStart: windowState.openStart.toISOString(),
-        openEnd: windowState.openEnd?.toISOString() ?? null,
-      },
-      matchesDeadline: openRound?.matches_deadline?.toISOString() ?? null,
-      isBlue: viewerState.isBlue,
-      challengeableCount: challengeable.length,
-    }),
+    nextAction: action,
     position: {
       current: viewer.position ?? null,
       lastMonthChange: lastMonthChangeFromRow(lastChangeRows[0]),
@@ -363,7 +386,11 @@ export async function loadDashboardPlayer(input: {
       games.map((row) => ({ month: monthOfGame(row), outcome: outcomeOf(row) })),
       Number(appMonthOf(now).slice(0, 4))
     ),
-    suggestions: { canChallenge: challengeable.length > 0, count: challengeable.length, items: suggestions },
+    suggestions: {
+      canChallenge: suggestionsVisible(action, challengeable.length),
+      count: challengeable.length,
+      items: suggestions,
+    },
     situation,
     lastResults: lastThree.map((game) => ({
       id: game.row.id,
@@ -373,5 +400,10 @@ export async function loadDashboardPlayer(input: {
     })),
     onLeave: leave.onLeave.map(toLeavePlayer),
     inactive: input.isAdmin ? leave.inactive.map(toLeavePlayer) : [],
+    otherGames: others.map((other) => ({
+      rankingId: other.row.ranking_id,
+      rankingName: other.row.rankings.name,
+      game: toRoundGame(other, null),
+    })),
   }
 }

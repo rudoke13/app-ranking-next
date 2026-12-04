@@ -1,5 +1,5 @@
 import { scheduledDateLabel } from "@/lib/domain/challenge-schedule"
-import type { NextAction, PlayerStats, Suggestion } from "@/lib/domain/dashboard-player"
+import type { NextAction, PlayerStats, RoundGame, Suggestion } from "@/lib/domain/dashboard-player"
 import type { GameOutcome } from "@/lib/domain/player-history"
 import type { HistorySituation } from "@/lib/domain/player-history-loader"
 import { monthSlashYear } from "@/lib/domain/ranking-past-months"
@@ -48,6 +48,24 @@ export function gameResultSentence(outcome: GameOutcome, opponentName: string): 
   return `${label}${detail ? ` ${detail}` : ""} contra ${opponentName}`
 }
 
+const gameLine = (game: RoundGame, now: Date) => ({
+  opponent: `${game.opponentName}${game.opponentPosition ? ` (${game.opponentPosition}º)` : ""}`,
+  date: scheduledDateLabel({
+    status: "scheduled",
+    dateToBeAgreed: game.dateToBeAgreed,
+    formatted: shortDateTime(game.scheduledFor, now),
+  }),
+})
+
+// Desafio sem resultado em outra categoria do jogador (o Dashboard mostra uma só).
+export function otherGameText(
+  input: { rankingName: string; game: RoundGame },
+  now: Date
+): { text: string; detail: string } {
+  const game = gameLine(input.game, now)
+  return { text: `${input.rankingName}: desafio marcado com ${game.opponent}`, detail: `Jogo: ${game.date}` }
+}
+
 export function nextActionText(action: NextAction, now: Date): { text: string; detail: string | null } {
   const at = (value: string) => shortDateTime(value, now)
   const day = (value: string) => shortDate(value, now)
@@ -69,15 +87,9 @@ export function nextActionText(action: NextAction, now: Date): { text: string; d
       }
     }
     case "game_pending": {
-      const game = action.game
-      const position = game.opponentPosition ? ` (${game.opponentPosition}º)` : ""
-      const date = scheduledDateLabel({
-        status: "scheduled",
-        dateToBeAgreed: game.dateToBeAgreed,
-        formatted: at(game.scheduledFor),
-      })
+      const game = gameLine(action.game, now)
       const deadline = action.matchesDeadline ? ` · prazo dos jogos: ${day(action.matchesDeadline)}` : ""
-      return { text: `Desafio marcado com ${game.opponentName}${position}`, detail: `Jogo: ${date}${deadline}` }
+      return { text: `Desafio marcado com ${game.opponent}`, detail: `Jogo: ${game.date}${deadline}` }
     }
     case "before_round":
       return {
@@ -138,7 +150,9 @@ export function suggestionLines(item: Suggestion) {
   const record = h2h.wins + h2h.losses > 0 ? `Confronto ${h2h.wins}V ${h2h.losses}D` : "Confronto: nenhum"
   const recent = item.recent.length ? item.recent.map(letter).join(" ") : "nenhum"
   return {
-    title: `${item.target.position}º ${item.name} · ${item.distance} acima`,
+    title: `${item.target.position}º ${item.name} · ${
+      item.distance > 0 ? `${item.distance} acima` : `${-item.distance} abaixo`
+    }`,
     reason: item.reason,
     // "Últimos jogos", não "dele": há categorias femininas
     record: `${record} · Últimos jogos: ${recent}`,

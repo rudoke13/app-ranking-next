@@ -17,6 +17,7 @@ import { formatDateInAppTz, nowInAppTimeZone, toDateTimeInputInAppTz } from "@/l
 import {
   lastResultLine,
   nextActionText,
+  otherGameText,
   situationText,
   statsLines,
   suggestionLines,
@@ -93,13 +94,9 @@ function NextActionCard({
   now: Date
   onReload: () => void
 }) {
-  const [formOpen, setFormOpen] = useState(false)
   const action = player.nextAction
   const { text, detail } = nextActionText(action, now)
   const game = action.kind === "game_pending" ? action.game : null
-  const whatsappUrl = game
-    ? buildWhatsAppUrl(game.opponentPhone, `Olá ${game.opponentName}, vamos combinar nosso desafio no ${rankingName}?`)
-    : null
   const showSuggestionsLink =
     (action.kind === "open" || action.kind === "blue_self") && player.suggestions.canChallenge
 
@@ -114,32 +111,7 @@ function NextActionCard({
           {detail ? <p className="text-sm text-muted-foreground">{detail}</p> : null}
         </div>
         {game ? (
-          <div className="flex flex-wrap gap-2">
-            {whatsappUrl ? (
-              <Button asChild className="bg-[#25D366] text-white shadow-sm hover:bg-[#1ebe5b]">
-                <a href={whatsappUrl} target="_blank" rel="noreferrer">
-                  <MessageCircle className="size-4" />
-                  WhatsApp
-                </a>
-              </Button>
-            ) : null}
-            {!formOpen ? <Button onClick={() => setFormOpen(true)}>Lançar resultado</Button> : null}
-          </div>
-        ) : null}
-        {game && formOpen ? (
-          <ChallengeResultForm
-            challenge={{
-              id: game.id,
-              scheduledFor: game.scheduledFor,
-              challengerName: game.isChallenger ? player.playerName : game.opponentName,
-              challengedName: game.isChallenger ? game.opponentName : player.playerName,
-            }}
-            onDone={() => {
-              setFormOpen(false)
-              onReload()
-            }}
-            onCancel={() => setFormOpen(false)}
-          />
+          <GameActions game={game} playerName={player.playerName} rankingName={rankingName} onReload={onReload} />
         ) : null}
         {showSuggestionsLink ? (
           <Button
@@ -152,8 +124,74 @@ function NextActionCard({
             Ver sugestões
           </Button>
         ) : null}
+        {player.otherGames.map((other) => {
+          const line = otherGameText(other, now)
+          return (
+            <div key={other.game.id} className="space-y-2 border-t border-primary/20 pt-3">
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-foreground">{line.text}</p>
+                <p className="text-sm text-muted-foreground">{line.detail}</p>
+              </div>
+              <GameActions
+                game={other.game}
+                playerName={player.playerName}
+                rankingName={other.rankingName}
+                onReload={onReload}
+              />
+            </div>
+          )
+        })}
       </CardContent>
     </Card>
+  )
+}
+
+// WhatsApp e "Lançar resultado" de um desafio sem resultado (como antes).
+function GameActions({
+  game,
+  playerName,
+  rankingName,
+  onReload,
+}: {
+  game: DashboardPlayer["otherGames"][number]["game"]
+  playerName: string
+  rankingName: string
+  onReload: () => void
+}) {
+  const [formOpen, setFormOpen] = useState(false)
+  const whatsappUrl = buildWhatsAppUrl(
+    game.opponentPhone,
+    `Olá ${game.opponentName}, vamos combinar nosso desafio no ${rankingName}?`
+  )
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {whatsappUrl ? (
+          <Button asChild className="bg-[#25D366] text-white shadow-sm hover:bg-[#1ebe5b]">
+            <a href={whatsappUrl} target="_blank" rel="noreferrer">
+              <MessageCircle className="size-4" />
+              WhatsApp
+            </a>
+          </Button>
+        ) : null}
+        {!formOpen ? <Button onClick={() => setFormOpen(true)}>Lançar resultado</Button> : null}
+      </div>
+      {formOpen ? (
+        <ChallengeResultForm
+          challenge={{
+            id: game.id,
+            scheduledFor: game.scheduledFor,
+            challengerName: game.isChallenger ? playerName : game.opponentName,
+            challengedName: game.isChallenger ? game.opponentName : playerName,
+          }}
+          onDone={() => {
+            setFormOpen(false)
+            onReload()
+          }}
+          onCancel={() => setFormOpen(false)}
+        />
+      ) : null}
+    </>
   )
 }
 

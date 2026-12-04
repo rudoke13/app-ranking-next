@@ -9,6 +9,7 @@ import {
   pickRoundGame,
   pickSuggestions,
   playerStats,
+  suggestionsVisible,
   recentChart,
   recentResultsByPlayer,
   streakText,
@@ -370,4 +371,32 @@ test("licença e inativos: só suspensos; licença tem posição de licença; or
     result.inactive.map((item) => item.userId),
     [5, 4, 7]
   )
+})
+
+test("sugestões: quem está abaixo (dois de acesso no mesmo mês) nunca é marcado", () => {
+  const result = pick([candidate(46), candidate(44), candidate(30, { wins: 0, losses: 1, lastResults: ["loss"] })], {
+    viewerPosition: 45,
+    isAccess: true,
+  })
+  const below = result.find((item) => item.target.position === 46)
+  assert.equal(below?.distance, -1)
+  assert.equal(below?.reason, null)
+  // o "maior ganho" é de quem está acima
+  assert.deepEqual(
+    result.filter((item) => item.reason).map((item) => item.target.position),
+    [44]
+  )
+})
+
+test("sugestões só aparecem quando o O que fazer agora não diz licença, mês salvo ou jogo", () => {
+  const visible = (overrides: Partial<NextActionInput>, count: number) =>
+    suggestionsVisible(nextAction({ ...base, ...overrides, challengeableCount: count }), count)
+  assert.equal(visible({}, 8), true)
+  assert.equal(visible({}, 0), false)
+  assert.equal(visible({ phase: "blue", isBlue: true }, 2), true)
+  // admin com categoria: o mês salvo não trava o botão dele, mas o cartão diz "salvo"
+  assert.equal(visible({ monthSaved: true }, 8), false)
+  assert.equal(visible({ suspended: true }, 8), false)
+  assert.equal(visible({ roundGame: game() }, 8), false)
+  assert.equal(visible({ roundGame: game(win()) }, 8), false)
 })
