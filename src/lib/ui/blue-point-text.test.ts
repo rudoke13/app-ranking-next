@@ -4,7 +4,7 @@ import path from "node:path"
 import { test } from "node:test"
 
 import { previousBlueMonths } from "../domain/blue-point-situation"
-import { bluePointRoundLine, bluePointSituationText, type BlueSituation } from "./blue-point-text"
+import { bluePointRoundLine, bluePointSituationText, blueUseState, type BlueSituation } from "./blue-point-text"
 
 const base: BlueSituation = {
   hasBlue: false,
@@ -74,6 +74,21 @@ test("linha da rodada: por que tinha o ponto azul e se usou", () => {
     bluePointRoundLine({ reason: "manual", previousMonths: [], used: false }),
     "Tinha o ponto azul: dado pela administração · não usou"
   )
+})
+
+test("rodada em andamento: não diz 'não usou' antes de a janela terminar", () => {
+  const end = new Date("2027-02-03T23:59:00-03:00")
+  assert.equal(blueUseState(false, end, new Date("2027-02-03T10:00:00-03:00")), null)
+  assert.equal(blueUseState(false, end, new Date("2027-02-04T00:00:00-03:00")), false)
+  assert.equal(blueUseState(true, end, new Date("2027-02-03T10:00:00-03:00")), true)
+  assert.equal(blueUseState(false, null, new Date("2027-02-03T10:00:00-03:00")), false)
+  assert.equal(
+    bluePointRoundLine({ reason: "no_reachable_opponent", previousMonths: ["2026-11"], used: null }),
+    "Tinha o ponto azul: sem adversário possível em novembro"
+  )
+  assert.equal(bluePointRoundLine({ reason: "manual", previousMonths: [], used: null }), "Tinha o ponto azul: dado pela administração")
+  const loader = readFileSync(path.join(process.cwd(), "src/lib/domain/player-history-loader.ts"), "utf8")
+  assert.match(loader, /used: blueUseState\(usedBlue\(month\), blueWindows\.get\(month\)\?\.blueEnd \?\? null, input\.now\)/)
 })
 
 test("rodadas que deram o ponto azul de uma rodada", () => {

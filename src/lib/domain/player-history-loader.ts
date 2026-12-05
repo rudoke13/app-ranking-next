@@ -29,7 +29,7 @@ import {
 } from "@/lib/domain/walkover-penalty"
 import { rankingConfig } from "@/lib/domain/ranking"
 import { formatDayTimeInAppTz } from "@/lib/timezone-client"
-import { bluePointRoundLine, bluePointSituationText } from "@/lib/ui/blue-point-text"
+import { bluePointRoundLine, bluePointSituationText, blueUseState } from "@/lib/ui/blue-point-text"
 import {
   CURRENT_RULES_FROM,
   playerFullName,
@@ -411,7 +411,7 @@ export async function loadPlayerHistory(input: {
         challengedMonths,
         threshold: blueThreshold,
       }),
-      used: usedBlue(month),
+      used: blueUseState(usedBlue(month), blueWindows.get(month)?.blueEnd ?? null, input.now),
     })
   }
 

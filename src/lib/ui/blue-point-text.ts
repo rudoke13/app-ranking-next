@@ -65,12 +65,19 @@ export function bluePointSituationText(s: BlueSituation, now: Date): string {
   return "Ponto azul: não."
 }
 
-export function bluePointRoundLine(input: { reason: BlueReason; previousMonths: string[]; used: boolean }): string {
-  const use = input.used ? "usou" : "não usou"
-  if (input.reason === "manual") return `Tinha o ponto azul: dado pela administração · ${use}`
-  if (!input.previousMonths.length) return `Tinha o ponto azul · ${use}`
+// Usou o ponto azul? null = ainda não usou, mas a janela não terminou (não diz "não usou").
+export function blueUseState(used: boolean, windowEnd: Date | null, now: Date): boolean | null {
+  if (used) return true
+  if (windowEnd && now.getTime() < windowEnd.getTime()) return null
+  return false
+}
+
+export function bluePointRoundLine(input: { reason: BlueReason; previousMonths: string[]; used: boolean | null }): string {
+  const use = input.used === null ? "" : input.used ? " · usou" : " · não usou"
+  if (input.reason === "manual") return `Tinha o ponto azul: dado pela administração${use}`
+  if (!input.previousMonths.length) return `Tinha o ponto azul${use}`
   if (input.reason === "no_reachable_opponent") {
-    return `Tinha o ponto azul: sem adversário possível em ${monthWord(input.previousMonths[input.previousMonths.length - 1])} · ${use}`
+    return `Tinha o ponto azul: sem adversário possível em ${monthWord(input.previousMonths[input.previousMonths.length - 1])}${use}`
   }
-  return `Tinha o ponto azul: desafiado em ${monthList(input.previousMonths)} · ${use}`
+  return `Tinha o ponto azul: desafiado em ${monthList(input.previousMonths)}${use}`
 }
