@@ -118,14 +118,20 @@ Conferido em leitura (04/12, só ids e posições). Gravado hoje × regra corrig
 |---|---|---|
 | 1 | #287 (22º, sem adversário em novembro); #97 (18º, de licença, desafiado em out e nov) | #197 (63º, tinha em novembro e não usou) |
 | 2 | #37 (4º, sem adversário em novembro) | — |
-| 3 | #212 (6º) e #190 (27º), os dois sem adversário em novembro | — |
+| 3 | #212 (6º) e #190 (27º), sem adversário em novembro; #55 (4º), #243 (10º), #307 (16º), #185 (24º), #108 (30º) e #227 (32º), desafiados em outubro e novembro | — |
 | 4 | #182 (2º, sem adversário em novembro) | — |
 
 Os outros já estão certos (os 6 da categoria 1 desafiados em outubro e
 novembro já têm o ponto azul gravado). A tabela foi conferida duas vezes: com
 o cálculo de hoje e com "sem adversário" medido na lista do início de
 novembro e nos jogos da rodada; as duas dão o mesmo resultado. Ela vira teste
-do acerto (o recálculo tem que dar exatamente isso). Depois do envio, com backup antes, o app
+do acerto (o recálculo tem que dar exatamente isso).
+
+Correção na execução (Task 2): a categoria 3 tem uma foto de início de
+dezembro/2026 solta (sem rodada de dezembro), que nas duas conferências entrou
+como "rodada sem jogo" e zerou a contagem. Com a lista vindo só das rodadas, a
+categoria 3 ganha também os 6 desafiados em outubro e novembro (linha acima).
+Total: 14 mudanças. Depois do envio, com backup antes, o app
 recalcula e grava o ponto azul de fevereiro nas 4 categorias.
 
 ---

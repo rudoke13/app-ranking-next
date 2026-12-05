@@ -13,6 +13,7 @@ import {
   noReachableOpponent,
   type BlueRound,
 } from "@/lib/domain/blue-point-rule"
+import { licenseReturnChallengeIds } from "@/lib/domain/license-return"
 import { getAccessThreshold, rankingConfig } from "@/lib/domain/ranking"
 
 const toMonthStart = (value: string) => new Date(`${value}-01T00:00:00`)
@@ -105,36 +106,22 @@ const resolveRecentReferenceMonthKeys = async (
   const monthKey = monthKeyFromDate(monthStart)
   const bound = options.inclusive ? { lte: monthKey } : { lt: monthKey }
 
-  const [roundRows, snapshotRows] = await Promise.all([
-    db.rounds.findMany({
-      where: {
-        status: { not: "draft" },
-        ranking_id: rankingId,
-        reference_month: bound,
-      },
-      select: { reference_month: true },
-      orderBy: { reference_month: "desc" },
-    }),
-    db.ranking_snapshots.findMany({
-      where: {
-        ranking_id: rankingId,
-        round_month: bound,
-      },
-      select: { round_month: true },
-      orderBy: { round_month: "desc" },
-    }),
-  ])
+  // Só rodadas (da categoria ou as antigas sem categoria, que valem para
+  // todas): uma foto solta sem rodada não pode virar "rodada sem jogo".
+  const roundRows = await db.rounds.findMany({
+    where: {
+      status: { not: "draft" },
+      OR: [{ ranking_id: rankingId }, { ranking_id: null }],
+      reference_month: bound,
+    },
+    select: { reference_month: true },
+    orderBy: { reference_month: "desc" },
+  })
 
   const monthKeys = new Set<string>()
-
   for (const row of roundRows) {
-    const monthKey = toMonthValueFromDate(row.reference_month)
-    if (monthKey) monthKeys.add(monthKey)
-  }
-
-  for (const row of snapshotRows) {
-    const monthKey = toMonthValueFromDate(row.round_month)
-    if (monthKey) monthKeys.add(monthKey)
+    const value = toMonthValueFromDate(row.reference_month)
+    if (value) monthKeys.add(value)
   }
 
   return Array.from(monthKeys)
@@ -437,21 +424,9 @@ export async function loadBlueRounds(rankingId: number, upTo: Date, limit: numbe
       : Promise.resolve([] as Array<{ month_key: Date; user_id: number }>),
   ])
 
-  // Jogo de volta da licença: marca do evento de criação (spec 2026-12-04-volta-licenca).
-  const licenseReturnIds = new Set(
-    games.length
-      ? (
-          await db.challenge_events.findMany({
-            where: {
-              challenge_id: { in: games.map((game) => game.id) },
-              event_type: "created",
-              payload: { path: ["license_return"], equals: true },
-            },
-            select: { challenge_id: true },
-          })
-        ).map((event) => event.challenge_id)
-      : []
-  )
+  // Jogo de volta da licença: marca do evento de criação, conferida no app
+  // (no banco real a coluna payload é texto).
+  const licenseReturnIds = await licenseReturnChallengeIds(games.map((game) => game.id))
 
   const rounds = new Map<string, BlueRound>(
     months.map((month) => [

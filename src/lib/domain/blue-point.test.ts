@@ -27,3 +27,15 @@ test("a avaliação usa a regra pura e o registro da abertura", () => {
   // os meses da sequência vão até a rodada R, inclusive
   assert.match(blue, /lte: monthKey/)
 })
+
+test("rodadas seguidas vêm da lista de rodadas, não de fotos soltas", () => {
+  const blue = source("./blue-point.ts")
+  const months = blue.slice(
+    blue.indexOf("const resolveRecentReferenceMonthKeys"),
+    blue.indexOf("export type BluePointReason")
+  )
+  // Foto de início solta (ex.: dezembro/2026 na categoria 3, sem rodada) não vira rodada.
+  assert.doesNotMatch(months, /ranking_snapshots/)
+  // Rodadas antigas sem categoria valem para todas.
+  assert.match(months, /\{ ranking_id: null \}/)
+})
