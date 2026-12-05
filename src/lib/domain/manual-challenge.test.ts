@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
-import { manualChallengeWarnings } from "./manual-challenge"
+import { challengeOrderProblem, manualChallengeWarnings } from "./manual-challenge"
 
 // Desafio manual do admin (spec 2026-12-04-blocos-6-7, 6.5): o admin pode criar
 // fora da regra, mas o app avisa o que está fora e pede o motivo.
@@ -28,10 +28,13 @@ test("mais de 10 posições acima: diz quantas e o limite", () => {
   ])
 })
 
-test("desafiante acima do desafiado", () => {
-  assert.deepEqual(manualChallengeWarnings({ ...base, challengerPosition: 5, challengedPosition: 9 }), [
-    "Fora da regra: o desafiante está acima do desafiado.",
-  ])
+test("desafiante acima do desafiado: não é aviso, é bloqueio (o cálculo da rodada não aceita)", () => {
+  assert.deepEqual(manualChallengeWarnings({ ...base, challengerPosition: 5, challengedPosition: 9 }), [])
+  assert.equal(challengeOrderProblem(5, 9), "O desafiante precisa estar abaixo do desafiado no ranking.")
+  assert.equal(challengeOrderProblem(9, 9), "O desafiante precisa estar abaixo do desafiado no ranking.")
+  assert.equal(challengeOrderProblem(12, 9), null)
+  assert.equal(challengeOrderProblem(null, 9), null)
+  assert.equal(challengeOrderProblem(5, null), null)
 })
 
 test("janela do ponto azul: sem ponto azul, ou ponto azul contra ponto azul", () => {
@@ -76,6 +79,8 @@ test("rota: avisos só para o admin, motivo obrigatório, prévia depois do 1 jo
   assert.match(route, /reason: z\.string\(\)\.trim\(\)\.max\(500\)\.optional\(\)/)
   assert.match(route, /dry_run: z\.boolean\(\)\.optional\(\)/)
   assert.match(create, /const warnings = isAdmin\s*\?\s*manualChallengeWarnings\(/)
+  const order = create.indexOf("challengeOrderProblem(")
+  assert.ok(order > 0 && order < create.indexOf("if (!isAdmin) {\n    if (\n      !challengerHasAccess"), "ordem conferida para todos, antes da distância")
   assert.match(create, /code: "REASON_REQUIRED"/)
   const pair = create.indexOf("if (pairChallenge)")
   const dryRun = create.indexOf("if (dryRun)")

@@ -2327,7 +2327,7 @@ export default function RankingList() {
                     {visiblePreview.autoWalkovers.length ? (
                       <div className="text-xs">
                         <p className="font-semibold text-foreground">
-                          Viram W.O. duplo ao salvar (sem resultado lancado):
+                          Viram W.O. duplo ao salvar (sem resultado lançado):
                         </p>
                         <ul className="mt-1 space-y-0.5 text-muted-foreground">
                           {visiblePreview.autoWalkovers.map((item) => (
@@ -2369,7 +2369,7 @@ export default function RankingList() {
                               <th className="py-1 pr-2 font-medium">Antes</th>
                               <th className="py-1 pr-2 font-medium">Agora</th>
                               <th className="py-1 pr-2 font-medium">Jogador</th>
-                              <th className="py-1 text-right font-medium">Mudanca</th>
+                              <th className="py-1 text-right font-medium">Mudança</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -2409,7 +2409,7 @@ export default function RankingList() {
                     {previewSplit.unchanged.length ? (
                       <details className="text-xs">
                         <summary className="cursor-pointer text-muted-foreground">
-                          Sem mudanca ({previewSplit.unchanged.length})
+                          Sem mudança ({previewSplit.unchanged.length})
                         </summary>
                         <ul className="mt-1 space-y-0.5 text-muted-foreground">
                           {previewSplit.unchanged.map((row) => (

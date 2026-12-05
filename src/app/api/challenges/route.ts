@@ -12,7 +12,7 @@ import {
 } from "@/lib/challenges/result"
 import { resolveChallengeWindows } from "@/lib/domain/challenges"
 import { findOpenRound, roundLabelsFor } from "@/lib/domain/round-lifecycle"
-import { manualChallengeWarnings } from "@/lib/domain/manual-challenge"
+import { challengeOrderProblem, manualChallengeWarnings } from "@/lib/domain/manual-challenge"
 import { ensureRoundsOpened } from "@/lib/domain/round-auto-open"
 import { notifyChallengeReceived } from "@/lib/domain/notifications"
 import { maxPositionsUp, ensureBaselineSnapshot, getAccessThreshold } from "@/lib/domain/ranking"
@@ -962,6 +962,12 @@ const handleCreateChallenge = async (request: Request) => {
 
   const challengerPosition = challengerMembership.position ?? 0
   const challengedPosition = challengedMembership.position ?? 0
+
+  // Ordem: o cálculo da rodada nunca aceita o desafiante acima do desafiado.
+  const orderProblem = challengeOrderProblem(challengerPosition, challengedPosition)
+  if (orderProblem) {
+    return NextResponse.json({ ok: false, message: orderProblem }, { status: 422 })
+  }
 
   if (!isAdmin) {
     if (

@@ -1,6 +1,17 @@
 // Desafio manual do admin (spec 2026-12-04-blocos-6-7, 6.5): o admin pode criar
 // fora da regra; o app diz o que está fora e pede o motivo. As regras são as
 // mesmas que travam o jogador em POST /api/challenges.
+//
+// O desafiante acima do desafiado não é aviso: o cálculo da rodada nunca aceita
+// esse jogo (nem do admin) e o Salvar ficaria travado. Bloqueia para todos.
+
+export function challengeOrderProblem(
+  challengerPosition: number | null,
+  challengedPosition: number | null
+): string | null {
+  if (!challengerPosition || !challengedPosition || challengerPosition < 0 || challengedPosition < 0) return null
+  return challengerPosition <= challengedPosition ? "O desafiante precisa estar abaixo do desafiado no ranking." : null
+}
 
 export function manualChallengeWarnings(input: {
   challengerPosition: number | null
@@ -23,8 +34,7 @@ export function manualChallengeWarnings(input: {
     }
   } else if (challenger !== null && challenged !== null) {
     const up = challenger - challenged
-    if (up < 0) warnings.push("Fora da regra: o desafiante está acima do desafiado.")
-    else if (up > input.maxUp) {
+    if (up > input.maxUp) {
       warnings.push(`Fora da regra: o desafiante está ${up} posições abaixo (o limite é ${input.maxUp}).`)
     }
   }
