@@ -5,6 +5,7 @@ import { db } from "@/lib/db"
 import { logAction } from "@/lib/domain/admin-log"
 import { isStaffActingForOthers } from "@/lib/domain/challenge-log"
 import { hasAdminAccess } from "@/lib/domain/permissions"
+import { licenseReturnChallengeIds } from "@/lib/domain/license-return"
 
 export async function POST(
   _request: Request,
@@ -54,10 +55,8 @@ export async function POST(
   // Jogo de volta da licença (spec 2026-12-04-volta-licenca-design.md, R5):
   // criado pelo app na abertura; só a administração cancela.
   if (!isAdmin) {
-    const licenseReturn = await db.challenge_events.findFirst({
-      where: { challenge_id: challengeId, event_type: "created", payload: { path: ["license_return"], equals: true } },
-      select: { id: true },
-    })
+    // Marca license_return do evento de criação, conferida no app.
+    const licenseReturn = (await licenseReturnChallengeIds([challengeId])).has(challengeId)
     if (licenseReturn) {
       return NextResponse.json(
         { ok: false, message: "O desafio de volta da licença só pode ser cancelado pela administração." },
