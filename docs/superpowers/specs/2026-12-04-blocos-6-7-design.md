@@ -66,7 +66,7 @@ revisão da volta da licença (spec 2026-12-04-volta-licenca-design.md).
 - Continua (regra que o app já aplica, agora escrita no regulamento): quem tinha
   o ponto azul na rodada R e **não usou** perde o ponto azul e a contagem
   recomeça; ser desafiado na rodada R não conta para a nova contagem.
-  **A confirmar com o usuário** o que é "tinha" (ver "Pergunta em aberto").
+  O que é "tinha": ver a seção "Não usou, recomeça" no fim.
 - Ponto azul dado ou tirado pelo admin vale até o próximo Salvar/Fechar.
 - Decisão minha: o **Restaurar** devolve a marcação do ponto azul da rodada R
   (lida do registro da abertura em `blue_point_history`), já que o Salvar a
@@ -317,11 +317,12 @@ por outro agente e pedido de OK antes de mandar para a main.
 - Texto da distância segue o app (posições no momento do desafio), e os
   exemplos 7.4 e 7.5 seguem o cálculo do app.
 
-## Pergunta em aberto (do usuário)
+## "Não usou, recomeça": quem conta como "tinha" (decidido)
 
-"Não usou, recomeça": quem conta como **tinha** o ponto azul na rodada?
+Desenho aprovado pelo usuário em 04/12 ("Pode seguir"), com a opção
+recomendada abaixo.
 
-- **Recomendado:** quem tinha o ponto azul marcado na rodada, por qualquer
+- **Escolhida:** quem tinha o ponto azul marcado na rodada, por qualquer
   motivo (2 seguidas, sem adversário ou dado pelo admin). Não usou: a contagem
   recomeça. Não conta como "não usou" quem estava de licença na rodada ou teve
   o jogo de volta da licença (não tinha como usar). A partir de
