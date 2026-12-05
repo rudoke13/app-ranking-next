@@ -19,6 +19,7 @@ import { canManageRanking } from "@/lib/domain/collaborator-access"
 import { isMonthSaved } from "@/lib/domain/round-actions"
 import { ensureRoundsOpened } from "@/lib/domain/round-auto-open"
 import { roundLabelsFor, roundStateFor } from "@/lib/domain/round-lifecycle"
+import { roundAutoWalkoverIds } from "@/lib/domain/auto-walkover"
 import {
   bluePointUsersOfMonth,
   estimatedSourceMonth,
@@ -849,6 +850,11 @@ export async function GET(
         value: requestedMonthValue,
         label: monthLabel(monthStart),
         saved: monthSaved,
+        // W.O. automáticos da rodada salva (texto do Restaurar, 6.9): só a equipe.
+        autoWalkovers:
+          canManage && monthSaved
+            ? (await roundAutoWalkoverIds(db, rankingId, monthStart, nextMonth)).length
+            : 0,
         isPast: isPastMonth,
         estimated: estimatedRows.length > 0,
       },

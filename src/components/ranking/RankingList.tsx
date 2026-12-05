@@ -144,7 +144,7 @@ type PlayersResponse = {
   canManage?: boolean
   canManageAll?: boolean
   ranking: RankingItem
-  month: { value: string; label: string; saved?: boolean; isPast?: boolean; estimated?: boolean }
+  month: { value: string; label: string; saved?: boolean; isPast?: boolean; estimated?: boolean; autoWalkovers?: number }
   currentMonth?: string
   // Rodada aberta e próxima programada da categoria; nome de cada mês de rodada.
   roundState?: {

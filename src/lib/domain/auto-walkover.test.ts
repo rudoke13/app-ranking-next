@@ -52,9 +52,21 @@ test("desfazer devolve o jogo a sem resultado", () => {
 test("Restaurar desfaz os W.O. automáticos da rodada (forma)", () => {
   const actions = readFileSync(new URL("./round-actions.ts", import.meta.url), "utf8")
   const restore = actions.slice(actions.indexOf("export async function restoreMonth"), actions.indexOf("const rolloverTargetIds"))
-  assert.match(restore, /autoWalkoverChallengeIds\(tx,/)
+  assert.match(restore, /roundAutoWalkoverIds\(tx, rankingId, start, end\)/)
   assert.match(restore, /automatic_double_walkover_undone: true/)
   assert.match(restore, /autoWalkoversUndone/)
   const own = readFileSync(new URL("./auto-walkover.ts", import.meta.url), "utf8")
   assert.doesNotMatch(own, /path:/)
+})
+
+test("Desafios mostram o selo e o Ranking recebe a contagem (forma)", () => {
+  const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8")
+  const challenges = read("../../app/api/challenges/route.ts")
+  assert.match(challenges, /autoWalkoverChallengeIds\(\s*db,/)
+  assert.match(challenges, /autoWalkover: autoWalkoverIds\.has\(challenge\.id\)/)
+  const card = read("../../components/challenges/ChallengeCard.tsx")
+  assert.match(card, /label="W\.O\. automático"/)
+  assert.match(card, /Sem resultado no fechamento da rodada\./)
+  const players = read("../../app/api/rankings/[id]/players/route.ts")
+  assert.match(players, /autoWalkovers:\s+canManage && monthSaved/)
 })

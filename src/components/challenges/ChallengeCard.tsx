@@ -75,6 +75,8 @@ export type ChallengeItem = {
   dateToBeAgreed?: boolean
   // Jogo de volta da licença, criado pelo app (spec 2026-12-04-volta-licenca-design.md)
   licenseReturn?: boolean
+  // W.O. criado pelo Salvar (jogo sem resultado no fechamento).
+  autoWalkover?: boolean
   playedAt: string | null
   challengerGames: number | null
   challengedGames: number | null
@@ -726,6 +728,13 @@ function ChallengeCardComponent({
                 className="px-2 py-0.5 text-[11px]"
               />
             ) : null}
+            {challenge.autoWalkover ? (
+              <StatPill
+                label="W.O. automático"
+                tone="warning"
+                className="px-2 py-0.5 text-[11px]"
+              />
+            ) : null}
           </div>
           <StatPill
             label={statusDisplay.label}
@@ -803,6 +812,9 @@ function ChallengeCardComponent({
               />
             </span>
           </div>
+          {challenge.autoWalkover ? (
+            <p className="text-xs text-muted-foreground">Sem resultado no fechamento da rodada.</p>
+          ) : null}
         </div>
 
         {error ? (

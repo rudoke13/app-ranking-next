@@ -10,7 +10,7 @@ import {
 } from "@/lib/domain/blue-point"
 import { withoutManualChanges } from "@/lib/domain/blue-point-rule"
 import { restoreRoundBluePoints } from "@/lib/domain/blue-point-record"
-import { autoWalkoverChallengeIds, undoAutoWalkoverData } from "@/lib/domain/auto-walkover"
+import { roundAutoWalkoverIds, undoAutoWalkoverData } from "@/lib/domain/auto-walkover"
 import {
   rankingConfig,
   getAccessThreshold,
@@ -600,20 +600,10 @@ export async function restoreMonth(rankingId: number, referenceMonth: string, ac
     // lido do registro da abertura (spec 2026-12-04-blocos-6-7, A1).
     await restoreRoundBluePoints(tx, rankingId, monthKey)
     // W.O. automáticos do Salvar voltam a "sem resultado" (6.9).
-    const doubleWalkovers = await tx.challenges.findMany({
-      where: {
-        ranking_id: rankingId,
-        status: "completed",
-        challenger_walkover: true,
-        challenged_walkover: true,
-        ...challengesInPeriod(start, end),
-      },
-      select: { id: true },
-    })
-    const automatic = await autoWalkoverChallengeIds(tx, doubleWalkovers.map((row) => row.id))
+    const automatic = await roundAutoWalkoverIds(tx, rankingId, start, end)
     const undoneAt = new Date()
     const autoWalkoversUndone: number[] = []
-    for (const challengeId of [...automatic].sort((a, b) => a - b)) {
+    for (const challengeId of automatic) {
       const undone = await tx.challenges.updateMany({
         where: { id: challengeId, status: "completed", challenger_walkover: true, challenged_walkover: true },
         data: undoAutoWalkoverData(undoneAt),

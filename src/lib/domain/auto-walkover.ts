@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client"
 
 import { db } from "@/lib/db"
+import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import { eventObject } from "@/lib/domain/month-flow"
 
 // W.O. automático (spec 2026-12-04-blocos-6-7, 6.9): o Salvar grava o jogo sem
@@ -40,6 +41,27 @@ export async function autoWalkoverChallengeIds(
     select: { id: true, challenge_id: true, created_at: true, payload: true },
   })
   return autoWalkoverIdsFromEvents(events)
+}
+
+// W.O. automáticos de uma rodada da categoria (período [start, end)), em ordem.
+export async function roundAutoWalkoverIds(
+  client: Prisma.TransactionClient | typeof db,
+  rankingId: number,
+  start: Date,
+  end: Date
+): Promise<number[]> {
+  const doubles = await client.challenges.findMany({
+    where: {
+      ranking_id: rankingId,
+      status: "completed",
+      challenger_walkover: true,
+      challenged_walkover: true,
+      ...challengesInPeriod(start, end),
+    },
+    select: { id: true },
+  })
+  const ids = await autoWalkoverChallengeIds(client, doubles.map((row) => row.id))
+  return [...ids].sort((a, b) => a - b)
 }
 
 // O que o Salvar mudou no jogo, de volta a "sem resultado".

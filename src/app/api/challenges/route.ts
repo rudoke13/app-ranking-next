@@ -35,6 +35,7 @@ import {
 } from "@/lib/preferences/ranking-visibility"
 import { normalizeAppDateTimeInput, parseAppDateTime } from "@/lib/timezone"
 import { licenseReturnChallengeIds } from "@/lib/domain/license-return"
+import { autoWalkoverChallengeIds } from "@/lib/domain/auto-walkover"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -558,6 +559,16 @@ export async function GET(request: Request) {
   // Jogo de volta da licença (spec 2026-12-04-volta-licenca-design.md): selo no
   // cartão e sem os 5 minutos de cancelar para o jogador.
   const licenseReturnIds = await licenseReturnChallengeIds(sorted.map((entry) => entry.challenge.id))
+  // W.O. automático do Salvar (spec 2026-12-04-blocos-6-7, 6.9): selo no cartão.
+  const autoWalkoverIds = await autoWalkoverChallengeIds(
+    db,
+    sorted
+      .filter(
+        ({ challenge }) =>
+          challenge.status === "completed" && challenge.challenger_walkover && challenge.challenged_walkover
+      )
+      .map(({ challenge }) => challenge.id)
+  )
 
   const data = sorted.map((entry) => {
     const challenge = entry.challenge
@@ -619,6 +630,7 @@ export async function GET(request: Request) {
       // "YYYY-MM" da rodada do jogo; null em jogo antigo sem rodada.
       roundMonth: challengeRoundMonthValue(challenge) || null,
       licenseReturn,
+      autoWalkover: autoWalkoverIds.has(challenge.id),
       dateToBeAgreed: isDateToBeAgreed({
         createdAt: challenge.created_at ?? null,
         scheduledFor: challenge.scheduled_for,
