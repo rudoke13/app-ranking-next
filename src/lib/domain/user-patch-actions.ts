@@ -149,3 +149,15 @@ export function attachPositions(
   }
   return result
 }
+
+// B1 (spec 2026-12-04-blocos-6-7): categorias que a edição do usuário pode
+// mexer, em ordem crescente (a mesma ordem em toda trava evita espera cruzada).
+export function categoriesToLock(input: {
+  current: number[]
+  moveTo?: number | null
+  membershipRanking?: number | null
+  playerRankings?: number[] | null
+}): number[] {
+  const ids = [...input.current, input.moveTo, input.membershipRanking, ...(input.playerRankings ?? [])]
+  return [...new Set(ids.filter((id): id is number => typeof id === "number"))].sort((a, b) => a - b)
+}

@@ -43,10 +43,14 @@ async function change(request: Request | null, params: Promise<{ id: string }>, 
     })
     const problem = licenseReturnProblem(membership)
     if (problem || !membership) return { problem, status: membership ? 422 : 404 }
-    await tx.ranking_memberships.update({
-      where: { id: membership.id },
+    // Só grava se ainda estiver de licença (a equipe pode ter tirado a licença).
+    const saved = await tx.ranking_memberships.updateMany({
+      where: { id: membership.id, is_suspended: true },
       data: { return_mode: wanted?.mode ?? null, return_requested_at: wanted?.requestedAt ?? null },
     })
+    if (!saved.count) {
+      return { problem: licenseReturnProblem({ is_suspended: false, license_position: null }), status: 422 }
+    }
     return { problem: null, status: 200 }
   })
 

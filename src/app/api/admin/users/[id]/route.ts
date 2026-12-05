@@ -15,6 +15,8 @@ import { removeRankingMembership } from "@/lib/domain/memberships"
 import { syncManualBlueRecord } from "@/lib/domain/blue-point-record"
 import { POSITION_EDIT_REFUSED_MESSAGE, readPositions } from "@/lib/domain/admin-log"
 import { logUserPatch, readUserState } from "@/lib/domain/user-patch-log"
+import { categoriesToLock } from "@/lib/domain/user-patch-actions"
+import { lockCategory } from "@/lib/domain/round-lifecycle"
 import { hasStaffAccess } from "@/lib/domain/permissions"
 
 type MembershipUpdate = {
@@ -140,6 +142,9 @@ const suspendMembership = async (
       is_suspended: true,
       license_position: storedLicensePosition,
       position: storedLicensePosition,
+      // Licença ligada pela equipe: a volta marcada antes não vale mais.
+      return_mode: null,
+      return_requested_at: null,
     },
     select: membershipResultSelect,
   })
@@ -603,6 +608,16 @@ export async function PATCH(
     }
 
     const result = await db.$transaction(async (tx) => {
+      // B1 (spec 2026-12-04-blocos-6-7): mesma trava da abertura da rodada e da
+      // volta marcada pelo jogador, antes de ler o jogador.
+      for (const rankingId of categoriesToLock({
+        current: existing.ranking_memberships.map((row) => row.ranking_id),
+        moveTo: moveToRankingId,
+        membershipRanking: membershipInput?.ranking_id,
+        playerRankings: uniquePlayerRankingIds,
+      })) {
+        await lockCategory(tx, rankingId)
+      }
       // Registro (spec 2026-12-04-historico-acoes): estado e posições antes.
       const before = await readUserState(tx, userId)
       const rankingScope = Array.from(

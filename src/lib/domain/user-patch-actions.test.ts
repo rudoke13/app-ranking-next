@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { attachPositions, userPatchActions, type UserState } from "./user-patch-actions"
+import { attachPositions, categoriesToLock, userPatchActions, type UserState } from "./user-patch-actions"
 
 // Edição de usuário pela equipe (spec 2026-12-04-historico-acoes-design.md, R1):
 // só o que mudou vira registro; dados pessoais sem valores.
@@ -138,4 +138,12 @@ test("attachPositions: troca de categoria leva as duas categorias; conta leva o 
 
   const [off] = attachPositions([{ action: "account_deactivated", rankingId: null }], diff, 7)
   assert.deepEqual(off.positions, diff)
+})
+
+// B1 (spec 2026-12-04-blocos-6-7): a edição trava as categorias envolvidas,
+// em ordem crescente, antes de ler o jogador (mesma trava da abertura).
+test("categorias a travar: todas as envolvidas, sem repetir, em ordem crescente", () => {
+  assert.deepEqual(categoriesToLock({ current: [3, 1], moveTo: 2, membershipRanking: 1, playerRankings: [4] }), [1, 2, 3, 4])
+  assert.deepEqual(categoriesToLock({ current: [] }), [])
+  assert.deepEqual(categoriesToLock({ current: [5], moveTo: null, membershipRanking: null, playerRankings: null }), [5])
 })

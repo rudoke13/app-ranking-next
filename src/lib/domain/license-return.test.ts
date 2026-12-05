@@ -202,3 +202,29 @@ test("Dashboard: os números da volta seguem a lista de hoje (revisão final)", 
   assert.match(dialog, /licenseReturnOptions\(action\)/)
   assert.doesNotMatch(dialog, /from \+ 1/)
 })
+
+// B1 (spec 2026-12-04-blocos-6-7): edição de usuário e volta marcada pelo
+// jogador não se cruzam.
+test("edição de usuário trava as categorias antes de ler o jogador", () => {
+  const users = source("../../app/api/admin/users/[id]/route.ts")
+  const patch = users.slice(users.indexOf("export async function PATCH"))
+  const start = patch.indexOf("const result = await db.$transaction(async (tx) => {")
+  assert.ok(start >= 0)
+  const body = patch.slice(start)
+  const lockLoop = body.indexOf("for (const rankingId of categoriesToLock(")
+  const lock = body.indexOf("await lockCategory(tx, rankingId)")
+  const read = body.indexOf("await readUserState(tx")
+  assert.ok(lockLoop >= 0 && lock > lockLoop && read > lock, "trava antes de readUserState")
+})
+
+test("licença ligada pela equipe apaga a volta marcada", () => {
+  const users = source("../../app/api/admin/users/[id]/route.ts")
+  const suspend = users.slice(users.indexOf("const suspendMembership"), users.indexOf("const reactivateMembership"))
+  assert.match(suspend, /return_mode: null/)
+  assert.match(suspend, /return_requested_at: null/)
+})
+
+test("jogador marca a volta só se ainda estiver de licença na hora de gravar", () => {
+  const route = source("../../app/api/rankings/[id]/license-return/route.ts")
+  assert.match(route, /ranking_memberships\.updateMany\(\{\s*where: \{ id: membership\.id, is_suspended: true \}/)
+})
