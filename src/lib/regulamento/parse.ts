@@ -17,9 +17,9 @@ export type Block =
 export type Section = { number: number | null; title: string; id: string; blocks: Block[] }
 export type Regulamento = { title: string; intro: Block[]; sections: Section[] }
 
-// Seções que só admin e colaborador veem: 8 (passo a passo do admin) e 10 (pontos a
-// confirmar). Decidido em 02/12/2026.
-export const ADMIN_ONLY_SECTIONS = [8, 10]
+// Seções que só admin e colaborador veem: 8 (passo a passo do admin). A 10 (pontos a
+// confirmar) saiu em 05/12/2026: os pontos foram para o corpo do regulamento.
+export const ADMIN_ONLY_SECTIONS = [8]
 
 const LIST_ITEM = /^(\s*)(?:[-*]|(\d+)\.)\s+(.*)$/
 const indentOf = (line: string) => line.length - line.trimStart().length

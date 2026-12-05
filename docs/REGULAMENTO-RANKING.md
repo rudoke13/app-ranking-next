@@ -1,6 +1,6 @@
 # Regulamento do Ranking TCC
 
-Versão de 02/12/2026, confirmada pelo responsável do ranking.
+Versão de 05/12/2026, confirmada pelo responsável do ranking.
 
 ## 1. Categorias e limites
 
@@ -21,10 +21,11 @@ Versão de 02/12/2026, confirmada pelo responsável do ranking.
    - os **desafios livres**, em que qualquer jogador desafia;
    - o **prazo dos jogos**.
 2. **O desafio pertence à rodada que estava aberta quando ele foi criado**, para sempre. Remarcar ou lançar o resultado depois não muda a rodada. Exemplo: a rodada de fevereiro vai de 28/01 a 28/02; um jogo marcado para 29/01 conta em fevereiro.
-3. Cada jogador desafia ou é desafiado **uma vez por rodada** em cada categoria. O mesmo confronto não se repete na mesma rodada.
+3. Cada jogador tem **no máximo 1 jogo por rodada** em cada categoria: ou desafia, ou é desafiado, nunca os dois. Vale também para o desafio criado pelo admin e para o desafio de volta da licença.
 4. As rodadas são **numeradas no ano** e levam o nome do mês a que se referem: "1ª rodada de 2027 · fevereiro", "2ª rodada de 2027 · março", e assim por diante.
 5. Cada categoria tem **no máximo uma rodada aberta** por vez. O admin pode programar as rodadas do ano: cada uma abre sozinha na data marcada, se a anterior já tiver sido fechada.
 6. **Sem rodada aberta, ninguém desafia.** O Ranking, o Início e os Desafios mostram quando abre a próxima.
+7. **Rodadas seguidas** são uma depois da outra, mesmo com meses sem rodada no meio. Novembro e fevereiro são seguidas, para o ponto azul e para o W.O.
 
 ## 3. Criar, cancelar e remarcar um desafio
 
@@ -35,14 +36,15 @@ Versão de 02/12/2026, confirmada pelo responsável do ranking.
 
 ## 4. Ponto azul
 
-1. O jogador ganha o ponto azul se:
-   - foi **desafiado em 2 meses seguidos** (o 1º colocado não ganha); ou
-   - **não tem nenhum adversário que possa desafiar** dentro das regras.
+1. Quando o admin salva e quando fecha a rodada, o app marca o ponto azul da **rodada seguinte**, contando até a rodada que acabou. O jogador ganha o ponto azul se:
+   - foi **desafiado em 2 rodadas seguidas** (o 1º colocado da lista final da rodada não ganha); ou
+   - **não tinha nenhum adversário possível** na rodada, pela lista do início da rodada e pelos jogos daquela rodada.
 2. Com o ponto azul, o jogador desafia na janela exclusiva do início da rodada.
 3. **Na janela do ponto azul, um ponto azul não desafia outro ponto azul.**
 4. Quem tem ponto azul e já desafiou na janela azul não desafia de novo na janela livre.
-5. **Ponto azul não usado vence.** Não acumula para a rodada seguinte.
-6. O admin pode dar ou tirar o ponto azul.
+5. **Ponto azul não usado vence** e **a contagem recomeça**: ser desafiado na rodada em que não usou não conta. Vale para quem tinha o ponto azul por qualquer motivo. Quem estava de licença ou teve o jogo de volta da licença na rodada não perde por não usar.
+6. O admin pode dar ou tirar o ponto azul. Vale até o próximo Salvar; o Fechar rodada mantém o que o admin mudou depois do Salvar.
+7. No **Meu histórico**, o jogador vê se tem o ponto azul e por quê.
 
 ## 5. Desafio de acesso (Masculino Geral, Feminino A e Master 45+)
 
@@ -64,7 +66,11 @@ Versão de 02/12/2026, confirmada pelo responsável do ranking.
 
 ## 7. Como o ranking da rodada é calculado
 
-O ponto de partida é o **ranking do início da rodada**. Quem entrou no ranking durante a rodada vai para o fim dessa lista, na ordem de inscrição. **Todas as posições e distâncias desta seção são contadas nesse ranking de início.**
+O ponto de partida é o **ranking do início da rodada**. Quem entrou no ranking durante a rodada vai para o fim dessa lista, na ordem de inscrição.
+
+- A **distância de cada desafio** é contada pelas posições **no momento em que o desafio foi criado**. Durante a rodada, a lista só muda com licença, entrada de jogador ou ajuste do admin.
+- A **queda** é aplicada na lista do momento, jogo a jogo (7.2).
+- A **posição disputada** (7.5) serve só para desempate.
 
 ### 7.1. O que cada resultado faz
 
@@ -89,7 +95,7 @@ Como todos os jogos mexem na mesma lista, o resultado de cada jogador depende do
 
 Quem desafiou e perdeu **nunca cai mais do que desafiou**: termina no máximo em início + distância. No W.O. duplo, nunca cai mais que 1.
 
-Exceção: quando dois jogadores que perderam caem para a mesma posição, só um cabe nela. Fica quem começou o mês em posição melhor, e o outro termina 1 posição abaixo do seu limite. Exemplo: o 12º desafiou 8 acima e o 13º desafiou 7 acima, e os dois perderam. Os dois caem até o 20º: o 12º fica em 20º e o 13º em 21º.
+Exceção: quando dois jogadores que perderam caem para a mesma posição, só um cabe nela. Quem começou em posição melhor fica na frente, e o outro termina **logo atrás**. Exemplo: o 12º desafiou 8 acima e o 13º desafiou 7 acima, e os dois perderam. Pelo limite, os dois iriam para o 20º: o 12º termina em 19º e o 13º logo atrás, em 20º.
 
 ### 7.5. Conflito de posição
 
@@ -103,14 +109,17 @@ Por isso, um vencedor que veio de baixo não passa quem caiu para uma posição 
 
 Exemplos:
 
-- O 16º desafiou o 15º e perdeu: disputa o 17º. O 27º venceu o 17º: também disputa o 17º. Fica o que começou em 16º, que termina na frente do vencedor.
+- O 16º desafiou o 15º e perdeu: disputa o 17º. O 27º venceu o 17º: também disputa o 17º. Fica o que começou em 16º, que termina na frente do vencedor. Resultado: o 16º termina em 16º, o 27º em 17º e o 17º em 18º (o 16º não cai: veja a exceção do 7.6).
 - O 7º desafiou o 3º e perdeu: disputa o 11º. O 11º venceu o 10º: disputa o 10º. Não há conflito: o 10º vem antes do 11º, então o vencedor termina na frente.
 
 ### 7.6. Quem perde tem que cair
 
 Quem perdeu termina pelo menos 1 posição abaixo de onde começou o mês.
 
-Exceção: quando muitos jogadores de cima caem para trás dele e o vencedor de baixo não pode passá-lo pelo item 7.5, ele sobe junto com a fila e pode terminar acima de onde começou, porque tem o ranking melhor. Exemplo: o 16º perdeu; o 12º e o 13º caíram para trás dele; os vencedores que vieram de baixo não podem passá-lo. Ele termina em 14º.
+Exceções:
+
+- Quando muitos jogadores de cima caem para trás dele e o vencedor de baixo não pode passá-lo pelo item 7.5, ele sobe junto com a fila e pode terminar acima de onde começou, porque tem o ranking melhor. Exemplo: o 16º perdeu; o 12º e o 13º caíram para trás dele; os vencedores que vieram de baixo não podem passá-lo. Ele termina em 14º.
+- Quem perdeu **não cai** quando o jogador logo abaixo dele perdeu para alguém que veio de baixo: o vencedor não pode passá-lo (7.5) e quem foi vencido fica atrás do vencedor (7.7). Exemplo: o 2º desafiou o 1º e perdeu; o 5º venceu o 3º. Fica 1º, 2º, 5º, 3º: o 2º continua em 2º.
 
 ### 7.7. Quem foi desafiado e perdeu fica atrás de quem o venceu
 
@@ -121,8 +130,10 @@ Quem foi desafiado e perdeu termina sempre atrás de quem o venceu, a não ser q
 - Conta para quem **deu W.O.** (não compareceu). No W.O. duplo, conta para os dois.
 - O jogador é penalizado se tiver **2 W.O. em rodadas seguidas** ou **3 W.O. no mesmo ano** (janeiro a dezembro), contando pelo **mês da rodada**: a rodada de fevereiro de 2027 conta em 2027, mesmo que tenha aberto em 28/01.
 - A regra dos 3 no ano **começa a contar em janeiro de 2027**. Os W.O. de 2026 não contam para ela. Em 2026 vale só a regra dos 2 seguidos.
-- Perde 10 posições **uma vez só na rodada**, mesmo que caia nas duas regras.
+- Perde 10 posições **uma vez só na rodada**, mesmo que caia nas duas regras. Se houver menos de 10 jogadores abaixo, ele vai para o último lugar.
 - Quando é penalizado pela regra dos 3 no ano, **a conta do ano zera**.
+- A penalidade dos 2 seguidos **não zera** a conta do ano. Exemplo: W.O. em fevereiro e março de 2027 (penalidade em março) e outro em maio: é o 3º do ano, então há nova penalidade em maio.
+- **W.O. justificado** (com atestado aceito pela administração) não conta para a penalidade.
 - A penalidade é aplicada **depois de todos os jogos** e não é devolvida pelos itens 7.3 a 7.6.
 
 ### 7.9. Suspensos
@@ -151,26 +162,17 @@ Quem foi desafiado e perdeu termina sempre atrás de quem o venceu, a não ser q
    - quem mudou, com a posição de início e a posição nova;
    - os W.O. automáticos e as penalidades;
    - a explicação de cada jogo.
-2. **Salvar:** grava o resultado e os W.O. automáticos e recalcula o ponto azul. Não fecha a rodada. Recusa se:
+2. **Salvar:** grava o resultado e os W.O. automáticos e marca o ponto azul da próxima rodada (seção 4). Não fecha a rodada. Recusa se:
    - algum desafio está fora da regra (o admin corrige ou cancela antes);
    - algum resultado mudou depois da prévia (é preciso Atualizar de novo);
    - a rodada já foi salva.
 3. **Modo edição:** depois do Salvar, o admin pode ajustar posições à mão.
-4. **Fechar rodada:** só com a rodada salva. Fecha a rodada com as posições como estão, sem recalcular, e **não abre a próxima**: a próxima programada abre na data dela (ou na hora, se a data já passou e o ponto azul dela ainda não começou). Recusa se algum desafio da rodada foi criado ou alterado depois do Salvar, ou ainda está sem resultado. Nesse caso: Restaurar, depois Atualizar, depois Salvar.
-5. **Restaurar:** volta o ranking ao início da rodada e apaga o resultado salvo. Os W.O. automáticos continuam gravados nos desafios.
-6. Com a rodada salva e ainda aberta, o admin não apaga um desafio dela sem Restaurar antes. Numa rodada já fechada, apaga normalmente.
-7. **Programar rodadas** (Admin → Rodadas): o admin programa as rodadas do ano (de uma categoria ou de todas), estende uma rodada aberta mudando o encerramento, muda as datas de uma programada (e, se quiser, empurra as seguintes junto), abre uma programada na hora ou a exclui. Se a data de abrir chega com a anterior ainda aberta, a nova espera e o admin é avisado. Se o ponto azul dela já passou, ela não abre sozinha: o admin ajusta as datas e abre.
+4. **Fechar rodada:** só com a rodada salva. Fecha a rodada com as posições como estão, sem recalcular, marca de novo o ponto azul com as posições finais (mantendo o que o admin deu ou tirou à mão depois do Salvar) e **não abre a próxima**: a próxima programada abre na data dela (ou na hora, se a data já passou e o ponto azul dela ainda não começou). Recusa se algum desafio da rodada foi criado ou alterado depois do Salvar, ou ainda está sem resultado. Nesse caso: Restaurar, depois Atualizar, depois Salvar.
+5. **Restaurar:** volta o ranking ao início da rodada, apaga o resultado salvo e devolve o ponto azul da rodada. Os W.O. automáticos continuam gravados nos desafios.
+6. **Fechar todas as categorias** fecha só as categorias marcadas para isso. O Feminino B fica de fora e é fechado separado.
+7. Com a rodada salva e ainda aberta, o admin não apaga um desafio dela sem Restaurar antes. Numa rodada já fechada, apaga normalmente.
+8. **Programar rodadas** (Admin → Rodadas): o admin programa as rodadas do ano (de uma categoria ou de todas), estende uma rodada aberta mudando o encerramento, muda as datas de uma programada (e, se quiser, empurra as seguintes junto), abre uma programada na hora ou a exclui. Se a data de abrir chega com a anterior ainda aberta, a nova espera e o admin é avisado. Se o ponto azul dela já passou, ela não abre sozinha: o admin ajusta as datas e abre.
 
 ## 9. Depois que o admin salva o resultado da rodada
 
 O jogador **não cria desafio, não lança resultado, não muda placar e não remarca** naquela rodada. Só o admin.
-
-## 10. Pontos a confirmar
-
-Estes pontos ainda dependem de decisão do responsável do ranking.
-
-**A. 2 W.O. seguidos e a conta do ano.** A penalidade dos 2 seguidos **não zera** a conta do ano. Exemplo: W.O. em fevereiro e março de 2027 (penalidade em março) e outro em maio. Esse é o 3º do ano, então há nova penalidade em maio.
-
-**B. Atestado.** W.O. com atestado aprovado não deveria contar para a penalidade. Isso ainda não existe no sistema; hoje todo W.O. conta.
-
-**C. Feminino B no "Fechar todas as categorias".** Fica de fora e é fechado separado.
