@@ -111,6 +111,7 @@ type ChallengeLockInspectData = {
   user_id: number
   ranking_id: number
   month: string
+  round_label: string
   blocked: boolean
   pending_count: number
   completed_count: number
@@ -122,6 +123,7 @@ type ChallengeLockActionData = {
   user_id: number
   ranking_id: number
   month: string
+  round_label?: string
   affected?: number
   challenge_ids?: number[]
   deleted_challenge_id?: number
@@ -786,17 +788,14 @@ export default function AdminUsuariosPage() {
     return rawValue || suggested
   }
 
+  // Rodada aberta da categoria; sem rodada aberta, a última (a rota decide).
   const inspectChallengeLocks = async (userId: number, membership: Membership) => {
-    const month = await promptMonthKey()
-    if (!month) return
-
     const actionKey = `inspect-${userId}-${membership.id}`
     setAdminLockActionKey(actionKey)
     setActionError(null)
 
     const params = new URLSearchParams({
       ranking_id: String(membership.rankingId),
-      month,
     })
 
     const response = await apiGet<ChallengeLockInspectData>(
@@ -826,7 +825,7 @@ export default function AdminUsuariosPage() {
 
     const summary = [
       `Ranking: ${membership.rankingName}`,
-      `Mês: ${data.month}`,
+      `Rodada: ${data.round_label}`,
       `Bloqueado: ${data.blocked ? "Sim" : "Não"}`,
       `Pendentes: ${data.pending_count}`,
       `Concluídos: ${data.completed_count}`,
@@ -845,12 +844,9 @@ export default function AdminUsuariosPage() {
   }
 
   const unlockPendingChallenges = async (userId: number, membership: Membership) => {
-    const month = await promptMonthKey()
-    if (!month) return
-
     const confirmed = await dialog.confirm({
       title: "Destravar pendentes?",
-      description: `Destravar desafios pendentes de "${membership.rankingName}" no mês ${month}?`,
+      description: `Cancelar os desafios pendentes deste jogador em "${membership.rankingName}", na rodada aberta (ou na última rodada, se nenhuma estiver aberta)?`,
       confirmLabel: "Destravar",
     })
     if (!confirmed) return
@@ -864,7 +860,6 @@ export default function AdminUsuariosPage() {
       {
         action: "cancel_pending",
         ranking_id: membership.rankingId,
-        month,
       }
     )
 
@@ -881,8 +876,8 @@ export default function AdminUsuariosPage() {
       title: "Destrave concluído",
       description:
         affected > 0
-          ? `Desafios cancelados: ${affected}. IDs: ${ids.join(", ")}`
-          : "Nenhum desafio pendente encontrado para destravar.",
+          ? `${response.data.round_label ?? response.data.month}: desafios cancelados: ${affected}. IDs: ${ids.join(", ")}`
+          : `${response.data.round_label ?? response.data.month}: nenhum desafio pendente encontrado para destravar.`,
     })
     loadUsers()
   }

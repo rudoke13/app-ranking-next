@@ -6,7 +6,7 @@ import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
 import { logAction } from "@/lib/domain/admin-log"
 import { SCORE_SELECT, scoreText } from "@/lib/domain/challenge-log"
-import { monthKeyFromValue } from "@/lib/date"
+import { formatMonthYearPt, monthKeyFromValue } from "@/lib/date"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 import {
   challengeRoundMonth,
@@ -14,9 +14,8 @@ import {
   challengesInPeriod,
   savedMonthAdminBlockReason,
 } from "@/lib/domain/challenge-month"
-import { monthStartFrom } from "@/lib/domain/ranking"
 import { isSavedOpenMonth } from "@/lib/domain/round-actions"
-import { findOpenRound } from "@/lib/domain/round-lifecycle"
+import { findOpenRound, roundLabelsFor } from "@/lib/domain/round-lifecycle"
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -43,12 +42,24 @@ const scheduledAcceptedStatuses: Array<"scheduled" | "accepted"> = [
 ]
 
 async function resolveMonthWindow(monthRaw: string | undefined, rankingId: number) {
-  // Sem mês pedido: o da rodada aberta da categoria (spec 2026-12-04); sem
-  // rodada aberta, o mês de agora no horário de Brasília.
+  // Sem mês pedido: a rodada aberta da categoria; sem rodada aberta, a última
+  // rodada (não o mês do calendário: com rodadas independentes, dezembro e
+  // janeiro podem não ter rodada).
   const openRound = monthRaw ? null : await findOpenRound(rankingId)
+  const lastRound =
+    monthRaw || openRound
+      ? null
+      : await db.rounds.findFirst({
+          where: { status: { not: "draft" }, OR: [{ ranking_id: rankingId }, { ranking_id: null }] },
+          orderBy: { reference_month: "desc" },
+          select: { reference_month: true },
+        })
   const monthStart = monthRaw
     ? monthKeyFromValue(monthRaw)
-    : openRound?.referenceMonth ?? monthStartFrom(new Date())
+    : openRound?.referenceMonth ?? lastRound?.reference_month ?? null
+  if (!monthStart) {
+    throw new Error("Esta categoria ainda não tem rodada.")
+  }
   if (Number.isNaN(monthStart.getTime())) {
     throw new Error("Mês inválido.")
   }
@@ -60,7 +71,10 @@ async function resolveMonthWindow(monthRaw: string | undefined, rankingId: numbe
     monthStart.getUTCMonth() + 1
   ).padStart(2, "0")}`
 
-  return { monthStart, monthEnd, monthKey }
+  // "1ª rodada de 2027 · fevereiro", como nas outras telas.
+  const roundLabel = (await roundLabelsFor(rankingId)).get(monthKey) ?? formatMonthYearPt(monthKey)
+
+  return { monthStart, monthEnd, monthKey, roundLabel }
 }
 
 function buildRoundPeriodFilter(
@@ -163,7 +177,7 @@ export async function GET(
 
   try {
     const rankingId = parsedQuery.data.ranking_id
-    const { monthStart, monthEnd, monthKey } = await resolveMonthWindow(parsedQuery.data.month, rankingId)
+    const { monthStart, monthEnd, monthKey, roundLabel } = await resolveMonthWindow(parsedQuery.data.month, rankingId)
     const challenges = await findBlockingChallenges(
       userId,
       rankingId,
@@ -197,6 +211,7 @@ export async function GET(
         user_id: userId,
         ranking_id: rankingId,
         month: monthKey,
+        round_label: roundLabel,
         blocked: blockers.length > 0,
         pending_count: pendingCount,
         completed_count: completedCount,
@@ -248,7 +263,7 @@ export async function POST(
 
   try {
     const rankingId = parsedBody.data.ranking_id
-    const { monthStart, monthEnd, monthKey } = await resolveMonthWindow(parsedBody.data.month, rankingId)
+    const { monthStart, monthEnd, monthKey, roundLabel } = await resolveMonthWindow(parsedBody.data.month, rankingId)
 
     if (parsedBody.data.action === "cancel_pending") {
       const pendingChallenges = await findBlockingChallenges(
@@ -267,6 +282,7 @@ export async function POST(
             user_id: userId,
             ranking_id: rankingId,
             month: monthKey,
+            round_label: roundLabel,
             affected: 0,
             challenge_ids: [],
           },
@@ -315,6 +331,7 @@ export async function POST(
           user_id: userId,
           ranking_id: rankingId,
           month: monthKey,
+          round_label: roundLabel,
           affected: ids.length,
           challenge_ids: ids,
         },
