@@ -19,12 +19,12 @@ export type RoundDateKey = keyof RoundDates
 export type RoundDateInputs = Record<RoundDateKey, string>
 
 export const ROUND_DATE_FIELDS: Array<{ key: RoundDateKey; label: string }> = [
-  { key: "opensAt", label: "Abre em" },
-  { key: "blueOpensAt", label: "Ponto azul começa" },
-  { key: "blueClosesAt", label: "Ponto azul termina" },
-  { key: "freeOpensAt", label: "Desafios livres começam" },
-  { key: "freeClosesAt", label: "Desafios livres terminam" },
-  { key: "closesAt", label: "Encerra em" },
+  { key: "opensAt", label: "Abertura" },
+  { key: "blueOpensAt", label: "Janela do ponto azul: início" },
+  { key: "blueClosesAt", label: "Janela do ponto azul: fim" },
+  { key: "freeOpensAt", label: "Desafios livres a partir de" },
+  { key: "freeClosesAt", label: "Desafios livres até" },
+  { key: "closesAt", label: "Prazo dos jogos (encerramento)" },
 ]
 
 const wallFormatter = new Intl.DateTimeFormat("en-CA", {

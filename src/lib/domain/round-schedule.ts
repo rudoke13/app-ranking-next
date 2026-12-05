@@ -289,6 +289,34 @@ export function closeAllTargets<T extends { id: number; slug: string }>(rankings
   })
 }
 
+// Programar datas (spec 2026-12-04-blocos-6-7, 6.4): "Aplicar as mesmas datas à
+// rodada de {mês} das outras categorias". Só entram as rodadas programadas
+// daquele mês; aberta, fechada ou sem a rodada ficam de fora com o motivo.
+type SameDatesRound = { id: number; rankingId: number; month: string; status: "draft" | "open" | "closed" }
+
+export const monthSlashYear = (referenceMonth: string) =>
+  `${monthName(referenceMonth)}/${parseMonth(referenceMonth).year}`
+
+export function planSameDatesForOthers(input: {
+  month: string
+  editedRankingId: number
+  rounds: SameDatesRound[]
+  categories: Array<{ id: number; name: string }>
+}): { targets: Array<{ roundId: number; rankingId: number }>; skipped: Array<{ rankingName: string; reason: string }> } {
+  const when = monthSlashYear(input.month)
+  const targets: Array<{ roundId: number; rankingId: number }> = []
+  const skipped: Array<{ rankingName: string; reason: string }> = []
+  for (const category of input.categories) {
+    if (category.id === input.editedRankingId) continue
+    const round = input.rounds.find((item) => item.rankingId === category.id && item.month === input.month)
+    if (!round) skipped.push({ rankingName: category.name, reason: `não tem a rodada de ${when}` })
+    else if (round.status === "open") skipped.push({ rankingName: category.name, reason: `${when} já está aberta` })
+    else if (round.status === "closed") skipped.push({ rankingName: category.name, reason: `${when} já está fechada` })
+    else targets.push({ roundId: round.id, rankingId: category.id })
+  }
+  return { targets, skipped }
+}
+
 // R7: "Fechar todas as categorias" só com todas abertas no mesmo mês e salvas;
 // senão não fecha nenhuma e diz o que falta.
 export function closeAllProblem(

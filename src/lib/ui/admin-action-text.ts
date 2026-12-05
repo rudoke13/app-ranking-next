@@ -181,10 +181,11 @@ export function describeAdminAction(input: ActionTextInput): { title: string; li
       return { title: `Rodadas programadas: ${list(d.months).map(shortMonth).join(", ")}`, lines: [] }
     case "round_edited": {
       const pushed = Array.isArray(d.updatedIds) ? d.updatedIds.length - 1 : 0
-      return {
-        title: `Datas da rodada editadas · ${month}`,
-        lines: pushed > 0 ? [`e ${pushed} ${pushed === 1 ? "seguinte empurrada" : "seguintes empurradas"}`] : [],
-      }
+      const others = Array.isArray(d.othersUpdated) ? d.othersUpdated.filter((name) => typeof name === "string") : []
+      const lines: string[] = []
+      if (pushed > 0) lines.push(`e ${pushed} ${pushed === 1 ? "seguinte empurrada" : "seguintes empurradas"}`)
+      if (others.length) lines.push(`mesmas datas em ${others.join(", ")}`)
+      return { title: `Datas da rodada editadas · ${month}`, lines }
     }
     case "round_opened":
       return { title: `Rodada de ${month} abriu`, lines: [] }

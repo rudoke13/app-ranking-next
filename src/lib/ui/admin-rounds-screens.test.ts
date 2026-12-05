@@ -115,3 +115,28 @@ test("Histórico de ações: botão na Administração, tela e acesso do colabor
     assert.ok(page.includes(text), `falta "${text}"`)
   }
 })
+
+test("Programar datas: nomes do regulamento e aplicar às outras categorias (6.4)", async () => {
+  const { ROUND_DATE_FIELDS } = await import("./admin-rounds-view")
+  assert.deepEqual(ROUND_DATE_FIELDS.map((field) => field.label), [
+    "Abertura",
+    "Janela do ponto azul: início",
+    "Janela do ponto azul: fim",
+    "Desafios livres a partir de",
+    "Desafios livres até",
+    "Prazo dos jogos (encerramento)",
+  ])
+  const route = source("../../app/api/admin/rounds/[id]/route.ts")
+  assert.match(route, /applyToOthers: z\.boolean\(\)\.optional\(\)/)
+  assert.match(route, /planSameDatesForOthers\(/)
+  assert.match(route, /\.sort\(\(a, b\) => a - b\)\) await lockCategory\(tx, id\)/)
+  assert.match(route, /planEdit\([\s\S]*?false\s*\)/)
+  // A tela usa as mesmas categorias ativas da rota (o admin recebe também as inativas em /api/rankings).
+  const list = source("../../app/api/admin/rounds/route.ts")
+  assert.match(list, /activeCategories/)
+  const page = source("../../app/(app)/admin/rodadas/page.tsx")
+  assert.match(page, /activeCategories/)
+  assert.match(page, /Aplicar as mesmas datas à rodada de/)
+  assert.match(page, /applyToOthers/)
+  assert.match(page, /Ficam de fora:/)
+})

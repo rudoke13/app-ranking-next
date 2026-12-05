@@ -10,6 +10,7 @@ import {
   cascadeShift,
   closeAllProblem,
   closeAllTargets,
+  planSameDatesForOthers,
   manualOpenProblem,
   planEdit,
   planOpenings,
@@ -334,4 +335,29 @@ test("Fechar todas: a categoria atual e as 3 marcadas, sem repetir; Feminino B f
   assert.deepEqual(closeAllTargets(rankings, 4).map((item) => item.name), ["Feminino B", "Masculino Geral", "Feminino A", "Master 45+"])
   const actions = readFileSync(new URL("./round-actions.ts", import.meta.url), "utf8")
   assert.match(actions, /closeAllTargets\(rankings, rankingId\)/)
+})
+
+test("aplicar as mesmas datas: só as programadas do mesmo mês nas outras categorias", () => {
+  const categories = [
+    { id: 1, name: "Masculino Geral" },
+    { id: 2, name: "Feminino A" },
+    { id: 3, name: "Master 45+" },
+    { id: 4, name: "Feminino B" },
+    { id: 5, name: "Teste" },
+  ]
+  const rounds = [
+    { id: 61, rankingId: 1, rankingName: "Masculino Geral", month: "2027-02", status: "draft" as const },
+    { id: 62, rankingId: 2, rankingName: "Feminino A", month: "2027-02", status: "draft" as const },
+    { id: 63, rankingId: 3, rankingName: "Master 45+", month: "2027-02", status: "open" as const },
+    { id: 64, rankingId: 4, rankingName: "Feminino B", month: "2027-02", status: "closed" as const },
+    { id: 70, rankingId: 2, rankingName: "Feminino A", month: "2027-03", status: "draft" as const },
+  ]
+  assert.deepEqual(planSameDatesForOthers({ month: "2027-02", editedRankingId: 1, rounds, categories }), {
+    targets: [{ roundId: 62, rankingId: 2 }],
+    skipped: [
+      { rankingName: "Master 45+", reason: "fevereiro/2027 já está aberta" },
+      { rankingName: "Feminino B", reason: "fevereiro/2027 já está fechada" },
+      { rankingName: "Teste", reason: "não tem a rodada de fevereiro/2027" },
+    ],
+  })
 })

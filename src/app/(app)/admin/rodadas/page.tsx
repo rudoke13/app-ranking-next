@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { AdminRoundItem, AdminRoundsListData } from "@/lib/domain/admin-rounds-list"
-import { roundDatesProblem } from "@/lib/domain/round-schedule"
+import { monthSlashYear, planSameDatesForOthers, roundDatesProblem } from "@/lib/domain/round-schedule"
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/http"
 import {
   ROUND_DATE_FIELDS,
@@ -53,6 +53,16 @@ const categoryName = (item: AdminRoundItem) => item.ranking?.name ?? "Geral"
 // "2027-01-28T07:00" → "28/01 07:00"
 const inputMoment = (value: string) =>
   value ? `${value.slice(8, 10)}/${value.slice(5, 7)} ${value.slice(11, 16)}` : "—"
+
+const STATUS_OF: Record<AdminRoundItem["state"], "draft" | "open" | "closed"> = {
+  programada: "draft",
+  aberta: "open",
+  fechada: "closed",
+}
+
+type SkippedCategory = { rankingName: string; reason: string }
+const skippedText = (items: SkippedCategory[]) =>
+  items.map((item) => `${item.rankingName} (${item.reason})`).join("; ")
 
 const stateText: Record<AdminRoundItem["state"], string> = {
   aberta: "aberta",
@@ -121,6 +131,8 @@ export default function AdminRodadasPage() {
     inputs: RoundDateInputs
     original: RoundDateInputs
     cascade: boolean
+    // "Aplicar as mesmas datas" às outras categorias (6.4); só programada.
+    applyToOthers: boolean
     // Dias empurrados pela sugestão de rodada atrasada (R5); 0 sem sugestão.
     suggestedDays: number
   } | null>(null)
@@ -264,6 +276,7 @@ export default function AdminRodadasPage() {
       inputs: days && suggestion ? suggestion.inputs : original,
       original,
       cascade: days > 0,
+      applyToOthers: false,
       suggestedDays: days,
     })
     setEditError(null)
@@ -275,21 +288,52 @@ export default function AdminRodadasPage() {
     [editing, rounds]
   )
 
+  // As outras categorias com rodada programada no mesmo mês (6.4), como a rota
+  // decide: só as ativas; aberta, fechada ou sem a rodada ficam de fora.
+  const sameDates = useMemo(() => {
+    const item = editing ? rounds.find((round) => round.id === editing.id) : undefined
+    if (!item || item.state !== "programada" || !item.ranking) return null
+    const categories = data?.activeCategories ?? []
+    const plan = planSameDatesForOthers({
+      month: item.referenceMonth,
+      editedRankingId: item.ranking.id,
+      rounds: rounds.flatMap((round) =>
+        round.ranking
+          ? [{ id: round.id, rankingId: round.ranking.id, month: round.referenceMonth, status: STATUS_OF[round.state] }]
+          : []
+      ),
+      categories,
+    })
+    const names = plan.targets.map((target) => categories.find((category) => category.id === target.rankingId)?.name ?? "")
+    return { when: monthSlashYear(item.referenceMonth), names, skipped: plan.skipped }
+  }, [editing, rounds, data])
+
   const handleEditSave = async () => {
     if (!editing || !preview || preview.problem) return
     setEditSaving(true)
     setEditError(null)
-    const response = await apiPatch<{ updated: number[]; days: number }>(
-      `/api/admin/rounds/${editing.id}`,
-      { ...inputsToPayload(editing.inputs), cascade: editing.cascade }
-    )
+    const applyToOthers = editing.applyToOthers && Boolean(sameDates?.names.length)
+    const response = await apiPatch<{
+      updated: number[]
+      days: number
+      others: { updated: string[]; skipped: SkippedCategory[] } | null
+    }>(`/api/admin/rounds/${editing.id}`, { ...inputsToPayload(editing.inputs), cascade: editing.cascade, applyToOthers })
     setEditSaving(false)
     if (!response.ok) {
       setEditError(response.message)
       return
     }
     const count = response.data.updated.length
-    setMessage(count > 1 ? `Datas salvas (${count} rodadas).` : "Datas salvas.")
+    const others = response.data.others
+    setMessage(
+      [
+        count > 1 ? `Datas salvas (${count} rodadas).` : "Datas salvas.",
+        others?.updated.length ? `Mesmas datas em ${others.updated.join(", ")}.` : "",
+        others?.skipped.length ? `Ficaram de fora: ${skippedText(others.skipped)}.` : "",
+      ]
+        .filter(Boolean)
+        .join(" ")
+    )
     setEditing(null)
     await load()
   }
@@ -376,6 +420,31 @@ export default function AdminRodadasPage() {
               </ul>
             ) : null}
           </div>
+        ) : null}
+        {sameDates && sameDates.names.length ? (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-foreground">Outras categorias:</p>
+            <label className="flex items-center gap-2 text-xs text-foreground">
+              <input
+                type="checkbox"
+                checked={editing.applyToOthers}
+                onChange={(event) =>
+                  setEditing((current) =>
+                    current ? { ...current, applyToOthers: event.target.checked } : current
+                  )
+                }
+              />
+              Aplicar as mesmas datas à rodada de {sameDates.when} das outras categorias ({sameDates.names.join(", ")})
+            </label>
+            {editing.applyToOthers && editing.cascade ? (
+              <p className="ml-6 text-xs text-muted-foreground">
+                O “Empurrar também” vale só para {categoryName(item)}.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        {sameDates && sameDates.names.length > 0 && sameDates.skipped.length > 0 ? (
+          <p className="text-xs text-muted-foreground">Ficam de fora: {skippedText(sameDates.skipped)}.</p>
         ) : null}
         {preview.problem ? (
           <p className="text-xs text-destructive" role="alert">

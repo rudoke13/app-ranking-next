@@ -61,9 +61,13 @@ export async function GET() {
     orderBy: [{ reference_month: "desc" }, { id: "desc" }],
   })
 
+  const activeCategories = hasAdminAccess(session)
+    ? await db.rankings.findMany({ where: { is_active: true }, select: { id: true, name: true }, orderBy: { id: "asc" } })
+    : undefined
+
   return NextResponse.json({
     ok: true,
-    data: adminRoundsListData(rounds, { role: session.role, allowedRankingIds }, new Date()),
+    data: { ...adminRoundsListData(rounds, { role: session.role, allowedRankingIds }, new Date()), activeCategories },
   })
 }
 

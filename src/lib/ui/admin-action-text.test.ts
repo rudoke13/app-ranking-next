@@ -206,3 +206,13 @@ test("Restaurar mostra quantos W.O. automáticos desfez", () => {
   assert.deepEqual(restored([1]).lines, ["1 W.O. automático desfeito"])
   assert.deepEqual(restored([]).lines, [])
 })
+
+test("Editar datas: diz em quais outras categorias as mesmas datas foram aplicadas", () => {
+  const edited = (details: Record<string, unknown>) =>
+    describeAdminAction({ ...base, action: "round_edited", roundMonth: "2027-02", details: { month: "2027-02", ...details } })
+  assert.deepEqual(edited({ updatedIds: [61], othersUpdated: ["Feminino A", "Master 45+"] }).lines, [
+    "mesmas datas em Feminino A, Master 45+",
+  ])
+  assert.deepEqual(edited({ updatedIds: [61, 62], othersUpdated: [] }).lines, ["e 1 seguinte empurrada"])
+  assert.deepEqual(edited({ updatedIds: [61] }).lines, [])
+})

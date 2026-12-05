@@ -55,6 +55,9 @@ export type AdminRoundsListData = {
   rounds: AdminRoundItem[]
   warnings: AdminRoundWarning[]
   viewer: AdminRoundsViewer
+  // Só para o admin: as categorias ativas, as mesmas que "Aplicar as mesmas
+  // datas" usa (6.4).
+  activeCategories?: Array<{ id: number; name: string }>
 }
 
 type RoundRow = RoundDateColumns & {
