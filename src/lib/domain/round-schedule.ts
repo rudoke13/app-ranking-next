@@ -272,6 +272,23 @@ export function suggestRoundDates(
   }
 }
 
+// "Fechar todas" (spec 2026-12-04-rodadas-independentes, R7): a categoria atual
+// e as 3 categorias marcadas hoje pelo slug (o Envio 3 passa para uma coluna).
+// A Feminino B fica de fora.
+export const CLOSE_ALL_SLUGS = ["ranking-masculino", "ranking-feminino", "ranking-master-45"] as const
+
+export function closeAllTargets<T extends { id: number; slug: string }>(rankings: T[], currentId: number): T[] {
+  const byId = new Map(rankings.map((item) => [item.id, item]))
+  const bySlug = new Map(rankings.map((item) => [item.slug, item]))
+  const picked = [byId.get(currentId), ...CLOSE_ALL_SLUGS.map((slug) => bySlug.get(slug))]
+  const seen = new Set<number>()
+  return picked.filter((item): item is T => {
+    if (!item || seen.has(item.id)) return false
+    seen.add(item.id)
+    return true
+  })
+}
+
 // R7: "Fechar todas as categorias" só com todas abertas no mesmo mês e salvas;
 // senão não fecha nenhuma e diz o que falta.
 export function closeAllProblem(

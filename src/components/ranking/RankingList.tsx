@@ -63,7 +63,8 @@ import {
   type ChallengeViewer,
 } from "@/lib/domain/challenge-eligibility"
 import { savedMonthBlockReason } from "@/lib/domain/challenge-month"
-import { formatRoundMoment } from "@/lib/domain/round-schedule"
+import { closeAllTargets, formatRoundMoment } from "@/lib/domain/round-schedule"
+import { closeAllConfirm, closeConfirm, restoreConfirm, roundStage, ROUND_STAGES, saveConfirm } from "@/lib/ui/round-close"
 import { noRoundText } from "@/lib/ui/no-round-text"
 import { adminRoundOptionLabel } from "@/lib/ui/admin-round-option"
 import { challengeStatusLine } from "@/lib/ui/challenge-reason"
@@ -704,7 +705,6 @@ export default function RankingList() {
     rankingId: number
     data: MonthPreview
   } | null>(null)
-  const [rolloverAll, setRolloverAll] = useState(false)
   const [phaseNow, setPhaseNow] = useState(() => Date.now())
   const [serverOffsetMs, setServerOffsetMs] = useState(0)
   const [countdownText, setCountdownText] = useState("")
@@ -733,7 +733,6 @@ export default function RankingList() {
     setAdminActionSuccess(null)
     setAdminActionLoading(null)
     setAdminMonth("")
-    setRolloverAll(false)
     setSelectedPlayerId(null)
     setHistoryModalOpen(false)
     setEditingPlayer(null)
@@ -1044,6 +1043,13 @@ export default function RankingList() {
     monthPreview.data.month === selectedAdminMonth
       ? monthPreview.data
       : null
+  // Etapa da rodada escolhida (spec 2026-12-04-blocos-6-7, 6.1): só o botão da
+  // próxima ação fica ligado.
+  const stage = roundStage({
+    openRoundSelected: canCloseMonth,
+    hasPreview: visiblePreview !== null,
+    saved: monthSaved,
+  })
   const previewSplit = useMemo(
     () => (visiblePreview ? splitPreviewRows(visiblePreview.rows) : null),
     [visiblePreview]
@@ -1583,7 +1589,8 @@ export default function RankingList() {
   }, [])
 
   const runAdminAction = useCallback(async (
-    action: "recalculate" | "rollover" | "restore"
+    action: "recalculate" | "rollover" | "restore",
+    options: { includeAll?: boolean } = {}
   ) => {
     if (!playersData) return
     const month = selectedAdminMonth
@@ -1591,31 +1598,38 @@ export default function RankingList() {
       setAdminActionError("Escolha a rodada.")
       return
     }
-    if (action === "restore" && !canRestore) {
+    if (action === "restore" && (!canRestore || !monthSaved)) {
       setAdminActionError(
-        "Restaurar só está disponível para a rodada aberta."
+        "Restaurar só está disponível com a rodada aberta já salva."
       )
       return
     }
 
-    const includeAll = canManageAll && rolloverAll
+    const includeAll = canManageAll && Boolean(options.includeAll)
+    const categoryName = playersData.ranking.name
 
-    if (action === "rollover" && includeAll) {
+    if (action === "rollover") {
+      const text = includeAll
+        ? closeAllConfirm({
+            month,
+            names: closeAllTargets(rankings, playersData.ranking.id).map((item) => item.name),
+          })
+        : closeConfirm({
+            roundLabel: playersData.roundLabels?.[month] ?? formatMonthYearPt(month),
+            categoryName,
+            nextMonth: nextRound?.referenceMonth ?? null,
+          })
       const confirmed = await dialog.confirm({
-        title: "Fechar a rodada de todas as categorias?",
-        description:
-          "Isso fecha a rodada aberta de TODAS as categorias. A próxima rodada programada de cada uma abre na data dela. Deseja continuar?",
-        confirmLabel: "Continuar",
-        destructive: true,
+        ...text,
+        confirmLabel: includeAll ? "Fechar todas" : "Fechar rodada",
+        destructive: includeAll,
       })
       if (!confirmed) return
     }
 
     if (action === "restore") {
       const confirmed = await dialog.confirm({
-        title: "Restaurar o ranking da rodada?",
-        description:
-          "Volta o ranking do início da rodada e apaga o resultado salvo. Os W.O. automáticos continuam gravados nos desafios.",
+        ...restoreConfirm({ categoryName, month, autoWalkovers: playersData.month.autoWalkovers ?? 0 }),
         confirmLabel: "Restaurar",
         destructive: true,
       })
@@ -1671,10 +1685,19 @@ export default function RankingList() {
       await refreshPlayers(playersData.ranking.id, month, { bypassCache: true })
     }
     setAdminActionLoading(null)
-  }, [canManageAll, canRestore, dialog, playersData, refreshPlayers, rolloverAll, selectedAdminMonth])
+  }, [canManageAll, canRestore, dialog, monthSaved, nextRound, playersData, rankings, refreshPlayers, selectedAdminMonth])
 
   const handleSaveMonth = useCallback(async () => {
     if (!playersData || !visiblePreview) return
+    const confirmed = await dialog.confirm({
+      ...saveConfirm({
+        roundLabel: playersData.roundLabels?.[visiblePreview.month] ?? formatMonthYearPt(visiblePreview.month),
+        categoryName: playersData.ranking.name,
+        autoWalkovers: visiblePreview.autoWalkovers.length,
+      }),
+      confirmLabel: "Salvar",
+    })
+    if (!confirmed) return
     setAdminActionLoading("save")
     setAdminActionError(null)
     setAdminActionSuccess(null)
@@ -1705,7 +1728,7 @@ export default function RankingList() {
       setReorderError(null)
     }
     setAdminActionLoading(null)
-  }, [playersData, refreshPlayers, visiblePreview])
+  }, [dialog, playersData, refreshPlayers, visiblePreview])
 
   const categoryCards = useMemo(
     () =>
@@ -2156,58 +2179,78 @@ export default function RankingList() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    {canManageAll ? (
-                      <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <input
-                          type="checkbox"
-                          checked={rolloverAll}
-                          onChange={(event) =>
-                            setRolloverAll(event.target.checked)
-                          }
-                        />
-                        Fechar todas as categorias (usar com cuidado)
-                      </label>
-                    ) : null}
+                    <div
+                      className="grid grid-cols-4 overflow-hidden rounded-md border text-center text-xs"
+                      aria-label="Etapa da rodada"
+                    >
+                      {ROUND_STAGES.map((item) => (
+                        <span
+                          key={item.key}
+                          aria-current={item.key === stage ? "step" : undefined}
+                          className={cn(
+                            "px-2 py-1.5",
+                            item.key === stage
+                              ? "bg-primary font-semibold text-primary-foreground"
+                              : "bg-background text-muted-foreground"
+                          )}
+                        >
+                          {item.label}
+                        </span>
+                      ))}
+                    </div>
                     <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
                       onClick={() => runAdminAction("recalculate")}
                       disabled={
                         !hasOpenRound ||
-                        adminActionLoading !== null ||
-                        monthSaved ||
-                        visiblePreview !== null
+                        stage !== "aberta" ||
+                        adminActionLoading !== null
                       }
                     >
                       {adminActionLoading === "recalculate"
                         ? "Atualizando..."
-                        : monthSaved
-                        ? "Ranking já salvo"
                         : "Atualizar ranking"}
                     </Button>
                     <Button
                       size="sm"
-                      variant="outline"
                       onClick={() => runAdminAction("rollover")}
                       disabled={
-                        adminActionLoading !== null || !canCloseMonth || !monthSaved
+                        adminActionLoading !== null || stage !== "salva" || !canCloseMonth
                       }
                     >
                       {adminActionLoading === "rollover"
                         ? "Fechando..."
                         : "Fechar rodada"}
                     </Button>
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+                  <p className="text-xs font-semibold text-destructive">Ações de cuidado</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
+                      className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
                       onClick={() => runAdminAction("restore")}
-                      disabled={adminActionLoading !== null || !canRestore}
+                      disabled={adminActionLoading !== null || stage !== "salva" || !canRestore}
                     >
                       {adminActionLoading === "restore"
                         ? "Restaurando..."
                         : "Restaurar"}
                     </Button>
-                    </div>
+                    {canManageAll ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => runAdminAction("rollover", { includeAll: true })}
+                        disabled={adminActionLoading !== null || stage !== "salva"}
+                      >
+                        Fechar todas as categorias
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
                 {adminActionError ? (

@@ -1,5 +1,5 @@
 import { formatMonthYearPt, monthKeyFromDate } from "@/lib/date"
-import { closeAllProblem, monthLabel } from "@/lib/domain/round-schedule"
+import { closeAllProblem, closeAllTargets, monthLabel } from "@/lib/domain/round-schedule"
 import { findOpenRound, isOpenMonthValue, openDueRounds } from "@/lib/domain/round-lifecycle"
 import { db } from "@/lib/db"
 import { Prisma } from "@prisma/client"
@@ -635,20 +635,10 @@ export async function restoreMonth(rankingId: number, referenceMonth: string, ac
 }
 
 const rolloverTargetIds = async (rankingId: number, includeAll?: boolean) => {
+  if (!includeAll) return [rankingId]
   const rankings = await db.rankings.findMany({ select: { id: true, slug: true } })
-  const slugMap = new Map(rankings.map((row) => [row.slug, row.id]))
-  return Array.from(
-    new Set(
-      includeAll
-        ? [
-            rankingId,
-            slugMap.get("ranking-masculino"),
-            slugMap.get("ranking-feminino"),
-            slugMap.get("ranking-master-45"),
-          ].filter((value): value is number => typeof value === "number")
-        : [rankingId]
-    )
-  )
+  const targets = closeAllTargets(rankings, rankingId).map((item) => item.id)
+  return targets.length ? targets : [rankingId]
 }
 
 // Fechar rodada (spec 2026-12-04, R7): Atualizar → Salvar → Fechar rodada. Fecha
