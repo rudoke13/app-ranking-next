@@ -99,6 +99,24 @@ const applyMembershipPositions = async (
   )
 }
 
+// Quem teve o ponto azul dado ou tirado à mão depois do Salvar da rodada
+// (ação blue_point_set depois da foto de fim). Modo edição e Fechar mantêm a
+// escolha do admin (spec 2026-12-04-blocos-6-7, A1 e A2).
+const manualBlueAfterSave = async (rankingId: number, monthKey: Date): Promise<Set<number>> => {
+  const firstEndRow = await db.ranking_snapshots.findFirst({
+    where: { ranking_id: rankingId, round_month: monthKey, snapshot_type: "end" },
+    select: { created_at: true },
+    orderBy: { created_at: "asc" },
+  })
+  const savedAt = firstEndRow?.created_at
+  if (!savedAt) return new Set()
+  const rows = await db.admin_actions.findMany({
+    where: { action: "blue_point_set", ranking_id: rankingId, created_at: { gt: savedAt } },
+    select: { target_user_id: true },
+  })
+  return new Set(rows.map((row) => row.target_user_id).filter((id): id is number => id !== null))
+}
+
 const evaluateBluePoints = async (
   rankingId: number,
   monthStart: Date,
@@ -741,20 +759,8 @@ export async function closeRound(
       roundMonth: monthKey,
       endPositions: Object.fromEntries(endRows.map((row) => [row.user_id, row.position])),
     })
-    const savedAt = target.firstEndRow.created_at
-    const manual = savedAt
-      ? await db.admin_actions.findMany({
-          where: { action: "blue_point_set", ranking_id: target.targetId, created_at: { gt: savedAt } },
-          select: { target_user_id: true },
-        })
-      : []
-    blueByTarget.set(
-      target.targetId,
-      withoutManualChanges(
-        evaluation.items,
-        new Set(manual.map((row) => row.target_user_id).filter((id): id is number => id !== null))
-      )
-    )
+    const manual = await manualBlueAfterSave(target.targetId, monthKey)
+    blueByTarget.set(target.targetId, withoutManualChanges(evaluation.items, manual))
   }
 
   // Fechar, limpar o acesso e registrar numa transação só (spec 2026-12-04-historico-acoes).
@@ -795,7 +801,6 @@ export async function closeRound(
     if (!items || !target.openRound || !closedRoundIds.has(target.openRound.id)) continue
     await persistBluePointEvaluation(target.targetId, items)
   }
-
 
   return openDueRounds(new Date(), targetIds)
 }
@@ -852,9 +857,11 @@ export async function writeSavedMonthOrder(
 
 export async function reevaluateSavedMonthBluePoints(rankingId: number, monthStart: Date, order: number[]) {
   if (!order.length) return
-  await evaluateBluePoints(
+  const evaluation = await evaluateBluePointAfterRound({
     rankingId,
-    monthStart,
-    Object.fromEntries(order.map((userId, index) => [userId, index + 1]))
-  )
+    roundMonth: monthStart,
+    endPositions: Object.fromEntries(order.map((userId, index) => [userId, index + 1])),
+  })
+  const manual = await manualBlueAfterSave(rankingId, monthStart)
+  await persistBluePointEvaluation(rankingId, withoutManualChanges(evaluation.items, manual))
 }

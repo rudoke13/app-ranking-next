@@ -16,7 +16,18 @@ test("Fechar avalia o ponto azul antes de fechar e grava depois, antes de abrir 
 })
 
 test("Fechar mantém o ajuste manual feito depois do Salvar", () => {
-  assert.match(close, /action: "blue_point_set"/)
-  assert.match(close, /created_at: \{ gt: /)
+  const helper = source.slice(source.indexOf("const manualBlueAfterSave = async"), source.indexOf("const evaluateBluePoints = async"))
+  assert.match(helper, /action: "blue_point_set"/)
+  assert.match(helper, /created_at: \{ gt: /)
   assert.match(close, /withoutManualChanges\(/)
+})
+
+// Achado no teste completo (Envio 1): o Modo edição depois do Salvar recalculava
+// o ponto azul e desfazia o que o admin deu ou tirou à mão. O ajuste manual vale
+// até o próximo Salvar (A1); Modo edição e Fechar mantêm.
+test("Modo edição depois do Salvar mantém o ponto azul mexido à mão", () => {
+  const reevaluate = source.slice(source.indexOf("export async function reevaluateSavedMonthBluePoints("))
+  assert.match(reevaluate, /await manualBlueAfterSave\(/)
+  assert.match(reevaluate, /withoutManualChanges\(/)
+  assert.match(close, /await manualBlueAfterSave\(/)
 })
