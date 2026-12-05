@@ -52,7 +52,7 @@ const buildPositionMap = (positions: Record<number, number>) => {
   return map
 }
 
-const resolveSnapshotPositions = async (
+export const resolveSnapshotPositions = async (
   rankingId: number,
   monthStart: Date
 ) => {
@@ -97,7 +97,7 @@ const resolveSnapshotPositions = async (
 
 // Meses de rodada da categoria antes de `monthStart` (ou até ele, com
 // inclusive), do mais novo ao mais antigo, os `limit` primeiros.
-const resolveRecentReferenceMonthKeys = async (
+export const resolveRecentReferenceMonthKeys = async (
   rankingId: number,
   monthStart: Date,
   limit: number,
@@ -181,7 +181,7 @@ const buildFallbackMonthWindow = (monthKey: string): MonthRoundWindow => {
   }
 }
 
-const resolveMonthRoundWindows = async (
+export const resolveMonthRoundWindows = async (
   rankingId: number,
   monthKeys: string[]
 ) => {

@@ -1,6 +1,8 @@
 import { appMonthOf } from "@/lib/app-month"
 import { db } from "@/lib/db"
 import { formatMonthYearPt, monthKeyFromValue } from "@/lib/date"
+import { resolveMonthRoundWindows } from "@/lib/domain/blue-point"
+import { loadBlueSituation, previousBlueMonths } from "@/lib/domain/blue-point-situation"
 import { scheduledDateLabel, isDateToBeAgreed } from "@/lib/domain/challenge-schedule"
 import { openRoundQuery } from "@/lib/domain/dashboard-round"
 import {
@@ -25,7 +27,9 @@ import {
   getPlayerWalkoverPenaltyHistory,
   resolveChallengeMonthValue,
 } from "@/lib/domain/walkover-penalty"
+import { rankingConfig } from "@/lib/domain/ranking"
 import { formatDayTimeInAppTz } from "@/lib/timezone-client"
+import { bluePointRoundLine, bluePointSituationText } from "@/lib/ui/blue-point-text"
 import {
   CURRENT_RULES_FROM,
   playerFullName,
@@ -45,6 +49,8 @@ export type HistoryGameView = GameOutcome & {
 export type HistoryMonthView = HistoryMonthPositions & {
   label: string
   bluePoint: boolean
+  // "Tinha o ponto azul: ... · usou" (só rodadas com registro, de fev/2027 em diante)
+  blueLine: string | null
   games: HistoryGameView[]
   positionChange: PositionChangeText | null
 }
@@ -66,7 +72,8 @@ export type PlayerHistoryPayload = {
   categories: Array<{ id: number; name: string }>
   years: number[]
   year: number
-  situation: HistorySituation | null
+  // blueText: frase do ponto azul (por que tem ou não tem)
+  situation: (HistorySituation & { blueText: string }) | null
   // Mês da rodada aberta, fora da lista do ano
   currentMonth: HistoryMonthView | null
   summary: YearSummary
@@ -346,7 +353,7 @@ export async function loadPlayerHistory(input: {
             user_id: userId,
             month_key: { in: shownMonthValues.map((month) => monthKeyFromValue(month)) },
           },
-          select: { month_key: true },
+          select: { month_key: true, reason: true },
         })
       : Promise.resolve([]),
     lastRuleMonth
@@ -354,7 +361,8 @@ export async function loadPlayerHistory(input: {
       : Promise.resolve(null),
   ])
 
-  const [positionChanges, roundLabels] = await Promise.all([
+  const blueRecordOf = new Map(bluePointRows.map((row) => [monthValueOf(row.month_key), row.reason]))
+  const [positionChanges, roundLabels, blueWindows] = await Promise.all([
     loadPositionChanges({
       rankingId,
       userId,
@@ -368,13 +376,44 @@ export async function loadPlayerHistory(input: {
     }),
     // "1ª rodada de 2027 · fevereiro" em cada bloco (rodadas independentes, R11).
     roundLabelsFor(rankingId),
+    resolveMonthRoundWindows(rankingId, [...blueRecordOf.keys()]),
   ])
 
   const opponentStartOf = new Map(
     opponentStarts.map((row) => [`${monthValueOf(row.round_month)}:${row.user_id}`, row.position])
   )
   const opponentById = new Map(opponents.map((row) => [row.id, row]))
-  const bluePointMonths = new Set(bluePointRows.map((row) => monthValueOf(row.month_key)))
+  // Ponto azul de cada rodada: só pelo registro da abertura (A3).
+  const blueThreshold = Math.max(1, rankingConfig.bluePointPolicy.consecutiveChallengesThreshold)
+  const validGames = games.filter((game) => ["completed", "scheduled", "accepted"].includes(game.status))
+  const challengedMonths = new Set(
+    validGames.filter((game) => game.challenged_id === userId).map((game) => gameMonthOf.get(game.id) ?? "")
+  )
+  // Usou = desafiou na janela do ponto azul daquela rodada (como a contagem).
+  const usedBlue = (month: string) => {
+    const window = blueWindows.get(month)
+    if (!window) return false
+    return validGames.some((game) => {
+      if (game.challenger_id !== userId || gameMonthOf.get(game.id) !== month) return false
+      const createdAt = game.created_at ?? game.scheduled_for ?? game.played_at
+      return Boolean(createdAt && createdAt >= window.blueStart && createdAt < window.blueEnd)
+    })
+  }
+  const blueLineOf = (month: string) => {
+    const reason = blueRecordOf.get(month)
+    if (!reason) return null
+    return bluePointRoundLine({
+      reason,
+      previousMonths: previousBlueMonths({
+        reason,
+        month,
+        roundMonths: [...roundLabels.keys()],
+        challengedMonths,
+        threshold: blueThreshold,
+      }),
+      used: usedBlue(month),
+    })
+  }
 
   const gameView = (game: ChallengeRecord, month: string): HistoryGameView => {
     const outcome = gameOutcomeFor(userId, toGameRow(game))
@@ -394,8 +433,8 @@ export async function loadPlayerHistory(input: {
   const monthView = (item: HistoryMonthPositions): HistoryMonthView => ({
     ...item,
     label: roundLabels.get(item.month) ?? formatMonthYearPt(item.month),
-    bluePoint:
-      bluePointMonths.has(item.month) || (item.month === openMonth && Boolean(membership?.is_blue_point)),
+    bluePoint: blueRecordOf.has(item.month),
+    blueLine: blueLineOf(item.month),
     games: shownGames
       .filter((game) => gameMonthOf.get(game.id) === item.month)
       .map((game) => gameView(game, item.month)),
@@ -406,11 +445,20 @@ export async function loadPlayerHistory(input: {
     .filter((game) => (gameMonthOf.get(game.id) ?? "").startsWith(`${year}-`))
     .map((game) => gameOutcomeFor(userId, toGameRow(game)))
 
-  const [categories, situation, h2h] = await Promise.all([
+  const [categories, baseSituation, blueSituation, h2h] = await Promise.all([
     isSelf ? loadCategories(userId) : Promise.resolve([]),
     isSelf ? loadSituation(rankingId, userId, openMonth ?? todayMonth, membership) : Promise.resolve(null),
+    isSelf ? loadBlueSituation(rankingId, userId, input.now) : Promise.resolve(null),
     isSelf ? Promise.resolve(null) : loadHeadToHead(input.viewerId, userId),
   ])
+  const situation = baseSituation
+    ? {
+        ...baseSituation,
+        blueText: blueSituation
+          ? bluePointSituationText(blueSituation, input.now)
+          : `Ponto azul: ${baseSituation.bluePoint ? "sim" : "não"}.`,
+      }
+    : null
 
   return {
     player: { userId, name: playerFullName(user, userId), avatarUrl: user.avatarUrl ?? null },

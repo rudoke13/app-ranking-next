@@ -111,6 +111,7 @@ function MonthCard({ month, current = false }: { month: HistoryMonthView; curren
             {month.bluePoint ? <StatPill label="Ponto azul" tone="info" /> : null}
           </div>
         </div>
+        {month.blueLine ? <p className="text-xs text-muted-foreground">{month.blueLine}</p> : null}
         {month.games.length ? (
           <div className="space-y-1.5">
             {month.games.map((game) => (
@@ -210,12 +211,21 @@ function SituationLine({ data }: { data: PlayerHistoryPayload }) {
     situation.yearCount === null
       ? `0/${situation.yearTrigger} no ano (vale a partir de ${situation.yearRuleStart.slice(0, 4)})`
       : `${situation.yearCount}/${situation.yearTrigger} no ano`
+  // A primeira frase em negrito ("Ponto azul na próxima rodada: sim.") e a explicação depois.
+  const cut = situation.blueText.indexOf(". ")
+  const blueHead = cut >= 0 ? situation.blueText.slice(0, cut + 1) : situation.blueText
+  const blueRest = cut >= 0 ? situation.blueText.slice(cut + 2) : ""
   return (
-    <p className="text-sm text-muted-foreground">
-      {situation.position ? `Posição atual ${situation.position}º · ` : ""}
-      Ponto azul: {situation.bluePoint ? "sim" : "não"} · W.O.: {situation.consecutive}/
-      {situation.consecutiveTrigger} seguidos · {yearPart}
-    </p>
+    <div className="space-y-1.5">
+      <p className="text-sm text-muted-foreground">
+        {situation.position ? `Posição atual ${situation.position}º · ` : ""}
+        W.O.: {situation.consecutive}/{situation.consecutiveTrigger} seguidos · {yearPart}
+      </p>
+      <p className="rounded-lg border border-primary/20 bg-primary/10 px-3 py-2 text-sm text-secondary-foreground dark:text-primary">
+        <span className="font-semibold">{blueHead}</span>
+        {blueRest ? ` ${blueRest}` : null}
+      </p>
+    </div>
   )
 }
 

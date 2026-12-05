@@ -91,6 +91,10 @@ export const formatDayTimeInAppTz = (value: DateLike, fallback = "—") => {
   return day && time ? `${day} às ${time}` : fallback
 }
 
+// "07:00": só a hora, no fuso do app.
+export const formatTimeInAppTz = (value: DateLike, fallback = "—") =>
+  formatInAppTimeZone(value, { hour: "2-digit", minute: "2-digit" }, fallback)
+
 export const formatDateInAppTz = (
   value: DateLike,
   options: Intl.DateTimeFormatOptions = {},
