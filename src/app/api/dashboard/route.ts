@@ -9,6 +9,7 @@ import {
 import { openRoundQuery } from "@/lib/domain/dashboard-round"
 import { ensureRoundsOpened } from "@/lib/domain/round-auto-open"
 import { loadDashboardPlayer } from "@/lib/domain/dashboard-player-loader"
+import { parseCategoryParam, pickDashboardCategory } from "@/lib/domain/dashboard-category"
 import { isDateToBeAgreed } from "@/lib/domain/challenge-schedule"
 import { challengeRoundMonthValue, challengeRoundSelect } from "@/lib/domain/challenge-month"
 import { loadCategorySummaries } from "@/lib/domain/dashboard-categories-loader"
@@ -379,8 +380,11 @@ export async function GET(request: Request) {
     )
     return response
   }
-  const cacheKey = `${session.role}:${userId}`
   const searchParams = new URL(request.url).searchParams
+  // B3: quem joga em 2 categorias escolhe qual ver (?categoria=); cada uma
+  // tem a sua guarda.
+  const requestedCategory = parseCategoryParam(searchParams.get("categoria"))
+  const cacheKey = `${session.role}:${userId}:${requestedCategory ?? "padrao"}`
   const freshParam = (searchParams.get("fresh") ?? "").toLowerCase()
   const bypassCache =
     freshParam === "1" || freshParam === "true" || freshParam === "yes"
@@ -448,7 +452,7 @@ export async function GET(request: Request) {
   const now = new Date()
 
   const baseQueryStartedAt = performance.now()
-  const membership = await db.ranking_memberships.findFirst({
+  const memberships = await db.ranking_memberships.findMany({
     where: { user_id: userId },
     select: {
       ranking_id: true,
@@ -459,6 +463,14 @@ export async function GET(request: Request) {
     },
     orderBy: { ranking_id: "asc" },
   })
+  const chosenCategory = pickDashboardCategory(
+    memberships.map((item) => ({ rankingId: item.ranking_id })),
+    requestedCategory
+  )
+  const membership = memberships.find((item) => item.ranking_id === chosenCategory) ?? null
+  // Seletor no topo do Início: só com 2 ou mais categorias.
+  const myCategories =
+    memberships.length > 1 ? memberships.map((item) => ({ id: item.rankings.id, name: item.rankings.name })) : []
   const baseQueryMs = performance.now() - baseQueryStartedAt
 
   const roundQueryStartedAt = performance.now()
@@ -492,6 +504,7 @@ export async function GET(request: Request) {
         }
       : null,
     player,
+    myCategories,
     ...(withoutCategory ? withoutCategory.legacy : {}),
   }
 

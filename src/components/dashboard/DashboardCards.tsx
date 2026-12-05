@@ -9,6 +9,7 @@ import {
   useState,
 } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
   CalendarDays,
   ChevronRight,
@@ -37,6 +38,8 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { apiGet } from "@/lib/http"
+import { parseCategoryParam } from "@/lib/domain/dashboard-category"
+import { cn } from "@/lib/utils"
 import { prefetchApiGet } from "@/lib/http-prefetch"
 import {
   CHALLENGES_UPDATED_EVENT,
@@ -95,6 +98,8 @@ type DashboardData = {
   } | null
   // Jogador com categoria: os cartões do Dashboard novo (bloco 3).
   player?: DashboardPlayer | null
+  // B3: as categorias do jogador, só quando são 2 ou mais (seletor no topo).
+  myCategories?: Array<{ id: number; name: string }>
   // Daqui para baixo, só para quem não tem categoria (o admin), como antes.
   round?: {
     id: number
@@ -174,6 +179,8 @@ const EMPTY_RECENT_RESULTS: NonNullable<DashboardData["recentResults"]> = []
 const DASHBOARD_CACHE_TTL_MS = 30_000
 
 type DashboardCacheEntry = {
+  // Categoria pedida ("padrao" = a primeira): cada uma tem a sua guarda.
+  key: string
   data: DashboardData
   cachedAt: number
 }
@@ -184,7 +191,7 @@ type DashboardFetchResult = {
 }
 
 let dashboardCache: DashboardCacheEntry | null = null
-let dashboardInFlight: Promise<DashboardFetchResult> | null = null
+let dashboardInFlight: { key: string; promise: Promise<DashboardFetchResult> } | null = null
 
 const clearDashboardCache = () => {
   dashboardCache = null
@@ -213,6 +220,9 @@ export default function DashboardCards() {
   const [resultOpenId, setResultOpenId] = useState<number | null>(null)
   const [challengeRefreshToken, setChallengeRefreshToken] = useState(0)
   const mountedRef = useRef(true)
+  const router = useRouter()
+  // Categoria pedida no endereço (?categoria=); null = a primeira.
+  const categoryRef = useRef<number | null>(null)
   const lastChallengeMarkerRef = useRef<string | null>(null)
   const deferredLicensePlayers = useDeferredValue(
     data?.player?.onLeave ?? data?.licensePlayers ?? EMPTY_LICENSE_PLAYERS
@@ -249,10 +259,13 @@ export default function DashboardCards() {
         setLoading(true)
       }
 
+      const category = categoryRef.current
+      const requestKey = category ? String(category) : "padrao"
       const now = Date.now()
       if (
         !fresh &&
         dashboardCache &&
+        dashboardCache.key === requestKey &&
         now - dashboardCache.cachedAt <= DASHBOARD_CACHE_TTL_MS
       ) {
         if (mountedRef.current) {
@@ -264,9 +277,9 @@ export default function DashboardCards() {
       }
 
       const pending =
-        !fresh && dashboardInFlight
-          ? dashboardInFlight
-          : apiGet<DashboardData>("/api/dashboard", {
+        !fresh && dashboardInFlight?.key === requestKey
+          ? dashboardInFlight.promise
+          : apiGet<DashboardData>(category ? `/api/dashboard?categoria=${category}` : "/api/dashboard", {
               cacheTtlMs: DASHBOARD_CACHE_TTL_MS,
               fresh,
             }).then((response): DashboardFetchResult =>
@@ -276,15 +289,20 @@ export default function DashboardCards() {
             )
 
       if (!fresh && !dashboardInFlight) {
-        dashboardInFlight = pending
+        dashboardInFlight = { key: requestKey, promise: pending }
       }
 
       const result = await pending
-      if (!fresh && dashboardInFlight === pending) {
+      if (!fresh && dashboardInFlight?.promise === pending) {
         dashboardInFlight = null
       }
 
       if (!mountedRef.current) return
+      // Trocou de categoria enquanto carregava: fica a resposta da nova.
+      if (categoryRef.current !== category) {
+        if (preserveUi) finish()
+        return
+      }
 
       if (!result.data) {
         setError(result.error ?? "Erro ao carregar dados.")
@@ -293,6 +311,7 @@ export default function DashboardCards() {
       }
 
       dashboardCache = {
+        key: requestKey,
         data: result.data,
         cachedAt: Date.now(),
       }
@@ -303,8 +322,20 @@ export default function DashboardCards() {
     []
   )
 
+  // B3: troca a categoria do Início sem sair da página.
+  const selectCategory = useCallback(
+    (categoryId: number) => {
+      if (categoryRef.current === categoryId) return
+      categoryRef.current = categoryId
+      router.replace(`/dashboard?categoria=${categoryId}`, { scroll: false })
+      void loadDashboard({ preserveUi: true })
+    },
+    [loadDashboard, router]
+  )
+
   useEffect(() => {
     mountedRef.current = true
+    categoryRef.current = parseCategoryParam(new URLSearchParams(window.location.search).get("categoria"))
     void loadDashboard()
     return () => {
       mountedRef.current = false
@@ -529,6 +560,28 @@ export default function DashboardCards() {
           ) : undefined
         }
       />
+      {data.myCategories && data.myCategories.length > 1 ? (
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Categoria">
+          {data.myCategories.map((category) => (
+            <button
+              key={category.id}
+              type="button"
+              role="tab"
+              aria-selected={category.id === data.defaultRanking?.id}
+              onClick={() => selectCategory(category.id)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-sm",
+                category.id === data.defaultRanking?.id
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border text-foreground hover:bg-muted"
+              )}
+            >
+              {category.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       {refreshing ? (
         <p className="text-xs text-muted-foreground">Atualizando dados...</p>
       ) : null}
