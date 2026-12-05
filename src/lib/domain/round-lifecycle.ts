@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client"
 
 import { db } from "@/lib/db"
 import { logAction, monthOfDate } from "@/lib/domain/admin-log"
+import { recordRoundBluePoints } from "@/lib/domain/blue-point-record"
 import { afterLicenseReturns, applyLicenseReturns, type AppliedLicenseReturn } from "@/lib/domain/license-return"
 import {
   datesFromRoundRow,
@@ -196,6 +197,8 @@ export async function openDueRounds(
     }, { timeout: 60_000 })
     for (const item of plan.returns) {
       await afterLicenseReturns({ rankingId, roundMonth: item.roundMonth, applied: item.applied })
+      // Registro do ponto azul da rodada que abriu (spec 2026-12-04-blocos-6-7, A2).
+      await recordRoundBluePoints({ rankingId, roundMonth: item.roundMonth })
     }
     result.opened.push(...plan.opened)
     result.waiting.push(...plan.waiting)
@@ -242,6 +245,8 @@ export async function openRoundNow(roundId: number, now: Date, actorId: number |
   }, { timeout: 60_000 })
   if (outcome.problem !== null) return outcome.problem
   await afterLicenseReturns({ rankingId, roundMonth: outcome.roundMonth, applied: outcome.applied })
+  // Registro do ponto azul da rodada que abriu (spec 2026-12-04-blocos-6-7, A2).
+  await recordRoundBluePoints({ rankingId, roundMonth: outcome.roundMonth })
   return null
 }
 

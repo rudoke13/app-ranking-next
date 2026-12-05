@@ -9,6 +9,7 @@ import {
   type BluePointEvaluationItem,
 } from "@/lib/domain/blue-point"
 import { withoutManualChanges } from "@/lib/domain/blue-point-rule"
+import { restoreRoundBluePoints } from "@/lib/domain/blue-point-record"
 import {
   rankingConfig,
   getAccessThreshold,
@@ -575,6 +576,9 @@ export async function restoreMonth(rankingId: number, referenceMonth: string, ac
     await tx.round_logs.deleteMany({
       where: { ranking_id: rankingId, reference_month: monthKey },
     })
+    // O Salvar trocou o ponto azul pelo da próxima rodada: volta o desta rodada,
+    // lido do registro da abertura (spec 2026-12-04-blocos-6-7, A1).
+    await restoreRoundBluePoints(tx, rankingId, monthKey)
     // Sem posição mudada e sem Salvar desfeito (segundo clique), nada a registrar.
     if (positions.length || removedEnds.count) {
       await logAction(tx, {

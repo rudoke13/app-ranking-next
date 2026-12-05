@@ -12,6 +12,7 @@ import { db } from "@/lib/db"
 import { accessOnJoin, accessToggleBlockReason } from "@/lib/domain/access"
 import { getAllowedRankingIds } from "@/lib/domain/collaborator-access"
 import { removeRankingMembership } from "@/lib/domain/memberships"
+import { syncManualBlueRecord } from "@/lib/domain/blue-point-record"
 import { POSITION_EDIT_REFUSED_MESSAGE, readPositions } from "@/lib/domain/admin-log"
 import { logUserPatch, readUserState } from "@/lib/domain/user-patch-log"
 import { hasStaffAccess } from "@/lib/domain/permissions"
@@ -936,6 +937,18 @@ export async function PATCH(
       if (shouldClearCollaboratorAccess && !uniqueCollaboratorRankings) {
         await tx.collaborator_rankings.deleteMany({
           where: { user_id: userId },
+        })
+      }
+
+      // Ponto azul dado ou tirado com a rodada aberta, antes do Salvar: grava ou
+      // apaga a linha "manual" do registro da rodada (spec 2026-12-04-blocos-6-7, A2).
+      const blueChanged = updatedMembership
+      if (blueChanged && membershipUpdates.is_blue_point !== undefined && moveToRankingId === undefined) {
+        await syncManualBlueRecord(tx, {
+          rankingId: blueChanged.ranking_id,
+          userId,
+          before: Boolean(before.memberships.find((row) => row.rankingId === blueChanged.ranking_id)?.bluePoint),
+          after: Boolean(blueChanged.is_blue_point),
         })
       }
 
