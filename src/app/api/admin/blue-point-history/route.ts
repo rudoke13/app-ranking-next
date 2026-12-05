@@ -84,8 +84,9 @@ export async function GET(request: Request) {
     )
   }
 
+  // Só categorias ativas (6.7): a inativa não entra no painel nem nos totais.
   const rankings = await db.rankings.findMany({
-    where: rankingId !== null ? { id: rankingId } : undefined,
+    where: { is_active: true, ...(rankingId !== null ? { id: rankingId } : {}) },
     select: {
       id: true,
       name: true,
@@ -147,6 +148,17 @@ export async function GET(request: Request) {
             endPositions: Object.fromEntries(await resolveSnapshotPositions(ranking.id, openMonth)),
           })
         : await getBluePointEvaluation({ rankingId: ranking.id, monthStart: fallbackMonth })
+      // A marcação de agora veio do fechamento anterior: com rodada aberta, a
+      // regra da própria rodada diz se ela dava o ponto azul (senão foi a
+      // administração). Sem rodada aberta, a avaliação já é a de agora.
+      const currentRule = openMonth
+        ? new Map(
+            (await getBluePointEvaluation({ rankingId: ranking.id, monthStart: openMonth })).items.map((item) => [
+              item.userId,
+              item.enabled,
+            ])
+          )
+        : null
       const historyMonthKeys = historyMonthValues
         .map((value) => monthKeyFromValue(value))
         .filter((value) => !Number.isNaN(value.getTime()))
@@ -237,6 +249,7 @@ export async function GET(request: Request) {
             : null,
           shouldBeBluePoint: item.enabled,
           currentBluePoint: item.currentBluePoint,
+          currentByRule: currentRule ? (currentRule.get(item.userId) ?? false) : item.enabled,
           locked: item.locked,
           hasChallengeInMonth: item.hasChallengeInMonth,
           challengedConsecutive: item.challengedConsecutive,
@@ -269,6 +282,9 @@ export async function GET(request: Request) {
         name: ranking.name,
         slug: ranking.slug,
         description: ranking.description,
+        roundOpen: openMonth !== null,
+        // Rodada avaliada pela regra (a aberta, ou a última sem rodada aberta).
+        evaluatedMonth: evaluation.recentMonthKeys[0] ?? referenceMonthValue,
         referenceMonth: {
           value: referenceMonthValue,
           label: formatMonthYearPt(referenceMonthValue),

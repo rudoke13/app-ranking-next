@@ -3,20 +3,19 @@
 import { useEffect, useMemo, useState } from "react"
 
 import SectionTitle from "@/components/app/SectionTitle"
-import UserAvatar from "@/components/app/UserAvatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
+import { formatMonthYearPt } from "@/lib/date"
 import { apiGet } from "@/lib/http"
+import { pageOf } from "@/lib/ui/admin-users-list"
+import { bluePanelReason, bluePanelTotals, bluePanelVisible } from "@/lib/ui/blue-panel"
 
-type RankingSummary = {
-  players: number
-  shouldBeBluePoint: number
-  currentBluePoint: number
-  challengedInMonth: number
-}
+// Painel de ponto azul (spec 2026-12-04-blocos-6-7, 6.7): por padrão só quem tem
+// ou vai ter ponto azul, com a razão na regra do regulamento; os números por
+// mês ficam no detalhe de cada jogador.
 
 type MonthItem = {
   value: string
@@ -33,37 +32,24 @@ type PlayerMonthHistory = {
 type BluePointPlayer = {
   userId: number
   name: string
-  avatarUrl: string | null
   position: number
-  challengedCountInMonth: number
-  totalMatchesInMonth: number
   recentChallengeCount: number
   recentChallengeMonths: MonthItem[]
   lastUnusedBluePointMonth: MonthItem | null
   shouldBeBluePoint: boolean
   currentBluePoint: boolean
+  currentByRule: boolean
   locked: boolean
-  hasChallengeInMonth: boolean
-  challengedConsecutive: boolean
-  reason:
-    | "consecutive_challenges"
-    | "no_reachable_opponent"
-    | "unused_previous_blue_point"
-    | null
   isSuspended: boolean
-  isAccessChallenge: boolean
   monthHistory: PlayerMonthHistory[]
 }
 
 type BluePointRanking = {
   id: number
   name: string
-  slug: string
-  description: string | null
+  roundOpen: boolean
+  evaluatedMonth: string
   referenceMonth: MonthItem
-  historyMonths: MonthItem[]
-  recentWindowMonths: MonthItem[]
-  summary: RankingSummary
   players: BluePointPlayer[]
 }
 
@@ -73,48 +59,23 @@ type BluePointHistoryData = {
   generatedAt: string
 }
 
-const summaryCardClassName =
-  "rounded-lg border bg-muted/30 p-4 shadow-none"
+const summaryCardClassName = "rounded-lg border bg-muted/30 p-4 shadow-none"
 
-const reasonLabel = (
-  player: BluePointPlayer,
-  threshold: number
-) => {
-  if (player.position === 1) {
-    return "O número 1 da categoria nunca entra como ponto azul."
-  }
-
-  if (player.reason === "consecutive_challenges") {
-    return `Vai virar ponto azul porque foi desafiado em ${threshold} meses seguidos.`
-  }
-
-  if (player.reason === "no_reachable_opponent") {
-    return "Vai virar ponto azul porque não tem adversario válido disponível."
-  }
-
-  if (player.reason === "unused_previous_blue_point") {
-    if (player.lastUnusedBluePointMonth) {
-      return `Não vai ser ponto azul porque teve o beneficio em ${player.lastUnusedBluePointMonth.label} e não usou. A regra reiniciou a partir desse mês.`
-    }
-    return "Não vai ser ponto azul porque teve o beneficio e não usou. A regra reiniciou."
-  }
-
-  return "Ainda não atende a regra atual do ponto azul."
-}
+const placeText = (player: BluePointPlayer) => (player.position > 0 ? `${player.position}º` : "licença")
 
 export default function BluePointHistoryPage() {
   const [data, setData] = useState<BluePointHistoryData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [rankingFilter, setRankingFilter] = useState("all")
+  const [showAll, setShowAll] = useState<Record<number, boolean>>({})
+  const [pages, setPages] = useState<Record<number, number>>({})
 
   const loadData = async () => {
     setLoading(true)
     setError(null)
 
-    const response = await apiGet<BluePointHistoryData>(
-      "/api/admin/blue-point-history"
-    )
+    const response = await apiGet<BluePointHistoryData>("/api/admin/blue-point-history")
 
     if (!response.ok) {
       setError(response.message)
@@ -136,32 +97,24 @@ export default function BluePointHistoryPage() {
     return data.rankings.filter((ranking) => String(ranking.id) === rankingFilter)
   }, [data, rankingFilter])
 
-  const globalSummary = useMemo(() => {
-    return visibleRankings.reduce(
-      (accumulator, ranking) => ({
-        rankings: accumulator.rankings + 1,
-        players: accumulator.players + ranking.summary.players,
-        shouldBeBluePoint:
-          accumulator.shouldBeBluePoint + ranking.summary.shouldBeBluePoint,
-        currentBluePoint:
-          accumulator.currentBluePoint + ranking.summary.currentBluePoint,
-      }),
-      {
-        rankings: 0,
-        players: 0,
-        shouldBeBluePoint: 0,
-        currentBluePoint: 0,
-      }
-    )
-  }, [visibleRankings])
+  const totals = useMemo(() => bluePanelTotals(visibleRankings), [visibleRankings])
+  const blueNow = visibleRankings.reduce(
+    (sum, ranking) => sum + ranking.players.filter((player) => player.currentBluePoint).length,
+    0
+  )
+  const blueNext = visibleRankings.reduce(
+    (sum, ranking) =>
+      sum + (ranking.roundOpen ? ranking.players.filter((player) => player.shouldBeBluePoint).length : 0),
+    0
+  )
 
   const threshold = data?.threshold ?? 2
 
   return (
     <div className="space-y-6">
       <SectionTitle
-        title="Histórico de ponto azul"
-        subtitle="Painel administrativo com a regra atual do app por categoria"
+        title="Painel de ponto azul"
+        subtitle="Quem tem ou vai ter ponto azul em cada categoria, pela regra do regulamento"
         action={
           <Button onClick={loadData} variant="outline" disabled={loading}>
             {loading ? "Atualizando..." : "Atualizar"}
@@ -171,12 +124,18 @@ export default function BluePointHistoryPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Filtros e regra</CardTitle>
+          <CardTitle className="text-base">Categoria e regra</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
           <div className="space-y-2">
             <p className="text-sm font-medium text-foreground">Categoria</p>
-            <Select value={rankingFilter} onValueChange={setRankingFilter}>
+            <Select
+              value={rankingFilter}
+              onValueChange={(value) => {
+                setRankingFilter(value)
+                setPages({})
+              }}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Selecione" />
               </SelectTrigger>
@@ -192,21 +151,13 @@ export default function BluePointHistoryPage() {
           </div>
 
           <div className="rounded-lg border bg-muted/20 p-4 text-sm text-muted-foreground">
-            <p className="font-medium text-foreground">Regra usada nesta tela</p>
+            <p className="font-medium text-foreground">Regra</p>
             <p className="mt-1">
-              O jogador fica ponto azul quando é desafiado em{" "}
-              <span className="font-semibold text-foreground">
-                {threshold} meses seguidos
-              </span>{" "}
-              nos meses anteriores validos da categoria
-              {" "}
-              ou quando fica{" "}
-              <span className="font-semibold text-foreground">
-                sem adversario válido
-              </span>{" "}
-              para desafiar no período aberto. Se ele ganhar o beneficio e não usar
-              no mês seguinte, a contagem zera e ele precisa recomecar a sequência.
-              O número 1 nunca entra nessa regra.
+              Fica com ponto azul quem foi desafiado em{" "}
+              <span className="font-semibold text-foreground">{threshold} rodadas seguidas</span> ou ficou{" "}
+              <span className="font-semibold text-foreground">sem adversário possível</span> na rodada. Quem tem e
+              não usa perde, e a contagem recomeça. O 1º não tem ponto azul. Com a rodada aberta, “na próxima” é a
+              marcação que o Fechar rodada vai fazer.
             </p>
           </div>
         </CardContent>
@@ -214,8 +165,8 @@ export default function BluePointHistoryPage() {
 
       {loading ? (
         <>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, index) => (
+          <div className="grid gap-4 md:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, index) => (
               <Skeleton key={`blue-point-summary-${index}`} className="h-28" />
             ))}
           </div>
@@ -233,277 +184,163 @@ export default function BluePointHistoryPage() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 md:grid-cols-3">
             <Card className={summaryCardClassName}>
-              <CardContent className="space-y-2 p-0">
-                <p className="text-sm text-muted-foreground">Categorias</p>
-                <p className="text-3xl font-semibold text-foreground">
-                  {globalSummary.rankings}
-                </p>
-              </CardContent>
-            </Card>
-            <Card className={summaryCardClassName}>
-              <CardContent className="space-y-2 p-0">
+              <CardContent className="space-y-1 p-0">
                 <p className="text-sm text-muted-foreground">Jogadores</p>
-                <p className="text-3xl font-semibold text-foreground">
-                  {globalSummary.players}
+                <p className="text-3xl font-semibold text-foreground">{totals.active} ativos</p>
+                <p className="text-xs text-muted-foreground">
+                  ({totals.suspended} de licença fora da conta; quem está em 2 categorias conta 1)
                 </p>
               </CardContent>
             </Card>
             <Card className={summaryCardClassName}>
-              <CardContent className="space-y-2 p-0">
-                <p className="text-sm text-muted-foreground">
-                  Vao virar ponto azul
-                </p>
-                <p className="text-3xl font-semibold text-sky-600">
-                  {globalSummary.shouldBeBluePoint}
-                </p>
+              <CardContent className="space-y-1 p-0">
+                <p className="text-sm text-muted-foreground">Com ponto azul agora</p>
+                <p className="text-3xl font-semibold text-emerald-600">{blueNow}</p>
               </CardContent>
             </Card>
             <Card className={summaryCardClassName}>
-              <CardContent className="space-y-2 p-0">
-                <p className="text-sm text-muted-foreground">
-                  Já marcados no ranking
-                </p>
-                <p className="text-3xl font-semibold text-emerald-600">
-                  {globalSummary.currentBluePoint}
-                </p>
+              <CardContent className="space-y-1 p-0">
+                <p className="text-sm text-muted-foreground">Na próxima rodada</p>
+                <p className="text-3xl font-semibold text-sky-600">{blueNext}</p>
               </CardContent>
             </Card>
           </div>
 
           <div className="space-y-4">
-            {visibleRankings.map((ranking) => (
-              <Card key={ranking.id}>
-                <CardHeader className="space-y-3">
-                  <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                      <CardTitle className="text-base">{ranking.name}</CardTitle>
-                      <p className="text-sm text-muted-foreground">
-                        {ranking.description ?? "Categoria sem descrição"}
-                      </p>
+            {visibleRankings.map((ranking) => {
+              const all = Boolean(showAll[ranking.id])
+              const categoryTotals = bluePanelTotals([ranking])
+              const listed = bluePanelVisible(ranking.players, all)
+              const paged = pageOf(listed, pages[ranking.id] ?? 1)
+              const setPage = (page: number) => setPages((current) => ({ ...current, [ranking.id]: page }))
+              return (
+                <Card key={ranking.id}>
+                  <CardHeader className="space-y-2">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                      <div>
+                        <CardTitle className="text-base">{ranking.name}</CardTitle>
+                        <p className="text-sm text-muted-foreground">
+                          <span className="font-semibold text-foreground">{categoryTotals.active} ativos</span>
+                          {categoryTotals.suspended
+                            ? ` (${categoryTotals.suspended} de licença fora da conta)`
+                            : null}
+                        </p>
+                      </div>
+                      <Badge variant="outline">
+                        {ranking.roundOpen
+                          ? `Rodada aberta: ${ranking.referenceMonth.label}`
+                          : `Sem rodada aberta · regra de ${formatMonthYearPt(ranking.evaluatedMonth)}`}
+                      </Badge>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline">
-                        Rodada aberta: {ranking.referenceMonth.label}
-                      </Badge>
-                      <Badge variant="secondary">
-                        {ranking.summary.players} jogadores
-                      </Badge>
-                      <Badge className="border-sky-200 bg-sky-50 text-sky-700">
-                        {ranking.summary.shouldBeBluePoint} pela regra
-                      </Badge>
                       <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">
-                        {ranking.summary.currentBluePoint} marcados
+                        {all ? `Mostrando: todos (${listed.length})` : `Mostrando: com ponto azul (${listed.length})`}
                       </Badge>
+                      <Button
+                        size="sm"
+                        variant="link"
+                        className="h-auto p-0"
+                        onClick={() => {
+                          setShowAll((current) => ({ ...current, [ranking.id]: !all }))
+                          setPage(1)
+                        }}
+                      >
+                        {all ? "Mostrar só com ponto azul" : "Mostrar todos"}
+                      </Button>
                     </div>
-                  </div>
+                  </CardHeader>
 
-                  <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                    {ranking.historyMonths.map((month) => (
-                      <Badge
-                        key={`${ranking.id}-history-${month.value}`}
-                        variant="outline"
-                        className="bg-transparent"
-                      >
-                        Conferencia: {month.label}
-                      </Badge>
-                    ))}
-                    {ranking.recentWindowMonths.length ? (
-                      ranking.recentWindowMonths.map((month) => (
-                        <Badge
-                          key={`${ranking.id}-${month.value}`}
-                          variant="outline"
-                          className="bg-transparent"
-                        >
-                          Mes de referencia: {month.label}
-                        </Badge>
-                      ))
-                    ) : null}
-                    {ranking.recentWindowMonths.length < threshold ? (
-                      <Badge variant="outline" className="bg-transparent">
-                        Ainda não há meses anteriores suficientes para a regra sequencial.
-                      </Badge>
-                    ) : null}
-                  </div>
-                </CardHeader>
-
-                <CardContent className="space-y-3">
-                  {ranking.players.length ? (
-                    ranking.players.map((player) => (
-                      <div
-                        key={`${ranking.id}-${player.userId}`}
-                        className="rounded-xl border bg-muted/20 p-4"
-                      >
-                        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                          <div className="flex min-w-0 gap-3">
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-                              #{player.position}
-                            </div>
-                            <UserAvatar
-                              name={player.name}
-                              src={player.avatarUrl}
-                              size={44}
-                              sizes="44px"
-                              className="shrink-0"
-                            />
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-foreground">
-                                {player.name}
-                              </p>
-                              <div className="mt-2 flex flex-wrap gap-2">
-                                <Badge
-                                  className={
-                                    player.shouldBeBluePoint
-                                      ? "border-sky-200 bg-sky-50 text-sky-700"
-                                      : "border-slate-200 bg-slate-50 text-slate-700"
-                                  }
-                                >
-                                  {player.shouldBeBluePoint
-                                    ? "Vai ser ponto azul"
-                                    : "Não vai ser ponto azul"}
+                  <CardContent className="space-y-2">
+                    {paged.items.length ? (
+                      paged.items.map((player) => (
+                        <details key={`${ranking.id}-${player.userId}`} className="rounded-lg border bg-muted/20">
+                          <summary className="flex cursor-pointer flex-col gap-1 p-3 sm:flex-row sm:items-center sm:justify-between">
+                            <span className="text-sm font-semibold text-foreground">
+                              {placeText(player)} {player.name}
+                              {player.currentBluePoint ? (
+                                <Badge className="ml-2 border-emerald-200 bg-emerald-50 text-emerald-700">
+                                  {ranking.roundOpen ? "tem agora" : "tem"}
                                 </Badge>
-                                {player.position === 1 ? (
-                                  <Badge className="border-indigo-200 bg-indigo-50 text-indigo-700">
-                                    Lider nunca entra
-                                  </Badge>
-                                ) : null}
-                                <Badge
-                                  className={
-                                    player.currentBluePoint
-                                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                      : "border-slate-200 bg-slate-50 text-slate-700"
-                                  }
-                                >
-                                  {player.currentBluePoint
-                                    ? "Já marcado no ranking"
-                                    : "Ainda não marcado"}
+                              ) : null}
+                              {player.shouldBeBluePoint && ranking.roundOpen ? (
+                                <Badge className="ml-2 border-sky-200 bg-sky-50 text-sky-700">na próxima</Badge>
+                              ) : null}
+                              {player.shouldBeBluePoint && !ranking.roundOpen && !player.currentBluePoint ? (
+                                <Badge className="ml-2 border-amber-200 bg-amber-50 text-amber-700">
+                                  pela regra, sem marcação
                                 </Badge>
-                                {player.locked ? (
-                                  <Badge className="border-amber-200 bg-amber-50 text-amber-700">
-                                    Sem alvo válido
-                                  </Badge>
-                                ) : null}
-                                {player.challengedConsecutive ? (
-                                  <Badge className="border-sky-200 bg-sky-50 text-sky-700">
-                                    Meses seguidos desafiado
-                                  </Badge>
-                                ) : null}
-                                {player.reason === "unused_previous_blue_point" ? (
-                                  <Badge className="border-rose-200 bg-rose-50 text-rose-700">
-                                    Regra reiniciada
-                                  </Badge>
-                                ) : null}
-                                {player.isAccessChallenge ? (
-                                  <Badge variant="outline">Desafio de acesso</Badge>
-                                ) : null}
-                                {player.isSuspended ? (
-                                  <Badge variant="destructive">Suspenso</Badge>
-                                ) : null}
+                              ) : null}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {bluePanelReason(
+                                {
+                                  position: player.position,
+                                  month: ranking.evaluatedMonth,
+                                  shouldBeBluePoint: player.shouldBeBluePoint,
+                                  currentBluePoint: player.currentBluePoint,
+                                  currentByRule: player.currentByRule,
+                                  locked: player.locked,
+                                  recentChallengeMonths: player.recentChallengeMonths.map((month) => month.value),
+                                  recentChallengeCount: player.recentChallengeCount,
+                                  lastUnusedBluePointMonth: player.lastUnusedBluePointMonth?.value ?? null,
+                                },
+                                threshold
+                              )}
+                            </span>
+                          </summary>
+                          <div className="grid gap-2 border-t p-3 sm:grid-cols-2 xl:grid-cols-4">
+                            {player.monthHistory.map((history) => (
+                              <div key={`${player.userId}-${history.month.value}`} className="rounded-lg border bg-background p-3">
+                                <p className="text-xs font-medium text-foreground">{history.month.label}</p>
+                                <p className="mt-1 text-xs text-muted-foreground">Desafiado: {history.challengedCount}x</p>
+                                <p className="text-xs text-muted-foreground">Jogos: {history.totalMatches}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {history.wasBluePoint ? "Teve ponto azul" : "Sem ponto azul"}
+                                </p>
                               </div>
-                            </div>
+                            ))}
                           </div>
-
-                          <div className="grid gap-2 sm:grid-cols-3">
-                            <div className="rounded-lg border bg-background p-3">
-                              <p className="text-xs text-muted-foreground">
-                                Foi desafiado no mês
-                              </p>
-                              <p className="text-lg font-semibold text-foreground">
-                                {player.challengedCountInMonth}x
-                              </p>
-                            </div>
-                            <div className="rounded-lg border bg-background p-3">
-                              <p className="text-xs text-muted-foreground">
-                                Jogos no mês
-                              </p>
-                              <p className="text-lg font-semibold text-foreground">
-                                {player.totalMatchesInMonth}
-                              </p>
-                            </div>
-                            <div className="rounded-lg border bg-background p-3">
-                              <p className="text-xs text-muted-foreground">
-                                Meses seguidos
-                              </p>
-                              <p className="text-lg font-semibold text-foreground">
-                                {player.recentChallengeCount}/{threshold}
-                              </p>
-                            </div>
-                          </div>
+                        </details>
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {all ? "Nenhum jogador nesta categoria." : "Ninguém com ponto azul nesta categoria."}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span>{paged.label}</span>
+                      {paged.pages > 1 ? (
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setPage(paged.page - 1)}
+                            disabled={paged.page <= 1}
+                            aria-label="Página anterior"
+                          >
+                            ‹
+                          </Button>
+                          <span>
+                            Página {paged.page} de {paged.pages}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setPage(paged.page + 1)}
+                            disabled={paged.page >= paged.pages}
+                            aria-label="Próxima página"
+                          >
+                            ›
+                          </Button>
                         </div>
-
-                        <div className="mt-3 space-y-2">
-                          <p className="text-xs text-muted-foreground">
-                            {reasonLabel(player, threshold)}
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            {player.recentChallengeMonths.length ? (
-                              player.recentChallengeMonths.map((month) => (
-                                <Badge
-                                  key={`${player.userId}-${month.value}`}
-                                  variant="outline"
-                                  className="bg-transparent"
-                                >
-                                  Desafiado em {month.label}
-                                </Badge>
-                              ))
-                            ) : (
-                              <Badge variant="outline" className="bg-transparent">
-                                Sem desafios recebidos na janela atual
-                              </Badge>
-                            )}
-                            {player.lastUnusedBluePointMonth ? (
-                              <Badge variant="outline" className="bg-transparent">
-                                Beneficio nao usado em {player.lastUnusedBluePointMonth.label}
-                              </Badge>
-                            ) : null}
-                            {!player.hasChallengeInMonth ? (
-                              <Badge variant="outline" className="bg-transparent">
-                                Ainda sem desafio no mês atual
-                              </Badge>
-                            ) : null}
-                          </div>
-                        </div>
-
-                        <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-4">
-                          {player.monthHistory.map((history) => (
-                            <div
-                              key={`${player.userId}-${history.month.value}`}
-                              className="rounded-lg border bg-background p-3"
-                            >
-                              <p className="text-xs font-medium text-foreground">
-                                {history.month.label}
-                              </p>
-                              <p className="mt-2 text-xs text-muted-foreground">
-                                Desafiado: {history.challengedCount}x
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                Jogos: {history.totalMatches}
-                              </p>
-                              <Badge
-                                className={
-                                  history.wasBluePoint
-                                    ? "mt-2 border-emerald-200 bg-emerald-50 text-emerald-700"
-                                    : "mt-2 border-slate-200 bg-slate-50 text-slate-700"
-                                }
-                              >
-                                {history.wasBluePoint
-                                  ? "Foi ponto azul"
-                                  : "Não foi ponto azul"}
-                              </Badge>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      Nenhum jogador encontrado nesta categoria.
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
           </div>
         </>
       )}
