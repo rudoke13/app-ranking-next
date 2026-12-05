@@ -1,4 +1,3 @@
-import { resolveChallengeWinner } from "@/lib/challenges/result"
 import { gameOutcomeFor } from "@/lib/domain/player-history"
 
 // Item 4.1 (spec 2026-12-03-bloco4-design.md): cartões de resumo dos Desafios.
@@ -23,7 +22,9 @@ export type SummaryChallenge = {
 }
 
 export type SummaryCard = {
-  key: "games" | "pending" | "wins" | "losses"
+  // Jogador: games, pending, wins, losses. Admin (6.10): done, pending, wo,
+  // double_wo, retired.
+  key: "games" | "pending" | "wins" | "losses" | "done" | "wo" | "double_wo" | "retired"
   label: string
   value: number
   hint: string
@@ -69,24 +70,27 @@ const mineCards = (items: SummaryChallenge[]): SummaryCard[] => {
   ]
 }
 
+// Admin (spec 2026-12-04-blocos-6-7, 6.10): como os jogos terminaram.
 const clubCards = (items: SummaryChallenge[]): SummaryCard[] => {
-  let games = 0
+  let done = 0
   let pending = 0
-  let challengerWins = 0
-  let challengedWins = 0
+  let walkovers = 0
+  let doubleWalkovers = 0
+  let retired = 0
   for (const item of items) {
     if (isPending(item)) pending += 1
     if (item.status !== "completed") continue
-    games += 1
-    const winner = resolveChallengeWinner(item)
-    if (winner === "challenger") challengerWins += 1
-    if (winner === "challenged") challengedWins += 1
+    done += 1
+    if (item.challengerWalkover && item.challengedWalkover) doubleWalkovers += 1
+    else if (item.challengerWalkover || item.challengedWalkover) walkovers += 1
+    else if (item.challengerRetired || item.challengedRetired) retired += 1
   }
   return [
-    { key: "games", label: "Jogos", value: games, hint: "Concluídos no filtro" },
+    { key: "done", label: "Concluídos", value: done, hint: "Jogos com resultado no filtro" },
     { key: "pending", label: "Pendentes", value: pending, hint: "Desafios marcados" },
-    { key: "wins", label: "Desafiante venceu", value: challengerWins, hint: "Resultados confirmados" },
-    { key: "losses", label: "Desafiado venceu", value: challengedWins, hint: "Resultados confirmados" },
+    { key: "wo", label: "W.O.", value: walkovers, hint: "Um dos dois não jogou" },
+    { key: "double_wo", label: "W.O. duplo", value: doubleWalkovers, hint: "Nenhum dos dois jogou" },
+    { key: "retired", label: "Desistências", value: retired, hint: "Jogo terminado por desistência" },
   ]
 }
 

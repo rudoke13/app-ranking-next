@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react"
-import { CircleX, Clock, Filter, Swords, Trophy, X } from "lucide-react"
+import { CircleX, Clock, Filter, Flag, Swords, Trophy, UserX, Users, X } from "lucide-react"
 
 import ChallengeCard, {
   type ChallengeItem,
@@ -171,12 +171,25 @@ const defaultMonthFor = (
 }
 
 // Item 4.1: ícone e cor de cada cartão de resumo.
-const metricIcons = { games: Swords, pending: Clock, wins: Trophy, losses: CircleX } as const
+const metricIcons = {
+  games: Swords,
+  pending: Clock,
+  wins: Trophy,
+  losses: CircleX,
+  done: Swords,
+  wo: UserX,
+  double_wo: Users,
+  retired: Flag,
+} as const
 const metricIconClass = {
   games: "text-primary",
   pending: "text-warning",
   wins: "text-success",
   losses: "text-destructive",
+  done: "text-primary",
+  wo: "text-warning",
+  double_wo: "text-destructive",
+  retired: "text-muted-foreground",
 } as const
 
 const DESAFIOS_CACHE_TTL_MS = 30_000
@@ -1504,9 +1517,13 @@ export default function DesafiosClient() {
       ) : null}
 
       <Card>
-        <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+        <CardContent
+          className={`grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 ${
+            metricCards.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"
+          }`}
+        >
           {loading ? (
-            Array.from({ length: 4 }).map((_, index) => (
+            Array.from({ length: metricCards.length }).map((_, index) => (
               <Skeleton key={`challenge-metric-${index}`} className="h-24 w-full" />
             ))
           ) : (

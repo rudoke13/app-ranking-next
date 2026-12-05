@@ -80,25 +80,40 @@ test("resumo do jogador: W.O. duplo é jogo, não derrota; pendentes = marcados 
   assert.deepEqual(values(summaryCards(items, "mine")), { games: 2, pending: 2, wins: 1, losses: 0 })
 })
 
-test("resumo do admin: clube inteiro, com desafiante venceu e desafiado venceu", () => {
+test("resumo do admin: Concluídos, Pendentes, W.O., W.O. duplo e Desistências (6.10)", () => {
   const items = [
     game({ challengerGames: 6, challengedGames: 2 }),
     game({ challengerGames: 1, challengedGames: 6 }),
-    game({ challengerGames: 3, challengedGames: 6 }),
-    game({ status: "scheduled" }),
     mine("challenger", { challengerGames: 6, challengedGames: 0 }),
+    game({ winner: "challenger", challengedWalkover: true }),
+    game({ challengerWalkover: true, challengedWalkover: true }),
+    game({ winner: "challenged", challengerRetired: true }),
+    game({ status: "scheduled" }),
+    game({ status: "cancelled" }),
   ]
   const cards = summaryCards(items, "club")
-  assert.deepEqual(values(cards), { games: 4, pending: 1, wins: 2, losses: 2 })
   assert.deepEqual(
-    cards.map((card) => [card.label, card.hint]),
+    cards.map((card) => [card.label, card.value]),
     [
-      ["Jogos", "Concluídos no filtro"],
-      ["Pendentes", "Desafios marcados"],
-      ["Desafiante venceu", "Resultados confirmados"],
-      ["Desafiado venceu", "Resultados confirmados"],
+      ["Concluídos", 6],
+      ["Pendentes", 1],
+      ["W.O.", 1],
+      ["W.O. duplo", 1],
+      ["Desistências", 1],
     ]
   )
+  assert.deepEqual(
+    cards.map((card) => card.key),
+    ["done", "pending", "wo", "double_wo", "retired"]
+  )
+})
+
+test("tela Desafios: 5 cartões do admin numa linha e ícone para cada um (forma)", () => {
+  const client = readFileSync(new URL("../../components/challenges/DesafiosClient.tsx", import.meta.url), "utf8")
+  assert.match(client, /lg:grid-cols-5/)
+  for (const key of ["done:", "wo:", "double_wo:", "retired:"]) {
+    assert.ok(client.includes(key), `falta o ícone de "${key}"`)
+  }
 })
 
 test("Só os meus filtra a lista; Todos mostra tudo", () => {
