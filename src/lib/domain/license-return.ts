@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client"
 
 import { db } from "@/lib/db"
 import { diffPositions, logAction, readPositions } from "@/lib/domain/admin-log"
+import { licenseReturnFromCreatedEvent } from "@/lib/domain/month-flow"
 import { notifyLicenseReturnChallenge } from "@/lib/domain/notifications"
 import { ensureBaselineSnapshot } from "@/lib/domain/ranking"
 
@@ -258,4 +259,18 @@ export async function afterLicenseReturns(input: {
       console.error("Volta da licença: falha ao avisar o adversário", error)
     }
   }
+}
+
+// Quais destes desafios são jogo de volta da licença (marca do evento de
+// criação). Lê o evento e confere no app: no banco real a coluna payload é
+// texto, e a busca dentro do JSON (payload: { path }) quebra lá.
+export async function licenseReturnChallengeIds(challengeIds: number[]): Promise<Set<number>> {
+  if (!challengeIds.length) return new Set()
+  const events = await db.challenge_events.findMany({
+    where: { challenge_id: { in: challengeIds }, event_type: "created" },
+    select: { challenge_id: true, payload: true },
+  })
+  return new Set(
+    events.filter((event) => licenseReturnFromCreatedEvent(event.payload)).map((event) => event.challenge_id)
+  )
 }

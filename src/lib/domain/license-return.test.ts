@@ -180,7 +180,7 @@ test("equipe: Desfazer volta em Admin → Usuários, com registro no histórico"
 test("Desafios: jogo de volta marcado, sem os 5 minutos de cancelar para o jogador", () => {
   const list = source("../../app/api/challenges/route.ts")
   assert.match(list, /licenseReturn/)
-  assert.match(list, /path: \["license_return"\]/)
+  assert.match(list, /licenseReturnChallengeIds\(/)
   assert.match(list, /\(isAdmin \|\| \(cancelWindowOpen && !licenseReturn\)\)/)
   const cancel = source("../../app/api/challenges/[id]/cancel/route.ts")
   assert.match(cancel, /license_return/)

@@ -34,6 +34,7 @@ import {
   readVisibleRankingIdsFromCookieHeader,
 } from "@/lib/preferences/ranking-visibility"
 import { normalizeAppDateTimeInput, parseAppDateTime } from "@/lib/timezone"
+import { licenseReturnChallengeIds } from "@/lib/domain/license-return"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -556,20 +557,7 @@ export async function GET(request: Request) {
 
   // Jogo de volta da licença (spec 2026-12-04-volta-licenca-design.md): selo no
   // cartão e sem os 5 minutos de cancelar para o jogador.
-  const licenseReturnIds = new Set(
-    sorted.length
-      ? (
-          await db.challenge_events.findMany({
-            where: {
-              challenge_id: { in: sorted.map((entry) => entry.challenge.id) },
-              event_type: "created",
-              payload: { path: ["license_return"], equals: true },
-            },
-            select: { challenge_id: true },
-          })
-        ).map((event) => event.challenge_id)
-      : []
-  )
+  const licenseReturnIds = await licenseReturnChallengeIds(sorted.map((entry) => entry.challenge.id))
 
   const data = sorted.map((entry) => {
     const challenge = entry.challenge

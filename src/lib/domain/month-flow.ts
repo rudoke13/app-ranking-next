@@ -26,17 +26,28 @@ export const isPendingChallengeStatus = (status: string) => PENDING_STATUSES.has
 // R7: desafio do mês ainda sem resultado (agendado ou aceito) vira W.O. duplo
 // quando o admin salva o mês. Cancelados e recusados ficam de fora.
 // R9: o desafio guarda, no evento de criação, se era de acesso.
+// No banco real a coluna é texto (no de teste, jsonb): aceita os dois.
+const eventObject = (payload: unknown): Record<string, unknown> | null => {
+  if (typeof payload === "string") {
+    try {
+      const parsed: unknown = JSON.parse(payload)
+      return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null
+    } catch {
+      return null
+    }
+  }
+  return payload && typeof payload === "object" ? (payload as Record<string, unknown>) : null
+}
+
 export function accessFromCreatedEvent(payload: unknown): boolean | null {
-  if (!payload || typeof payload !== "object") return null
-  const value = (payload as { access?: unknown }).access
+  const value = eventObject(payload)?.access
   return typeof value === "boolean" ? value : null
 }
 
 // Volta da licença (spec 2026-12-04-volta-licenca-design.md, R5): o jogo de
 // volta guarda `license_return: true` no evento de criação.
 export function licenseReturnFromCreatedEvent(payload: unknown): boolean {
-  if (!payload || typeof payload !== "object") return false
-  return (payload as { license_return?: unknown }).license_return === true
+  return eventObject(payload)?.license_return === true
 }
 
 export function buildMonthEvents(
