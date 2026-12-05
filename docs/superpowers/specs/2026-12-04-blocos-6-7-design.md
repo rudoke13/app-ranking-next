@@ -56,12 +56,22 @@ revisão da volta da licença (spec 2026-12-04-volta-licenca-design.md).
   próxima rodada e conta os desafios **até a rodada R, inclusive**.
 - "Seguidas" = uma depois da outra na lista de rodadas da categoria, mesmo com
   meses sem rodada no meio (novembro e fevereiro são seguidas).
-- Continua: o 1º colocado não ganha; ganha também quem não tinha nenhum
-  adversário possível na rodada R (todos ocupados ou fora do alcance).
+- Continua: o 1º colocado (na lista final da rodada R) não ganha.
+- Ganha também quem não tinha nenhum adversário possível na rodada R. Decisão
+  minha: medido na **lista do início da rodada R** (a que o jogador tinha para
+  desafiar), com os jogos **da rodada R** (pela rodada, não pela data). Não usa
+  mais a exceção "ponto azul não desafia ponto azul", porque ela só vale na
+  janela do ponto azul e a rodada tem a janela livre depois. Hoje o app mede
+  nas posições finais e com a marcação já trocada pelo Salvar.
 - Continua (regra que o app já aplica, agora escrita no regulamento): quem tinha
   o ponto azul na rodada R e **não usou** perde o ponto azul e a contagem
   recomeça; ser desafiado na rodada R não conta para a nova contagem.
+  **A confirmar com o usuário** o que é "tinha" (ver "Pergunta em aberto").
 - Ponto azul dado ou tirado pelo admin vale até o próximo Salvar/Fechar.
+- Decisão minha: o **Restaurar** devolve a marcação do ponto azul da rodada R
+  (lida do registro da abertura em `blue_point_history`), já que o Salvar a
+  troca pela da próxima rodada. Sem registro (rodadas até novembro/2026), fica
+  como está hoje.
 
 ### A2. Marcar sozinho ao fechar
 
@@ -112,7 +122,10 @@ Conferido em leitura (04/12, só ids e posições). Gravado hoje × regra corrig
 | 4 | #182 (2º, sem adversário em novembro) | — |
 
 Os outros já estão certos (os 6 da categoria 1 desafiados em outubro e
-novembro já têm o ponto azul gravado). Depois do envio, com backup antes, o app
+novembro já têm o ponto azul gravado). A tabela foi conferida duas vezes: com
+o cálculo de hoje e com "sem adversário" medido na lista do início de
+novembro e nos jogos da rodada; as duas dão o mesmo resultado. Ela vira teste
+do acerto (o recálculo tem que dar exatamente isso). Depois do envio, com backup antes, o app
 recalcula e grava o ponto azul de fevereiro nas 4 categorias.
 
 ---
@@ -226,10 +239,19 @@ tabela do regulamento (seção 1) continua escrita à mão.
 - **Origem:** o W.O. criado pelo Salvar aparece como "W.O. automático (sem
   resultado no fechamento)"; o lançado aparece como hoje.
 - **Restaurar desfaz os W.O. automáticos:** os jogos voltam a "sem resultado".
-- **W.O. justificado (atestado):** coluna nova `challenges.walkover_justified
-  boolean not null default false`. Só o admin marca, no jogo com W.O., com
-  confirmação; vai para o histórico de ações. W.O. justificado não conta para a
-  penalidade (2 seguidos e 3 no ano), mas o resultado do jogo não muda.
+- **W.O. justificado (atestado):** decisão minha: **por jogador**, porque no W.O.
+  duplo o atestado pode ser de um só. Colunas novas
+  `challenges.challenger_walkover_justified` e
+  `challenges.challenged_walkover_justified` (`boolean not null default
+  false`), no mesmo padrão de `challenger_walkover`/`challenged_walkover`. Só o
+  admin marca, no jogo com W.O. daquele jogador, com confirmação; vai para o
+  histórico de ações. W.O. justificado não conta para a penalidade (2 seguidos
+  e 3 no ano), mas o resultado do jogo não muda.
+  - Marcado com a rodada aberta e ainda não salva: vale no Salvar.
+  - Marcado com a rodada já salva: o app avisa "Para valer nesta rodada,
+    Restaurar e Salvar de novo".
+  - Marcado numa rodada já fechada: a penalidade daquela rodada não é
+    devolvida; o W.O. deixa de contar só para as contas das rodadas seguintes.
 - **Lembrete do prazo:** 3 dias antes do prazo dos jogos, os dois jogadores de
   cada jogo sem resultado recebem uma notificação: "Seu jogo contra Fulano
   ainda está sem resultado. O prazo da rodada termina em 01/03 às 23:59." Uma
@@ -294,6 +316,21 @@ por outro agente e pedido de OK antes de mandar para a main.
 - Desafio manual fora da regra: avisos + motivo obrigatório.
 - Texto da distância segue o app (posições no momento do desafio), e os
   exemplos 7.4 e 7.5 seguem o cálculo do app.
+
+## Pergunta em aberto (do usuário)
+
+"Não usou, recomeça": quem conta como **tinha** o ponto azul na rodada?
+
+- **Recomendado:** quem tinha o ponto azul marcado na rodada, por qualquer
+  motivo (2 seguidas, sem adversário ou dado pelo admin). Não usou: a contagem
+  recomeça. Não conta como "não usou" quem estava de licença na rodada ou teve
+  o jogo de volta da licença (não tinha como usar). A partir de
+  fevereiro/2027 o app lê isso do registro da abertura; antes, só existe a
+  contagem.
+- Como é hoje: só quem chegou a 2 rodadas seguidas. Quem ganhou por "sem
+  adversário" ou do admin e não usou não perde a contagem.
+
+As duas opções dão o mesmo acerto de fevereiro (A4).
 
 ## Fora do escopo
 
