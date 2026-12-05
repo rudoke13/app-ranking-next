@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { Eye, EyeOff } from "lucide-react"
 
+import ActionsMenu from "@/components/admin/ActionsMenu"
 import TemporaryPasswordDialog from "@/components/admin/TemporaryPasswordDialog"
 import SectionTitle from "@/components/app/SectionTitle"
 import { useDialog } from "@/components/app/DialogProvider"
@@ -11,6 +12,14 @@ import UserAvatar from "@/components/app/UserAvatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -22,6 +31,14 @@ import {
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { apiGet, apiPatch, apiPost } from "@/lib/http"
+import {
+  deleteChallengeConfirm,
+  filterAdminUsers,
+  pageOf,
+  removeMembershipConfirm,
+  USER_SITUATIONS,
+  type UserSituation,
+} from "@/lib/ui/admin-users-list"
 
 const roleLabel = (role: string) =>
   role === "admin"
@@ -45,6 +62,14 @@ const toDateInputValue = (value?: string | null) => {
 }
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
+
+// "Masculino Geral · 16º" / "· de licença (saiu em 12º)" (6.6).
+const membershipPlace = (membership: Membership) => {
+  if (membership.isSuspended) {
+    return membership.licensePosition ? `de licença (saiu em ${membership.licensePosition}º)` : "de licença"
+  }
+  return membership.position ? `${membership.position}º` : "sem posição"
+}
 
 type Membership = {
   id: number
@@ -187,9 +212,21 @@ export default function AdminUsuariosPage() {
     "active" | "inactive" | null
   >(null)
   const [saving, setSaving] = useState(false)
-  const [membershipRankingMap, setMembershipRankingMap] = useState<
-    Record<number, string>
-  >({})
+  // Filtros e páginas da lista (6.6).
+  const [rankingFilter, setRankingFilter] = useState("all")
+  const [situation, setSituation] = useState<UserSituation>("todos")
+  const [page, setPage] = useState(1)
+  // "Alterar categoria" abre um diálogo com a lista de categorias.
+  const [moveTarget, setMoveTarget] = useState<{
+    userId: number
+    userName: string
+    membership: Membership
+  } | null>(null)
+  const [moveRankingId, setMoveRankingId] = useState("")
+  // Ferramentas (recolhida, no fim): jogador e categoria escolhidos.
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const [toolUserId, setToolUserId] = useState("")
+  const [toolMembershipId, setToolMembershipId] = useState("")
   const [adminLockActionKey, setAdminLockActionKey] = useState<string | null>(
     null
   )
@@ -210,7 +247,6 @@ export default function AdminUsuariosPage() {
     setUsers(usersResponse.data.users)
     setViewerRole(usersResponse.data.viewer.role)
     setViewerId(usersResponse.data.viewer.id ?? null)
-    setMembershipRankingMap({})
     if (rankingsResponse.ok) {
       const nextRankings = rankingsResponse.data
       if (
@@ -233,23 +269,28 @@ export default function AdminUsuariosPage() {
     loadUsers()
   }, [])
 
-  const filteredUsers = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    if (!query) return users
-    return users.filter((user) => {
-      const haystack = [
-        user.name,
-        user.firstName,
-        user.lastName,
-        user.nickname ?? "",
-        user.email,
-        user.phone ?? "",
-      ]
-        .join(" ")
-        .toLowerCase()
-      return haystack.includes(query)
-    })
-  }, [search, users])
+  const filteredUsers = useMemo(
+    () =>
+      filterAdminUsers(users, {
+        query: search,
+        rankingId: rankingFilter === "all" ? null : Number(rankingFilter),
+        situation,
+      }),
+    [search, rankingFilter, situation, users]
+  )
+  const paged = useMemo(() => pageOf(filteredUsers, page), [filteredUsers, page])
+
+  const toolUsers = useMemo(
+    () =>
+      users
+        .filter((user) => user.memberships.length > 0)
+        .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+    [users]
+  )
+  const toolUser = users.find((user) => String(user.id) === toolUserId)
+  const toolMembership =
+    toolUser?.memberships.find((membership) => String(membership.id) === toolMembershipId) ??
+    (toolUser?.memberships.length === 1 ? toolUser.memberships[0] : undefined)
 
   const startEdit = (user: AdminUser) => {
     const isActive = user.memberships.some((membership) => !membership.isSuspended)
@@ -734,11 +775,15 @@ export default function AdminUsuariosPage() {
 
   const handleRemoveMembership = async (
     userId: number,
+    userName: string,
     membership: Membership
   ) => {
     const confirmed = await dialog.confirm({
-      title: "Remover do ranking?",
-      description: `Remover o jogador da categoria "${membership.rankingName}"? Ele sai desta categoria e as posições são reorganizadas. O cadastro do jogador e o histórico não são apagados.`,
+      ...removeMembershipConfirm(
+        userName,
+        membership.rankingName,
+        Boolean(membership.position && membership.position > 0)
+      ),
       confirmLabel: "Remover",
       destructive: true,
     })
@@ -882,7 +927,11 @@ export default function AdminUsuariosPage() {
     loadUsers()
   }
 
-  const deleteBlockingChallenge = async (userId: number, membership: Membership) => {
+  const deleteBlockingChallenge = async (
+    userId: number,
+    userName: string,
+    membership: Membership
+  ) => {
     const month = await promptMonthKey()
     if (!month) return
 
@@ -903,8 +952,7 @@ export default function AdminUsuariosPage() {
     const challengeId = Number(challengeRaw)
 
     const confirmed = await dialog.confirm({
-      title: "Excluir desafio?",
-      description: `Excluir definitivamente o desafio #${challengeId} de "${membership.rankingName}" no mês ${month}?`,
+      ...deleteChallengeConfirm(userName, membership.rankingName, challengeId),
       confirmLabel: "Excluir",
       destructive: true,
     })
@@ -942,7 +990,7 @@ export default function AdminUsuariosPage() {
     <div className="space-y-6">
       <SectionTitle
         title="Administração de usuários"
-        subtitle="Gerencie acessos e permissoes"
+        subtitle="Gerencie acessos e permissões"
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline">
@@ -1286,7 +1334,9 @@ export default function AdminUsuariosPage() {
           <CardHeader>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="text-base">Usuários cadastrados</CardTitle>
-              <div className="w-full sm:max-w-xs">
+            </div>
+            <div className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr]">
+              <div>
                 <Label htmlFor="user-search" className="sr-only">
                   Buscar por nome
                 </Label>
@@ -1294,8 +1344,58 @@ export default function AdminUsuariosPage() {
                   id="user-search"
                   placeholder="Buscar por nome ou email"
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(event) => {
+                    setSearch(event.target.value)
+                    setPage(1)
+                  }}
                 />
+              </div>
+              <div>
+                <Label htmlFor="user-ranking-filter" className="sr-only">
+                  Categoria
+                </Label>
+                <Select
+                  value={rankingFilter}
+                  onValueChange={(value) => {
+                    setRankingFilter(value)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger id="user-ranking-filter" className="w-full">
+                    <SelectValue placeholder="Categoria" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todas as categorias</SelectItem>
+                    {rankings.map((ranking) => (
+                      <SelectItem key={ranking.id} value={String(ranking.id)}>
+                        {ranking.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="user-situation-filter" className="sr-only">
+                  Situação
+                </Label>
+                <Select
+                  value={situation}
+                  onValueChange={(value) => {
+                    setSituation(value as UserSituation)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger id="user-situation-filter" className="w-full">
+                    <SelectValue placeholder="Situação" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {USER_SITUATIONS.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           </CardHeader>
@@ -1303,8 +1403,8 @@ export default function AdminUsuariosPage() {
             {actionError ? (
               <p className="text-sm text-destructive">{actionError}</p>
             ) : null}
-            {filteredUsers.length ? (
-              filteredUsers.map((user) => {
+            {paged.items.length ? (
+              paged.items.map((user) => {
                 const isActive = user.memberships.some(
                   (membership) => !membership.isSuspended
                 )
@@ -1738,251 +1838,87 @@ export default function AdminUsuariosPage() {
                   {user.memberships.length ? (
                     <div className="space-y-2">
                       <p className="text-xs font-semibold text-muted-foreground">
-                        Vinculos de ranking
+                        Categorias
                       </p>
-                      {user.memberships.map((membership) => {
-                        const selectId = `membership-ranking-${membership.id}`
-                        const selectedRankingId =
-                          membershipRankingMap[membership.id] ??
-                          String(membership.rankingId)
-                        const hasRankingChange =
-                          Number(selectedRankingId) !== membership.rankingId
-
-                        return (
-                          <div
-                            key={membership.id}
-                            className="flex flex-col gap-3 rounded-lg border bg-background/80 p-3"
-                          >
-                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                              <div>
-                                <p className="text-sm font-semibold text-foreground">
-                                  {membership.rankingName}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  Posição {membership.position ?? "-"}
-                                </p>
-                                {membership.licensePosition ? (
-                                  <p className="text-xs text-muted-foreground">
-                                    Licença na posição {membership.licensePosition}
-                                  </p>
-                                ) : null}
-                                {membership.licensePosition && membership.returnMode ? (
-                                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                                    <p className="text-xs font-medium text-foreground">
-                                      Volta marcada: {membership.returnMode === "challenge" ? "desafio" : "abaixo"}
-                                    </p>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-7 px-2 text-xs"
-                                      onClick={() => handleClearReturn(user.id, user.name, membership)}
-                                      disabled={saving}
-                                    >
-                                      Desfazer volta
-                                    </Button>
-                                  </div>
-                                ) : null}
+                      {user.memberships.map((membership) => (
+                        <div
+                          key={membership.id}
+                          className="flex flex-col gap-2 rounded-lg border bg-background/80 p-3 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="space-y-1">
+                            <p className="text-sm text-foreground">
+                              <span className="font-semibold">{membership.rankingName}</span>
+                              <span className="text-muted-foreground"> · {membershipPlace(membership)}</span>
+                            </p>
+                            {membership.isBluePoint || membership.isAccessChallenge || membership.isSuspended ? (
+                              <div className="flex flex-wrap gap-1">
+                                {membership.isBluePoint ? <Badge>Ponto azul</Badge> : null}
+                                {membership.isAccessChallenge ? <Badge variant="secondary">Acesso</Badge> : null}
+                                {membership.isSuspended ? <Badge variant="destructive">Licença</Badge> : null}
                               </div>
+                            ) : null}
+                            {membership.licensePosition && membership.returnMode ? (
                               <div className="flex flex-wrap items-center gap-2">
-                                <Badge
-                                  variant={
-                                    membership.isBluePoint ? "default" : "secondary"
-                                  }
-                                >
-                                  Ponto azul
-                                </Badge>
-                                <Badge
-                                  variant={
-                                    membership.isAccessChallenge
-                                      ? "default"
-                                      : "secondary"
-                                  }
-                                >
-                                  Acesso
-                                </Badge>
-                                <Badge
-                                  variant={
-                                    membership.isSuspended ? "destructive" : "secondary"
-                                  }
-                                >
-                                  Licenca
-                                </Badge>
-                              </div>
-                            </div>
-                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                              <div className="flex flex-1 flex-col gap-2">
-                                <Label htmlFor={selectId} className="text-xs">
-                                  Categoria do ranking
-                                </Label>
-                                <Select
-                                  value={selectedRankingId}
-                                  onValueChange={(value) =>
-                                    setMembershipRankingMap((current) => ({
-                                      ...current,
-                                      [membership.id]: value,
-                                    }))
-                                  }
-                                  disabled={saving || rankings.length === 0}
-                                >
-                                  <SelectTrigger id={selectId} className="h-9 w-full">
-                                    <SelectValue placeholder="Selecione" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {rankings.map((ranking) => (
-                                      <SelectItem
-                                        key={ranking.id}
-                                        value={String(ranking.id)}
-                                      >
-                                        {ranking.name}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                              <div className="flex flex-wrap gap-2">
+                                <p className="text-xs font-medium text-foreground">
+                                  Volta marcada: {membership.returnMode === "challenge" ? "desafio" : "abaixo"}
+                                </p>
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  onClick={() =>
-                                    handleMoveMembership(
-                                      user.id,
-                                      membership.id,
-                                      Number(selectedRankingId)
-                                    )
-                                  }
-                                  disabled={
-                                    saving ||
-                                    rankings.length === 0 ||
-                                    !hasRankingChange
-                                  }
-                                >
-                                  Alterar categoria
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() =>
-                                    handleToggleMembership(
-                                      user.id,
-                                      membership,
-                                      "is_blue_point",
-                                      !membership.isBluePoint
-                                    )
-                                  }
+                                  className="h-7 px-2 text-xs"
+                                  onClick={() => handleClearReturn(user.id, user.name, membership)}
                                   disabled={saving}
                                 >
-                                  {membership.isBluePoint
-                                    ? "Remover ponto azul"
-                                    : "Dar ponto azul"}
+                                  Desfazer volta
                                 </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() =>
-                                    handleToggleMembership(
-                                      user.id,
-                                      membership,
-                                      "is_access_challenge",
-                                      !membership.isAccessChallenge
-                                    )
-                                  }
-                                  disabled={saving}
-                                >
-                                  {membership.isAccessChallenge
-                                    ? "Remover acesso"
-                                    : "Dar acesso"}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant={membership.isSuspended ? "default" : "ghost"}
-                                  onClick={() =>
-                                    handleToggleMembership(
-                                      user.id,
-                                      membership,
-                                      "is_suspended",
-                                      !membership.isSuspended
-                                    )
-                                  }
-                                  disabled={saving}
-                                >
-                                  {membership.isSuspended
-                                    ? "Reativar"
-                                    : "Colocar em licença"}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="destructive"
-                                  onClick={() =>
-                                    handleRemoveMembership(user.id, membership)
-                                  }
-                                  disabled={saving}
-                                >
-                                  Remover do ranking
-                                </Button>
-                                {viewerRole === "admin" ? (
-                                  <>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() =>
-                                        inspectChallengeLocks(user.id, membership)
-                                      }
-                                      disabled={
-                                        saving ||
-                                        adminLockActionKey ===
-                                          `inspect-${user.id}-${membership.id}`
-                                      }
-                                    >
-                                      {adminLockActionKey ===
-                                      `inspect-${user.id}-${membership.id}`
-                                        ? "Verificando..."
-                                        : "Verificar bloqueio"}
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() =>
-                                        unlockPendingChallenges(user.id, membership)
-                                      }
-                                      disabled={
-                                        saving ||
-                                        adminLockActionKey ===
-                                          `unlock-${user.id}-${membership.id}`
-                                      }
-                                    >
-                                      {adminLockActionKey ===
-                                      `unlock-${user.id}-${membership.id}`
-                                        ? "Destravando..."
-                                        : "Destravar pendentes"}
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="destructive"
-                                      onClick={() =>
-                                        deleteBlockingChallenge(user.id, membership)
-                                      }
-                                      disabled={
-                                        saving ||
-                                        adminLockActionKey ===
-                                          `delete-${user.id}-${membership.id}`
-                                      }
-                                    >
-                                      {adminLockActionKey ===
-                                      `delete-${user.id}-${membership.id}`
-                                        ? "Excluindo..."
-                                        : "Excluir desafio (ID)"}
-                                    </Button>
-                                  </>
-                                ) : null}
                               </div>
-                            </div>
+                            ) : null}
                           </div>
-                        )
-                      })}
+                          <ActionsMenu
+                            disabled={saving}
+                            items={[
+                              {
+                                label: "Alterar categoria",
+                                onSelect: () => {
+                                  setMoveTarget({ userId: user.id, userName: user.name, membership })
+                                  setMoveRankingId("")
+                                },
+                                disabled: rankings.length < 2,
+                              },
+                              {
+                                label: membership.isBluePoint ? "Tirar ponto azul" : "Dar ponto azul",
+                                onSelect: () =>
+                                  handleToggleMembership(user.id, membership, "is_blue_point", !membership.isBluePoint),
+                              },
+                              {
+                                label: membership.isAccessChallenge ? "Remover acesso" : "Dar acesso",
+                                onSelect: () =>
+                                  handleToggleMembership(
+                                    user.id,
+                                    membership,
+                                    "is_access_challenge",
+                                    !membership.isAccessChallenge
+                                  ),
+                              },
+                              {
+                                label: membership.isSuspended ? "Reativar" : "Colocar em licença",
+                                onSelect: () =>
+                                  handleToggleMembership(user.id, membership, "is_suspended", !membership.isSuspended),
+                              },
+                              { kind: "separator" },
+                              {
+                                label: "Remover do ranking…",
+                                destructive: true,
+                                onSelect: () => handleRemoveMembership(user.id, user.name, membership),
+                              },
+                            ]}
+                          />
+                        </div>
+                      ))}
                     </div>
                   ) : (
                     <p className="text-xs text-muted-foreground">
-                      Sem vinculos de ranking.
+                      Sem categoria.
                     </p>
                   )}
                 </div>
@@ -1993,9 +1929,190 @@ export default function AdminUsuariosPage() {
                 Nenhum usuário encontrado para essa busca.
               </p>
             )}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>{paged.label}</span>
+              {paged.pages > 1 ? (
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setPage(paged.page - 1)}
+                    disabled={paged.page <= 1}
+                    aria-label="Página anterior"
+                  >
+                    ‹
+                  </Button>
+                  <span>
+                    Página {paged.page} de {paged.pages}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setPage(paged.page + 1)}
+                    disabled={paged.page >= paged.pages}
+                    aria-label="Próxima página"
+                  >
+                    ›
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+            {viewerRole === "admin" ? (
+              <div className="rounded-lg border bg-muted/30 p-3">
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between text-left text-sm font-semibold text-foreground"
+                  onClick={() => setToolsOpen((value) => !value)}
+                  aria-expanded={toolsOpen}
+                >
+                  <span>Ferramentas</span>
+                  <span aria-hidden>{toolsOpen ? "▾" : "▸"}</span>
+                </button>
+                {toolsOpen ? (
+                  <div className="mt-3 space-y-3">
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="tool-user" className="text-xs">
+                          Jogador
+                        </Label>
+                        <Select
+                          value={toolUserId}
+                          onValueChange={(value) => {
+                            setToolUserId(value)
+                            setToolMembershipId("")
+                          }}
+                        >
+                          <SelectTrigger id="tool-user" className="w-full">
+                            <SelectValue placeholder="Selecione" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {toolUsers.map((user) => (
+                              <SelectItem key={user.id} value={String(user.id)}>
+                                {user.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="tool-ranking" className="text-xs">
+                          Categoria
+                        </Label>
+                        <Select
+                          value={toolMembership ? String(toolMembership.id) : ""}
+                          onValueChange={setToolMembershipId}
+                          disabled={!toolUser}
+                        >
+                          <SelectTrigger id="tool-ranking" className="w-full">
+                            <SelectValue placeholder="Selecione" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(toolUser?.memberships ?? []).map((membership) => (
+                              <SelectItem key={membership.id} value={String(membership.id)}>
+                                {membership.rankingName}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          toolUser && toolMembership ? inspectChallengeLocks(toolUser.id, toolMembership) : undefined
+                        }
+                        disabled={!toolUser || !toolMembership || adminLockActionKey !== null}
+                      >
+                        {adminLockActionKey?.startsWith("inspect-") ? "Verificando..." : "Verificar bloqueio"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          toolUser && toolMembership ? unlockPendingChallenges(toolUser.id, toolMembership) : undefined
+                        }
+                        disabled={!toolUser || !toolMembership || adminLockActionKey !== null}
+                      >
+                        {adminLockActionKey?.startsWith("unlock-") ? "Destravando..." : "Destravar pendentes"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() =>
+                          toolUser && toolMembership
+                            ? deleteBlockingChallenge(toolUser.id, toolUser.name, toolMembership)
+                            : undefined
+                        }
+                        disabled={!toolUser || !toolMembership || adminLockActionKey !== null}
+                      >
+                        {adminLockActionKey?.startsWith("delete-") ? "Excluindo..." : "Excluir desafio (ID)"}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Verificar bloqueio · Destravar pendentes · Excluir desafio (ID)
+                  </p>
+                )}
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       )}
+      <Dialog
+        open={moveTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setMoveTarget(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Alterar categoria</DialogTitle>
+            <DialogDescription>
+              {moveTarget
+                ? `${moveTarget.userName} está no ${moveTarget.membership.rankingName}. Para qual categoria vai?`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1">
+            <Label htmlFor="move-ranking" className="text-xs">
+              Nova categoria
+            </Label>
+            <Select value={moveRankingId} onValueChange={setMoveRankingId}>
+              <SelectTrigger id="move-ranking" className="w-full">
+                <SelectValue placeholder="Selecione" />
+              </SelectTrigger>
+              <SelectContent>
+                {rankings
+                  .filter((ranking) => ranking.id !== moveTarget?.membership.rankingId)
+                  .map((ranking) => (
+                    <SelectItem key={ranking.id} value={String(ranking.id)}>
+                      {ranking.name}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setMoveTarget(null)} disabled={saving}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={async () => {
+                if (!moveTarget || !moveRankingId) return
+                const target = moveTarget
+                setMoveTarget(null)
+                await handleMoveMembership(target.userId, target.membership.id, Number(moveRankingId))
+              }}
+              disabled={saving || !moveRankingId}
+            >
+              Alterar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <TemporaryPasswordDialog
         open={temporaryPasswordInfo !== null}
         onClose={() => setTemporaryPasswordInfo(null)}
