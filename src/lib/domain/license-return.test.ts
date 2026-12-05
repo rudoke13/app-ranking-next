@@ -228,3 +228,13 @@ test("jogador marca a volta só se ainda estiver de licença na hora de gravar",
   const route = source("../../app/api/rankings/[id]/license-return/route.ts")
   assert.match(route, /ranking_memberships\.updateMany\(\{\s*where: \{ id: membership\.id, is_suspended: true \}/)
 })
+
+// B2 (spec 2026-12-04-blocos-6-7): a foto de início extra só quando algum jogo
+// de volta foi criado.
+test("abertura: foto de início extra só com jogo de volta", () => {
+  const code = source("./license-return.ts")
+  const body = code.slice(code.indexOf("export async function afterLicenseReturns("))
+  const guard = body.indexOf("if (!games.length) return")
+  const photo = body.indexOf("await ensureBaselineSnapshot(")
+  assert.ok(guard >= 0 && photo > guard, "ensureBaselineSnapshot depois de if (!games.length) return")
+})

@@ -64,9 +64,11 @@ export type PositionChange = {
   movedWithoutGame: boolean
 }
 
+// Volta da licença (R7, igual a losersOf em month-ranking.ts): quem voltou não
+// cai pela derrota, e no W.O. duplo do jogo de volta ninguém cai.
 const lostGame = (game: MonthGame, userId: number) =>
-  game.result === "double_wo" ||
-  (game.result === "challenger_loss" && game.challengerId === userId) ||
+  (game.result === "double_wo" && !game.licenseReturn) ||
+  (game.result === "challenger_loss" && game.challengerId === userId && !game.licenseReturn) ||
   (game.result === "challenger_win" && game.challengedId === userId)
 
 const wonAsChallenger = (game: MonthGame, userId: number) =>

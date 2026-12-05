@@ -229,20 +229,20 @@ export async function applyLicenseReturns(
 
 // Depois do commit da abertura: a foto de início (com hora depois do registro
 // da volta, para o "Por que mudou?" mostrar a volta antes da rodada) e o aviso
-// a quem foi desafiado. Falha aqui não desfaz a abertura.
+// a quem foi desafiado. Só quando algum jogo de volta foi criado (B2 do spec
+// 2026-12-04-blocos-6-7). Falha aqui não desfaz a abertura.
 export async function afterLicenseReturns(input: {
   rankingId: number
   roundMonth: Date
   applied: AppliedLicenseReturn[]
 }): Promise<void> {
-  if (!input.applied.length) return
+  const games = input.applied.filter((item) => item.challengeId !== null && item.opponentId !== null)
+  if (!games.length) return
   try {
     await ensureBaselineSnapshot(input.rankingId, input.roundMonth)
   } catch (error) {
     console.error("Volta da licença: falha na foto de início", error)
   }
-  const games = input.applied.filter((item) => item.challengeId !== null && item.opponentId !== null)
-  if (!games.length) return
   const ranking = await db.rankings
     .findUnique({ where: { id: input.rankingId }, select: { name: true } })
     .catch(() => null)

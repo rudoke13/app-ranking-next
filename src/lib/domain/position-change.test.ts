@@ -216,3 +216,40 @@ test("volta da licença: a marca vai para o jogo dos dois jogadores", () => {
   assert.equal(explainPositionChange({ ...input, userId: 5, games: [back] })?.ownGames[0].licenseReturn, true)
   assert.equal(explainPositionChange({ ...input, userId: 6, games: [game(6, 5, "challenger_loss")] })?.ownGames[0].licenseReturn, false)
 })
+
+// B4 (spec 2026-12-04-blocos-6-7): a derrota no jogo de volta da licença (e o
+// W.O. duplo nele) não faz ninguém cair, então não explica quem ficou atrás.
+test("derrota de quem voltou da licença não aparece como motivo de queda", () => {
+  const back = { ...game(3, 2, "challenger_loss"), licenseReturn: true }
+  const change = explainPositionChange({
+    userId: 4,
+    start: ids(6),
+    end: positions({ 1: 1, 2: 2, 4: 3, 5: 4, 3: 5, 6: 6 }),
+    games: [back],
+  })
+  assert.ok(change)
+  assert.deepEqual(change.fellBehind, [{ userId: 3, startPosition: 3, reason: { kind: "other" } }])
+  const own = explainPositionChange({
+    userId: 3,
+    start: ids(6),
+    end: positions({ 1: 1, 2: 2, 4: 3, 5: 4, 3: 5, 6: 6 }),
+    games: [back],
+  })
+  assert.ok(own)
+  assert.deepEqual(
+    own.passedAhead.map((item) => [item.userId, item.reason.kind]),
+    [[4, "other"], [5, "other"]]
+  )
+})
+
+test("W.O. duplo no jogo de volta não aparece como motivo de queda", () => {
+  const back = { ...game(3, 2, "double_wo", true, true), licenseReturn: true }
+  const change = explainPositionChange({
+    userId: 4,
+    start: ids(6),
+    end: positions({ 1: 1, 3: 2, 4: 3, 2: 4, 5: 5, 6: 6 }),
+    games: [back],
+  })
+  assert.ok(change)
+  assert.deepEqual(change.fellBehind, [{ userId: 2, startPosition: 2, reason: { kind: "other" } }])
+})
