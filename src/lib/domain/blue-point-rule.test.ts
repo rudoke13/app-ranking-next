@@ -4,6 +4,7 @@ import { test } from "node:test"
 import {
   BLUE_RECORD_FROM,
   blueDecision,
+  withoutManualChanges,
   blueStreaks,
   noReachableOpponent,
   type BlueRound,
@@ -168,4 +169,12 @@ test("decisão: o 1º da lista final não ganha, nem por sem adversário", () =>
   })
   assert.deepEqual(blueDecision({ finalPosition: 5, consecutive: false, locked: false }), { enabled: false, reason: null })
   assert.deepEqual(blueDecision({ finalPosition: null, consecutive: true, locked: false }), { enabled: false, reason: null })
+})
+
+test("Fechar mantém o ponto azul dado ou tirado à mão depois do Salvar", () => {
+  assert.deepEqual(withoutManualChanges([{ userId: 1 }, { userId: 2 }, { userId: 3 }], new Set([2])), [
+    { userId: 1 },
+    { userId: 3 },
+  ])
+  assert.deepEqual(withoutManualChanges([{ userId: 1 }], new Set()), [{ userId: 1 }])
 })

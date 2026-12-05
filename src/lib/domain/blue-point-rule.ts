@@ -97,3 +97,9 @@ export function blueDecision(input: {
   if (input.consecutive) return { enabled: true, reason: "consecutive_challenges" }
   return { enabled: false, reason: null }
 }
+
+// Fechar rodada: quem teve o ponto azul dado ou tirado à mão depois do Salvar
+// fica como o admin deixou.
+export function withoutManualChanges<T extends { userId: number }>(items: T[], manualAfterSave: Set<number>): T[] {
+  return items.filter((item) => !manualAfterSave.has(item.userId))
+}

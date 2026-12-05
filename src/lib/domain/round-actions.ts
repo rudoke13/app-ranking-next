@@ -6,7 +6,9 @@ import { Prisma } from "@prisma/client"
 import {
   evaluateBluePointAfterRound,
   persistBluePointEvaluation,
+  type BluePointEvaluationItem,
 } from "@/lib/domain/blue-point"
+import { withoutManualChanges } from "@/lib/domain/blue-point-rule"
 import {
   rankingConfig,
   getAccessThreshold,
@@ -719,8 +721,40 @@ export async function closeRound(
     }))
     .filter((condition) => condition.user_id.in.length)
 
+  // Ponto azul (spec 2026-12-04-blocos-6-7, A2): avaliado com as posições
+  // finais antes de fechar (o acesso de quem estava na rodada ainda está
+  // marcado) e gravado depois, antes de abrir a próxima. Quem teve o ponto azul
+  // dado ou tirado à mão depois do Salvar fica como o admin deixou.
+  const blueByTarget = new Map<number, BluePointEvaluationItem[]>()
+  for (const target of targets) {
+    if (!target.openRound || !target.firstEndRow) continue
+    const endRows = await db.ranking_snapshots.findMany({
+      where: { ranking_id: target.targetId, round_month: monthKey, snapshot_type: "end" },
+      select: { user_id: true, position: true },
+    })
+    const evaluation = await evaluateBluePointAfterRound({
+      rankingId: target.targetId,
+      roundMonth: monthKey,
+      endPositions: Object.fromEntries(endRows.map((row) => [row.user_id, row.position])),
+    })
+    const savedAt = target.firstEndRow.created_at
+    const manual = savedAt
+      ? await db.admin_actions.findMany({
+          where: { action: "blue_point_set", ranking_id: target.targetId, created_at: { gt: savedAt } },
+          select: { target_user_id: true },
+        })
+      : []
+    blueByTarget.set(
+      target.targetId,
+      withoutManualChanges(
+        evaluation.items,
+        new Set(manual.map((row) => row.target_user_id).filter((id): id is number => id !== null))
+      )
+    )
+  }
+
   // Fechar, limpar o acesso e registrar numa transação só (spec 2026-12-04-historico-acoes).
-  await db.$transaction(async (tx) => {
+  const closedRoundIds = await db.$transaction(async (tx) => {
     // Um update por rodada, só se ainda aberta: num clique duplo, o segundo
     // espera o primeiro e não acha mais nada aberto.
     const closedRoundIds = new Set<number>()
@@ -731,7 +765,7 @@ export async function closeRound(
       })
       if (closed.count) closedRoundIds.add(roundId)
     }
-    if (!closedRoundIds.size) return
+    if (!closedRoundIds.size) return closedRoundIds
     if (clear.length) {
       await tx.ranking_memberships.updateMany({
         where: { is_access_challenge: true, OR: clear },
@@ -749,7 +783,15 @@ export async function closeRound(
         details: { month: referenceMonth, includeAll: Boolean(options.includeAll) },
       })
     }
+    return closedRoundIds
   })
+
+  for (const target of targets) {
+    const items = blueByTarget.get(target.targetId)
+    if (!items || !target.openRound || !closedRoundIds.has(target.openRound.id)) continue
+    await persistBluePointEvaluation(target.targetId, items)
+  }
+
 
   return openDueRounds(new Date(), targetIds)
 }
