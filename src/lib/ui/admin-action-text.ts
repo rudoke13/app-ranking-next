@@ -130,8 +130,11 @@ export function describeAdminAction(input: ActionTextInput): { title: string; li
       return { title: `Senha provisória gerada: ${who}`, lines: [] }
     case "profile_changed":
       return { title: `Dados alterados: ${who} (${fields(d.fields)})`, lines: [] }
-    case "challenge_created":
-      return { title: `Desafio criado · ${challenge}${pair()}`, lines: [] }
+    case "challenge_created": {
+      // Desafio manual fora da regra (6.5): os avisos que o admin viu.
+      const warnings = Array.isArray(d.warnings) ? d.warnings.map(str).filter((line): line is string => line !== null) : []
+      return { title: `Desafio criado · ${challenge}${pair()}`, lines: warnings }
+    }
     case "challenge_result": {
       const before = str(d.before)
       const after = str(d.after) ?? "?"

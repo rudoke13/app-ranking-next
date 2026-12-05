@@ -282,6 +282,14 @@ export default function DesafiosClient() {
   const [createError, setCreateError] = useState<string | null>(null)
   const [createSuccess, setCreateSuccess] = useState<string | null>(null)
   const [createPlayersLoading, setCreatePlayersLoading] = useState(false)
+  // Desafio manual (6.5): prévia da rodada e dos avisos fora da regra, e o motivo.
+  const [createCheck, setCreateCheck] = useState<{
+    loading: boolean
+    roundLabel: string | null
+    warnings: string[]
+    error: string | null
+  } | null>(null)
+  const [createReason, setCreateReason] = useState("")
   const [monthOptions, setMonthOptions] = useState<MonthOption[]>([])
   const [noRound, setNoRound] = useState<{ title: string; description: string } | null>(null)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
@@ -323,16 +331,13 @@ export default function DesafiosClient() {
   )
   const createPlayerSelectOptions = useMemo(
     () =>
-      createPlayers.map((player) => ({
-        value: String(player.userId),
-        label: `${formatName(
-          player.firstName,
-          player.lastName,
-          player.nickname
-        )} (${player.position || "-"})${
-          player.isSuspended ? " - Licença" : ""
-        }`,
-      })),
+      createPlayers.map((player) => {
+        const name = formatName(player.firstName, player.lastName, player.nickname)
+        return {
+          value: String(player.userId),
+          label: player.isSuspended || !player.position ? `Licença · ${name}` : `${player.position}º · ${name}`,
+        }
+      }),
     [createPlayers]
   )
 
@@ -801,6 +806,42 @@ export default function DesafiosClient() {
     }
   }, [isAdmin, showCreate, createRankingId])
 
+  // Com os dois jogadores escolhidos, a rota diz a rodada e o que está fora da
+  // regra, sem criar nada (dry_run).
+  useEffect(() => {
+    setCreateReason("")
+    if (!isAdmin || !createRankingId || !createChallengerId || !createChallengedId) {
+      setCreateCheck(null)
+      return
+    }
+    if (createChallengerId === createChallengedId) {
+      setCreateCheck({ loading: false, roundLabel: null, warnings: [], error: "Selecione jogadores diferentes." })
+      return
+    }
+    let active = true
+    setCreateCheck({ loading: true, roundLabel: null, warnings: [], error: null })
+    apiPost<{ dryRun: true; roundLabel: string; warnings: string[] }>("/api/challenges", {
+      ranking_id: Number(createRankingId),
+      challenger_id: Number(createChallengerId),
+      challenged_id: Number(createChallengedId),
+      dry_run: true,
+    }).then((response) => {
+      if (!active) return
+      setCreateCheck(
+        response.ok
+          ? { loading: false, roundLabel: response.data.roundLabel, warnings: response.data.warnings, error: null }
+          : { loading: false, roundLabel: null, warnings: [], error: response.message }
+      )
+    })
+    return () => {
+      active = false
+    }
+  }, [isAdmin, createRankingId, createChallengerId, createChallengedId])
+
+  const createWarnings = createCheck?.warnings ?? []
+  const createBlocked =
+    !createCheck || createCheck.loading || Boolean(createCheck.error) || (createWarnings.length > 0 && !createReason.trim())
+
   const handleCreateChallenge = async () => {
     if (!createRankingId || !createChallengerId || !createChallengedId) {
       setCreateError("Selecione ranking, desafiante e desafiado.")
@@ -916,6 +957,7 @@ export default function DesafiosClient() {
       challenger_id: Number(createChallengerId),
       challenged_id: Number(createChallengedId),
       scheduled_for: createScheduledFor || undefined,
+      reason: createReason.trim() || undefined,
     })
 
     if (!response.ok) {
@@ -950,6 +992,9 @@ export default function DesafiosClient() {
     }
 
     setCreateLoading(false)
+    // A dupla já jogou nesta rodada: limpa a escolha para o próximo desafio.
+    setCreateChallengerId("")
+    setCreateChallengedId("")
     clearChallengesCaches()
     loadChallenges(undefined, { bypassCache: true })
     loadMonths()
@@ -1067,6 +1112,38 @@ export default function DesafiosClient() {
                 </Select>
               </div>
             </div>
+            {createCheck ? (
+              <div className="space-y-2" aria-live="polite">
+                {createCheck.loading ? (
+                  <p className="text-xs text-muted-foreground">Conferindo a rodada e a regra...</p>
+                ) : createCheck.error ? (
+                  <p className="text-xs text-destructive" role="alert">
+                    {createCheck.error}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Vai para a {createCheck.roundLabel} (aberta).</p>
+                )}
+                {createWarnings.length ? (
+                  <div className="space-y-2 rounded-lg border border-warning/30 bg-warning/15 p-3">
+                    <ul className="space-y-1 text-xs text-warning">
+                      {createWarnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                    </ul>
+                    <div className="space-y-1">
+                      <Label htmlFor="create-reason">Motivo (obrigatório)</Label>
+                      <Input
+                        id="create-reason"
+                        maxLength={500}
+                        value={createReason}
+                        onChange={(event) => setCreateReason(event.target.value)}
+                        placeholder="Por que este desafio fora da regra?"
+                      />
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
               <div>
                 <p className="text-sm font-semibold text-foreground">
@@ -1178,8 +1255,8 @@ export default function DesafiosClient() {
               </p>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              <Button onClick={handleCreateChallenge} disabled={createLoading}>
-                {createLoading ? "Salvando..." : "Salvar desafio"}
+              <Button onClick={handleCreateChallenge} disabled={createLoading || createBlocked}>
+                {createLoading ? "Salvando..." : createWarnings.length ? "Criar mesmo assim" : "Salvar desafio"}
               </Button>
               <Button
                 type="button"

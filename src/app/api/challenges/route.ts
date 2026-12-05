@@ -4,14 +4,15 @@ import type { Prisma } from "@prisma/client"
 
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { db } from "@/lib/db"
-import { logAction } from "@/lib/domain/admin-log"
+import { logAction, monthOfDate } from "@/lib/domain/admin-log"
 import { isStaffActingForOthers } from "@/lib/domain/challenge-log"
 import {
   resolveChallengeStatus,
   resolveChallengeWinner,
 } from "@/lib/challenges/result"
 import { resolveChallengeWindows } from "@/lib/domain/challenges"
-import { findOpenRound } from "@/lib/domain/round-lifecycle"
+import { findOpenRound, roundLabelsFor } from "@/lib/domain/round-lifecycle"
+import { manualChallengeWarnings } from "@/lib/domain/manual-challenge"
 import { ensureRoundsOpened } from "@/lib/domain/round-auto-open"
 import { notifyChallengeReceived } from "@/lib/domain/notifications"
 import { maxPositionsUp, ensureBaselineSnapshot, getAccessThreshold } from "@/lib/domain/ranking"
@@ -45,6 +46,10 @@ const createSchema = z.object({
   challenged_id: z.number().int().positive(),
   challenger_id: z.number().int().positive().optional(),
   scheduled_for: z.string().optional(),
+  // Desafio manual do admin (6.5): motivo quando está fora da regra e a prévia
+  // (dry_run) que mostra a rodada e os avisos antes de criar.
+  reason: z.string().trim().max(500).optional(),
+  dry_run: z.boolean().optional(),
 })
 
 const listSchema = z.object({
@@ -732,6 +737,11 @@ const handleCreateChallenge = async (request: Request) => {
     )
   }
 
+  // A prévia (dry_run) é só do admin: um jogador que a pedisse criaria o desafio.
+  if (parsed.data.dry_run && !isAdmin) {
+    return NextResponse.json({ ok: false, message: "Acesso restrito." }, { status: 403 })
+  }
+
   const rankingId = parsed.data.ranking_id
   const challengedId = parsed.data.challenged_id
   const challengerId =
@@ -979,10 +989,8 @@ const handleCreateChallenge = async (request: Request) => {
   // rodada aberta (não pela data marcada nem pela do resultado).
   const roundPeriodFilter: Prisma.challengesWhereInput = { round_id: openRound.id }
 
-  const savedMonthReason = savedMonthBlockReason({
-    isAdmin,
-    monthSaved: await isMonthSaved(rankingId, openRound.referenceMonth),
-  })
+  const monthSaved = await isMonthSaved(rankingId, openRound.referenceMonth)
+  const savedMonthReason = savedMonthBlockReason({ isAdmin, monthSaved })
   if (savedMonthReason) {
     return NextResponse.json(
       { ok: false, message: savedMonthReason },
@@ -1066,6 +1074,41 @@ const handleCreateChallenge = async (request: Request) => {
         message:
           "Este confronto já está registrado nesta rodada. Aguarde a próxima rodada.",
       },
+      { status: 422 }
+    )
+  }
+
+  // Desafio manual (6.5): o admin cria fora da regra, com aviso e motivo.
+  const adminWindow = isAdmin ? await resolveChallengeWindows(rankingId, now) : null
+  const accessLimit = isAdmin && challengerHasAccess ? getAccessThreshold(ranking.slug) : null
+  const accessFrom = accessLimit
+    ? Math.min(accessLimit, await db.ranking_memberships.count({ where: { ranking_id: rankingId } }))
+    : null
+  const warnings = isAdmin
+    ? manualChallengeWarnings({
+        challengerPosition: challengerMembership.position,
+        challengedPosition: challengedMembership.position,
+        maxUp: maxPositionsUp(),
+        challengerHasAccess,
+        accessFrom,
+        challengerBlue: Boolean(challengerMembership.is_blue_point),
+        challengedBlue: Boolean(challengedMembership.is_blue_point),
+        bluePhase: adminWindow
+          ? now >= adminWindow.blueStart && now < (adminWindow.blueEnd ?? adminWindow.openStart)
+          : false,
+        monthSaved,
+      })
+    : []
+  const dryRun = isAdmin && parsed.data.dry_run === true
+  if (dryRun) {
+    const month = monthOfDate(openRound.referenceMonth)
+    const roundLabel = (await roundLabelsFor(rankingId)).get(month) ?? `rodada de ${month}`
+    return NextResponse.json({ ok: true, data: { dryRun: true, roundLabel, warnings } })
+  }
+  const reason = isAdmin ? parsed.data.reason || null : null
+  if (warnings.length && !reason) {
+    return NextResponse.json(
+      { ok: false, code: "REASON_REQUIRED", message: "Este desafio está fora da regra: escreva o motivo.", warnings },
       { status: 422 }
     )
   }
@@ -1204,7 +1247,8 @@ const handleCreateChallenge = async (request: Request) => {
         rankingId,
         challengeId: challenge.id,
         roundId: openRound.id,
-        details: { challengerId, challengedId },
+        reason,
+        details: { challengerId, challengedId, warnings },
       })
     }
 

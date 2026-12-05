@@ -216,3 +216,11 @@ test("Editar datas: diz em quais outras categorias as mesmas datas foram aplicad
   assert.deepEqual(edited({ updatedIds: [61, 62], othersUpdated: [] }).lines, ["e 1 seguinte empurrada"])
   assert.deepEqual(edited({ updatedIds: [61] }).lines, [])
 })
+
+test("Desafio criado fora da regra: os avisos aparecem no histórico", () => {
+  const created = (details: Record<string, unknown>) =>
+    describeAdminAction({ ...base, action: "challenge_created", challengeId: 501, details: { challengerId: 1, challengedId: 2, ...details } })
+  assert.deepEqual(created({ warnings: ["Fora da regra: a rodada já foi salva."] }).lines, ["Fora da regra: a rodada já foi salva."])
+  assert.deepEqual(created({ warnings: [] }).lines, [])
+  assert.deepEqual(created({}).lines, [])
+})
