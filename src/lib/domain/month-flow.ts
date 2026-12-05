@@ -27,7 +27,7 @@ export const isPendingChallengeStatus = (status: string) => PENDING_STATUSES.has
 // quando o admin salva o mês. Cancelados e recusados ficam de fora.
 // R9: o desafio guarda, no evento de criação, se era de acesso.
 // No banco real a coluna é texto (no de teste, jsonb): aceita os dois.
-const eventObject = (payload: unknown): Record<string, unknown> | null => {
+export const eventObject = (payload: unknown): Record<string, unknown> | null => {
   if (typeof payload === "string") {
     try {
       const parsed: unknown = JSON.parse(payload)

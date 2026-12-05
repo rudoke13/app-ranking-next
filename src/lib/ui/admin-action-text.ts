@@ -170,8 +170,13 @@ export function describeAdminAction(input: ActionTextInput): { title: string; li
     }
     case "month_closed":
       return { title: `Fechar mês · ${month}`, lines: [] }
-    case "month_restored":
-      return { title: `Restaurar · ${month}`, lines: [] }
+    case "month_restored": {
+      const undone = Array.isArray(d.autoWalkoversUndone) ? d.autoWalkoversUndone.length : 0
+      return {
+        title: `Restaurar · ${month}`,
+        lines: undone ? [`${undone} ${undone === 1 ? "W.O. automático desfeito" : "W.O. automáticos desfeitos"}`] : [],
+      }
+    }
     case "rounds_programmed":
       return { title: `Rodadas programadas: ${list(d.months).map(shortMonth).join(", ")}`, lines: [] }
     case "round_edited": {

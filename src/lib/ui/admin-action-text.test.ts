@@ -198,3 +198,11 @@ test("licença: volta marcada desfeita pela equipe", () => {
   assert.deepEqual(cleared({ mode: "below" }).lines, ["Tinha marcado: voltar 1 abaixo"])
   assert.deepEqual(cleared({}).lines, [])
 })
+
+test("Restaurar mostra quantos W.O. automáticos desfez", () => {
+  const restored = (ids: number[]) =>
+    describeAdminAction({ ...base, action: "month_restored", roundMonth: "2026-11", details: { month: "2026-11", autoWalkoversUndone: ids } })
+  assert.deepEqual(restored([1, 2]).lines, ["2 W.O. automáticos desfeitos"])
+  assert.deepEqual(restored([1]).lines, ["1 W.O. automático desfeito"])
+  assert.deepEqual(restored([]).lines, [])
+})

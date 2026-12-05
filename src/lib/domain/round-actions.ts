@@ -10,6 +10,7 @@ import {
 } from "@/lib/domain/blue-point"
 import { withoutManualChanges } from "@/lib/domain/blue-point-rule"
 import { restoreRoundBluePoints } from "@/lib/domain/blue-point-record"
+import { autoWalkoverChallengeIds, undoAutoWalkoverData } from "@/lib/domain/auto-walkover"
 import {
   rankingConfig,
   getAccessThreshold,
@@ -564,6 +565,7 @@ export async function restoreMonth(rankingId: number, referenceMonth: string, ac
     where: { ranking_id: rankingId, round_month: monthKey, snapshot_type: "start" },
     select: { user_id: true, position: true },
   })
+  const { start, end } = monthRange(monthKey)
   const result = calcularRankingDoMes({
     start: startRows.map((row) => ({ userId: row.user_id, position: row.position })),
     members: memberships.map((member) => ({
@@ -597,14 +599,45 @@ export async function restoreMonth(rankingId: number, referenceMonth: string, ac
     // O Salvar trocou o ponto azul pelo da próxima rodada: volta o desta rodada,
     // lido do registro da abertura (spec 2026-12-04-blocos-6-7, A1).
     await restoreRoundBluePoints(tx, rankingId, monthKey)
-    // Sem posição mudada e sem Salvar desfeito (segundo clique), nada a registrar.
-    if (positions.length || removedEnds.count) {
+    // W.O. automáticos do Salvar voltam a "sem resultado" (6.9).
+    const doubleWalkovers = await tx.challenges.findMany({
+      where: {
+        ranking_id: rankingId,
+        status: "completed",
+        challenger_walkover: true,
+        challenged_walkover: true,
+        ...challengesInPeriod(start, end),
+      },
+      select: { id: true },
+    })
+    const automatic = await autoWalkoverChallengeIds(tx, doubleWalkovers.map((row) => row.id))
+    const undoneAt = new Date()
+    const autoWalkoversUndone: number[] = []
+    for (const challengeId of [...automatic].sort((a, b) => a - b)) {
+      const undone = await tx.challenges.updateMany({
+        where: { id: challengeId, status: "completed", challenger_walkover: true, challenged_walkover: true },
+        data: undoAutoWalkoverData(undoneAt),
+      })
+      if (!undone.count) continue
+      await tx.challenge_events.create({
+        data: {
+          challenge_id: challengeId,
+          event_type: "updated",
+          payload: { automatic_double_walkover_undone: true, reason: "Restaurar desfez o W.O. automático." },
+          created_by: actorId,
+        },
+      })
+      autoWalkoversUndone.push(challengeId)
+    }
+    // Sem posição mudada, sem Salvar desfeito (segundo clique) e sem W.O.
+    // desfeito, nada a registrar.
+    if (positions.length || removedEnds.count || autoWalkoversUndone.length) {
       await logAction(tx, {
         action: "month_restored",
         actorId,
         rankingId,
         roundMonth: monthKey,
-        details: { month: referenceMonth },
+        details: { month: referenceMonth, autoWalkoversUndone },
         positions,
       })
     }

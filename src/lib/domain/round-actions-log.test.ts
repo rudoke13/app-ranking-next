@@ -17,7 +17,7 @@ test("restaurar: trava do Salvar na categoria e registra só se algo mudou", () 
   )
   // A trava vem antes de ler as posições de antes.
   assert.ok(restore.indexOf("pg_advisory_xact_lock") < restore.indexOf("readPositions(tx"))
-  assert.match(restore, /if \(positions\.length \|\| removedEnds\.count\)/)
+  assert.match(restore, /if \(positions\.length \|\| removedEnds\.count \|\| autoWalkoversUndone\.length\)/)
 })
 
 test("fechar: registra só a categoria cuja rodada este clique fechou", () => {
