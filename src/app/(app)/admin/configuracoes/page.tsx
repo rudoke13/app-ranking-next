@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
 import Image from "next/image"
 
+import { useDialog } from "@/components/app/DialogProvider"
 import SectionTitle from "@/components/app/SectionTitle"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -86,6 +87,8 @@ export default function AdminConfiguracoesPage() {
   const [rankings, setRankings] = useState<RankingItem[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [maintenanceSaving, setMaintenanceSaving] = useState(false)
+  const dialog = useDialog()
   const [uploading, setUploading] = useState<Record<BrandingKind, boolean>>({
     logo: false,
     favicon: false,
@@ -136,6 +139,38 @@ export default function AdminConfiguracoesPage() {
   useEffect(() => {
     loadData()
   }, [])
+
+  // Manutenção (6.8): vale na hora, com confirmação; o "Salvar configurações"
+  // fica para nome, imagens e a mensagem.
+  const handleToggleMaintenance = async () => {
+    const next = !settings.maintenanceEnabled
+    const confirmed = await dialog.confirm(
+      next
+        ? {
+            title: "Colocar em manutenção?",
+            description: "Na hora, só o admin consegue entrar no app. Os jogadores veem a mensagem de manutenção salva.",
+            confirmLabel: "Colocar em manutenção",
+            destructive: true,
+          }
+        : {
+            title: "Voltar ao ar?",
+            description: "Na hora, todos voltam a entrar no app.",
+            confirmLabel: "Voltar ao ar",
+          }
+    )
+    if (!confirmed) return
+    setMaintenanceSaving(true)
+    setError(null)
+    setSuccess(null)
+    const response = await apiPatch<AppSettingsData>("/api/admin/app-settings", { maintenanceEnabled: next })
+    setMaintenanceSaving(false)
+    if (!response.ok) {
+      setError(response.message)
+      return
+    }
+    setSettings((current) => ({ ...current, maintenanceEnabled: response.data.maintenanceEnabled ?? next }))
+    setSuccess(next ? "App em manutenção." : "App de volta ao ar.")
+  }
 
   const handleSave = async () => {
     setSaving(true)
@@ -539,25 +574,36 @@ export default function AdminConfiguracoesPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="text-sm font-semibold text-foreground">
-                        Status do app
-                      </p>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-foreground">
+                          Status do app
+                        </p>
+                        <Badge
+                          className={
+                            settings.maintenanceEnabled
+                              ? "border-transparent bg-destructive text-white"
+                              : "border-transparent bg-emerald-600 text-white"
+                          }
+                        >
+                          {settings.maintenanceEnabled ? "Em manutenção" : "App no ar"}
+                        </Badge>
+                      </div>
                       <p className="text-xs text-muted-foreground">
-                        Quando ativo, apenas o admin consegue acessar o app.
+                        Em manutenção, só o admin consegue entrar no app. Vale na hora.
                       </p>
                     </div>
                     <Button
                       type="button"
-                      variant={settings.maintenanceEnabled ? "default" : "outline"}
-                      onClick={() =>
-                        setSettings((current) => ({
-                          ...current,
-                          maintenanceEnabled: !current.maintenanceEnabled,
-                        }))
-                      }
+                      variant={settings.maintenanceEnabled ? "default" : "destructive"}
+                      onClick={handleToggleMaintenance}
+                      disabled={maintenanceSaving}
                     >
-                      {settings.maintenanceEnabled ? "Em manutenção" : "Ativo"}
+                      {maintenanceSaving
+                        ? "Salvando..."
+                        : settings.maintenanceEnabled
+                          ? "Voltar ao ar"
+                          : "Colocar em manutenção"}
                     </Button>
                   </div>
                   <div className="space-y-2">

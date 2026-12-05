@@ -227,6 +227,8 @@ export default function AdminUsuariosPage() {
   const [toolsOpen, setToolsOpen] = useState(false)
   const [toolUserId, setToolUserId] = useState("")
   const [toolMembershipId, setToolMembershipId] = useState("")
+  // Pedidos de saída pendentes, no botão "Notificações" (6.8).
+  const [pendingRemovals, setPendingRemovals] = useState(0)
   const [adminLockActionKey, setAdminLockActionKey] = useState<string | null>(
     null
   )
@@ -234,10 +236,12 @@ export default function AdminUsuariosPage() {
   const loadUsers = async () => {
     setLoading(true)
     setLoadError(null)
-    const [usersResponse, rankingsResponse] = await Promise.all([
+    const [usersResponse, rankingsResponse, notificationsResponse] = await Promise.all([
       apiGet<UsersPayload>("/api/admin/users"),
       apiGet<RankingItem[]>("/api/rankings"),
+      apiGet<{ pendingRemovals?: number }>("/api/notifications", { fresh: true }),
     ])
+    setPendingRemovals(notificationsResponse.ok ? (notificationsResponse.data.pendingRemovals ?? 0) : 0)
     if (!usersResponse.ok) {
       setLoadError(usersResponse.message)
       setLoading(false)
@@ -1001,7 +1005,17 @@ export default function AdminUsuariosPage() {
             </Button>
             {viewerRole === "admin" ? (
               <Button asChild variant="outline">
-                <Link href="/admin/notificacoes">Notificações</Link>
+                <Link href="/admin/notificacoes">
+                  Notificações
+                  {pendingRemovals > 0 ? (
+                    <span
+                      className="ml-1 rounded-full bg-destructive px-1.5 text-[10px] font-semibold leading-4 text-white"
+                      aria-label={`${pendingRemovals} pendentes`}
+                    >
+                      {pendingRemovals}
+                    </span>
+                  ) : null}
+                </Link>
               </Button>
             ) : null}
             {viewerRole === "admin" ? (

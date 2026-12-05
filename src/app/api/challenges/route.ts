@@ -751,7 +751,7 @@ const handleCreateChallenge = async (request: Request) => {
 
   if (challengerId === challengedId) {
     return NextResponse.json(
-      { ok: false, message: "Não e possível desafiar a si mesmo." },
+      { ok: false, message: "Não é possível desafiar a si mesmo." },
       { status: 422 }
     )
   }
@@ -833,7 +833,7 @@ const handleCreateChallenge = async (request: Request) => {
       return NextResponse.json(
         {
           ok: false,
-          message: `Os desafios ainda não estao liberados. A janela de ponto azul inicia em ${window.blueStart.toLocaleString("pt-BR")}.`,
+          message: `Os desafios ainda não estão liberados. A janela de ponto azul inicia em ${window.blueStart.toLocaleString("pt-BR")}.`,
         },
         { status: 422 }
       )
@@ -857,7 +857,7 @@ const handleCreateChallenge = async (request: Request) => {
           {
             ok: false,
             message:
-              "Durante o ponto azul não e permitido desafiar outro jogador ponto azul.",
+              "Durante o ponto azul não é permitido desafiar outro jogador ponto azul.",
           },
           { status: 422 }
         )
@@ -867,7 +867,7 @@ const handleCreateChallenge = async (request: Request) => {
         return NextResponse.json(
           {
             ok: false,
-            message: `Os desafios livres serao liberados em ${window.openStart.toLocaleString("pt-BR")}.`,
+            message: `Os desafios livres serão liberados em ${window.openStart.toLocaleString("pt-BR")}.`,
           },
           { status: 422 }
         )

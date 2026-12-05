@@ -114,7 +114,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
       const passwordData = await passwordResponse.json().catch(() => null)
       if (!passwordResponse.ok || !passwordData?.ok) {
         setError(
-          `Dados salvos, mas a senha nao foi alterada: ${
+          `Dados salvos, mas a senha não foi alterada: ${
             passwordData?.message ?? "tente novamente."
           }`
         )

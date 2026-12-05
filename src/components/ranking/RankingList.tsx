@@ -201,7 +201,7 @@ const formatAdminIssues = (issues: unknown) => {
 }
 
 const isUnauthorizedMessage = (message: string) =>
-  /nao autorizado|não autorizado|unauthorized/i.test(message)
+  /n[aã]o autorizado|unauthorized/i.test(message)
 
 const formatCategoryCardName = (name?: string | null, slug?: string) => {
   const normalizedName = typeof name === "string" ? name.trim() : ""
@@ -2360,7 +2360,7 @@ export default function RankingList() {
 
                     <div className="text-xs">
                       <p className="font-semibold text-foreground">
-                        Mudancas de posicao ({previewSplit.changed.length})
+                        Mudanças de posição ({previewSplit.changed.length})
                       </p>
                       {previewSplit.changed.length ? (
                         <table className="mt-1 w-full">
@@ -2436,7 +2436,7 @@ export default function RankingList() {
 
                     {visiblePreview.suspended.length ? (
                       <p className="text-xs text-muted-foreground">
-                        Suspensos (vao para o fim da lista):{" "}
+                        Suspensos (vão para o fim da lista):{" "}
                         {visiblePreview.suspended.map((item) => item.name).join(", ")}
                       </p>
                     ) : null}

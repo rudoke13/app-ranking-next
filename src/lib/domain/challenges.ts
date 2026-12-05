@@ -244,7 +244,7 @@ export function toWindowState(
       canChallenge: false,
       requiresBlue: false,
       requiresRegular: false,
-      message: `Os desafios ainda nao estao liberados. A janela de ponto azul inicia em ${formatMessageDate(
+      message: `Os desafios ainda não estão liberados. A janela de ponto azul inicia em ${formatMessageDate(
         window.blueStart
       )}.`,
       unlockAt: window.blueStart,
@@ -271,7 +271,7 @@ export function toWindowState(
       canChallenge: false,
       requiresBlue: false,
       requiresRegular: false,
-      message: `Os desafios livres serao liberados em ${formatMessageDate(
+      message: `Os desafios livres serão liberados em ${formatMessageDate(
         window.openStart
       )}.`,
       unlockAt: window.openStart,

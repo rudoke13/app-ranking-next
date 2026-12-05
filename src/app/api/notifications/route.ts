@@ -5,6 +5,8 @@ import {
   countUnreadNotifications,
   listNotifications,
 } from "@/lib/domain/notifications"
+import { hasAdminAccess } from "@/lib/domain/permissions"
+import { countPendingRemovalRequests } from "@/lib/domain/removal-requests"
 
 export async function GET() {
   const session = await getSessionFromCookies()
@@ -23,19 +25,26 @@ export async function GET() {
     )
   }
 
+  // Admin (6.8): os pedidos de saída pendentes entram no número do sino até
+  // alguém decidir; o aviso do pedido não conta de novo como não lido.
+  const isAdmin = hasAdminAccess(session)
   let items: Awaited<ReturnType<typeof listNotifications>> = []
   let unreadCount = 0
+  let pendingRemovals = 0
   try {
-    ;[items, unreadCount] = await Promise.all([
+    ;[items, unreadCount, pendingRemovals] = await Promise.all([
       listNotifications(userId, 30),
-      countUnreadNotifications(userId),
+      isAdmin
+        ? countUnreadNotifications(userId, { excludeTypes: ["removal_requested"] })
+        : countUnreadNotifications(userId),
+      isAdmin ? countPendingRemovalRequests() : Promise.resolve(0),
     ])
   } catch (error) {
     // Degrada graciosamente caso a tabela ainda nao exista (migracao pendente).
     console.error("[api/notifications][GET] failed", error)
     return NextResponse.json({
       ok: true,
-      data: { unreadCount: 0, items: [] },
+      data: { unreadCount: 0, pendingRemovals: 0, items: [] },
     })
   }
 
@@ -43,6 +52,7 @@ export async function GET() {
     ok: true,
     data: {
       unreadCount,
+      pendingRemovals,
       items: items.map((notification) => ({
         id: notification.id,
         type: notification.type,

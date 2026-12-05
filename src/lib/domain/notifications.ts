@@ -48,9 +48,16 @@ export async function listNotifications(userId: number, limit = 30) {
   })
 }
 
-export async function countUnreadNotifications(userId: number) {
+export async function countUnreadNotifications(
+  userId: number,
+  options: { excludeTypes?: NotificationType[] } = {}
+) {
   return db.notifications.count({
-    where: { user_id: userId, is_read: false },
+    where: {
+      user_id: userId,
+      is_read: false,
+      ...(options.excludeTypes?.length ? { type: { notIn: options.excludeTypes } } : {}),
+    },
   })
 }
 

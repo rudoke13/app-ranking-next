@@ -61,7 +61,7 @@ export default function RemovalRequestsAdmin() {
           : `Recusar saída de ${item.userName}?`,
       description:
         action === "approve"
-          ? `${item.userName} será removido de "${item.rankingName}" e as posições serao reorganizadas. O jogador será notificado.`
+          ? `${item.userName} será removido de "${item.rankingName}" e as posições serão reorganizadas. O jogador será notificado.`
           : `O pedido de ${item.userName} em "${item.rankingName}" será recusado. O jogador será notificado.`,
       confirmLabel: action === "approve" ? "Aprovar" : "Recusar",
       destructive: action === "approve",

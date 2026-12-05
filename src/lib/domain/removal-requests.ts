@@ -139,6 +139,10 @@ export async function listUserPendingRemovalRankingIds(userId: number) {
   return rows.map((row) => row.ranking_id)
 }
 
+export async function countPendingRemovalRequests() {
+  return db.ranking_removal_requests.count({ where: { status: "pending" } })
+}
+
 export async function listPendingRemovalRequests() {
   const rows = await db.ranking_removal_requests.findMany({
     where: { status: "pending" },

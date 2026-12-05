@@ -270,7 +270,7 @@ export async function PATCH(
     }
     if (existing.role === "admin" || existing.role === "collaborator") {
       return NextResponse.json(
-        { ok: false, message: "Não e permitido editar este usuário." },
+        { ok: false, message: "Não é permitido editar este usuário." },
         { status: 403 }
       )
     }
@@ -333,7 +333,7 @@ export async function PATCH(
     const nextRole = parsed.data.role ?? existing.role
     if (nextRole !== "collaborator") {
       return NextResponse.json(
-        { ok: false, message: "Usuário não e colaborador." },
+        { ok: false, message: "Usuário não é colaborador." },
         { status: 422 }
       )
     }
@@ -536,7 +536,7 @@ export async function PATCH(
       {
         ok: false,
         message:
-          "Não e possível enviar ajuste individual de vínculo e lista de categorias ao mesmo tempo.",
+          "Não é possível enviar ajuste individual de vínculo e lista de categorias ao mesmo tempo.",
       },
       { status: 400 }
     )

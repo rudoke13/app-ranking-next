@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Bell, MessageCircle, Swords, X } from "lucide-react"
+import { Bell, Inbox, MessageCircle, Swords, X } from "lucide-react"
 
 import { apiGet, apiPost } from "@/lib/http"
+import { adminBellCount } from "@/lib/ui/admin-bell"
 import {
   hasUnread,
   initialNotificationsState,
@@ -28,6 +29,8 @@ type NotificationItem = {
 
 type NotificationsResponse = {
   unreadCount: number
+  // Admin: pedidos de saída ainda pendentes (6.8); 0 para os outros.
+  pendingRemovals?: number
   items: NotificationItem[]
 }
 
@@ -62,6 +65,8 @@ export default function NotificationBell() {
     initialNotificationsState
   )
   const { items, unreadCount, highlighted } = state
+  const [pendingRemovals, setPendingRemovals] = useState(0)
+  const badgeCount = adminBellCount({ unread: unreadCount, pendingRemovals })
   const mountedRef = useRef(true)
   const versionRef = useRef(state.version)
 
@@ -76,6 +81,7 @@ export default function NotificationBell() {
     })
     if (!mountedRef.current) return
     if (response.ok) {
+      setPendingRemovals(response.data.pendingRemovals ?? 0)
       dispatch({
         type: "loaded",
         startedAt,
@@ -157,9 +163,9 @@ export default function NotificationBell() {
         aria-expanded={open}
       >
         <Bell className="size-5" />
-        {unreadCount > 0 ? (
+        {badgeCount > 0 ? (
           <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-white">
-            {unreadCount > 9 ? "9+" : unreadCount}
+            {badgeCount > 9 ? "9+" : badgeCount}
           </span>
         ) : null}
       </button>
@@ -176,6 +182,15 @@ export default function NotificationBell() {
               <p className="text-sm font-semibold text-foreground">
                 Notificações
               </p>
+              {pendingRemovals > 0 ? (
+                <Link
+                  href="/admin/notificacoes"
+                  onClick={() => setOpen(false)}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  {pendingRemovals === 1 ? "1 pedido pendente" : `${pendingRemovals} pedidos pendentes`}
+                </Link>
+              ) : null}
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -206,6 +221,7 @@ export default function NotificationBell() {
                     const isChallenge =
                       item.type === "challenge_received" &&
                       asNumber(data.challengeId) !== null
+                    const isRemovalRequest = item.type === "removal_requested"
                     const whatsappUrl =
                       isChallenge && phone
                         ? buildWhatsAppUrl(
@@ -261,6 +277,19 @@ export default function NotificationBell() {
                                 >
                                   <Swords className="size-3.5" />
                                   Ver desafios
+                                </Link>
+                              ) : null}
+                              {isRemovalRequest ? (
+                                <Link
+                                  href="/admin/notificacoes"
+                                  onClick={() => {
+                                    markRead(item.id)
+                                    setOpen(false)
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted"
+                                >
+                                  <Inbox className="size-3.5" />
+                                  Ver pedidos
                                 </Link>
                               ) : null}
                               {!item.isRead ? (
