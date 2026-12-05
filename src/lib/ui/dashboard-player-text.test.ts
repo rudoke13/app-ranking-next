@@ -4,6 +4,7 @@ import { test } from "node:test"
 import type { PlayerStats, RoundGame, Suggestion } from "@/lib/domain/dashboard-player"
 import type { GameOutcome } from "@/lib/domain/player-history"
 import {
+  resultOpensText,
   gameResultSentence,
   lastResultLine,
   licenseReturnOptions,
@@ -385,4 +386,11 @@ test("O que fazer agora: jogo de volta da licença", () => {
     ),
     { text: "Desafio de volta com Pedro Souza (12º)", detail: "Jogo: A combinar · prazo dos jogos: 28/12" }
   )
+})
+
+// B5 (spec 2026-12-04-blocos-6-7): nos 5 primeiros minutos do jogo, o Início
+// diz quando o resultado libera (horário de Brasília).
+test("hora de lançar o resultado", () => {
+  assert.equal(resultOpensText("2027-02-03T10:05:00Z", new Date("2027-02-03T10:02:00Z")), "Resultado liberado às 07:05")
+  assert.equal(resultOpensText("2027-02-03T10:05:00Z", new Date("2027-02-03T10:05:00Z")), null)
 })

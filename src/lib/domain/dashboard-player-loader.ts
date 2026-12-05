@@ -347,6 +347,8 @@ export async function loadDashboardPlayer(input: {
     isChallenger: pick.row.challenger_id === userId,
     outcome: pick.outcome,
     licenseReturn: licenseReturnIds.has(pick.row.id),
+    // Mesma regra da rota de resultado: 5 minutos depois de criado.
+    resultOpensAt: new Date((pick.row.created_at ?? pick.row.scheduled_for).getTime() + 5 * 60 * 1000).toISOString(),
   })
   const roundGame: RoundGame | null = roundPick
     ? toRoundGame(roundPick, memberById.get(roundPick.outcome.opponentId)?.position ?? null)

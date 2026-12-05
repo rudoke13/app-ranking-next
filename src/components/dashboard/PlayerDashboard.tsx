@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ChevronRight, MessageCircle, Star } from "lucide-react"
 
@@ -20,6 +20,7 @@ import {
   lastResultLine,
   nextActionText,
   otherGameText,
+  resultOpensText,
   situationText,
   statsLines,
   suggestionLines,
@@ -232,6 +233,16 @@ function GameActions({
   onReload: () => void
 }) {
   const [formOpen, setFormOpen] = useState(false)
+  // B5: nos 5 primeiros minutos, mostra quando o resultado libera e troca
+  // sozinho para o botão na hora.
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const wait = new Date(game.resultOpensAt).getTime() - Date.now()
+    if (!(wait > 0)) return
+    const timer = setTimeout(() => setNow(new Date()), wait + 500)
+    return () => clearTimeout(timer)
+  }, [game.resultOpensAt])
+  const opensText = resultOpensText(game.resultOpensAt, now)
   const whatsappUrl = buildWhatsAppUrl(
     game.opponentPhone,
     `Olá ${game.opponentName}, vamos combinar nosso desafio no ${rankingName}?`
@@ -247,7 +258,11 @@ function GameActions({
             </a>
           </Button>
         ) : null}
-        {!formOpen ? <Button onClick={() => setFormOpen(true)}>Lançar resultado</Button> : null}
+        {formOpen ? null : opensText ? (
+          <p className="self-center text-sm text-muted-foreground">{opensText}</p>
+        ) : (
+          <Button onClick={() => setFormOpen(true)}>Lançar resultado</Button>
+        )}
       </div>
       {formOpen ? (
         <ChallengeResultForm

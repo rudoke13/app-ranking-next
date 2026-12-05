@@ -176,11 +176,13 @@ function ChallengeCardComponent({
 
   const cancelWindowOpen =
     cancelDeadline !== null ? now < cancelDeadline : challenge.cancelWindowOpen ?? false
+  // O jogo de volta não tem os 5 minutos de cancelar: "Válido" na hora (B5).
+  const pendingCancel = !challenge.licenseReturn && cancelWindowOpen
   const statusDisplay: { label: string; tone: StatPillTone } =
     challenge.status === "scheduled"
       ? {
-          label: cancelWindowOpen ? "Pendente" : "Válido",
-          tone: cancelWindowOpen ? "warning" : "success",
+          label: pendingCancel ? "Pendente" : "Válido",
+          tone: pendingCancel ? "warning" : "success",
         }
       : {
           label: statusLabel[challenge.status],

@@ -24,6 +24,8 @@ export type RoundGame = {
   outcome: GameOutcome
   // Jogo de volta da licença (spec 2026-12-04-volta-licenca-design.md, Telas)
   licenseReturn?: boolean
+  // B5: quando o resultado pode ser lançado (criação + 5 minutos de cancelar)
+  resultOpensAt: string
 }
 
 export type NextActionInput = {

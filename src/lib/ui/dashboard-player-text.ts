@@ -5,7 +5,7 @@ import type { GameOutcome } from "@/lib/domain/player-history"
 import type { HistorySituation } from "@/lib/domain/player-history-loader"
 import { monthSlashYear } from "@/lib/domain/ranking-past-months"
 import { noRoundText } from "@/lib/ui/no-round-text"
-import { formatDateInAppTz, formatDateTimeInAppTz } from "@/lib/timezone-client"
+import { formatDateInAppTz, formatDateTimeInAppTz, formatTimeInAppTz } from "@/lib/timezone-client"
 
 // Textos do Dashboard do jogador (spec 2026-12-03-dashboard-jogador-design.md).
 // Datas no horário de Brasília; ano só quando não é o de hoje.
@@ -241,4 +241,12 @@ export function lastResultLine(
 // ("Como desafiado 3V 1D" não se parte no meio).
 export function textParts(text: string): string[] {
   return text.split(" · ")
+}
+
+// B5 (spec 2026-12-04-blocos-6-7): o resultado só pode ser lançado depois dos 5
+// minutos de cancelar. Antes disso, "Resultado liberado às 07:05"; depois, null.
+export function resultOpensText(resultOpensAt: string, now: Date): string | null {
+  const opens = new Date(resultOpensAt)
+  if (Number.isNaN(opens.getTime()) || now.getTime() >= opens.getTime()) return null
+  return `Resultado liberado às ${formatTimeInAppTz(opens)}`
 }

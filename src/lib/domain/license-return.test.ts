@@ -238,3 +238,13 @@ test("abertura: foto de início extra só com jogo de volta", () => {
   const photo = body.indexOf("await ensureBaselineSnapshot(")
   assert.ok(guard >= 0 && photo > guard, "ensureBaselineSnapshot depois de if (!games.length) return")
 })
+
+// B5: o jogo de volta não tem os 5 minutos de cancelar, então é "Válido" na hora.
+test("Desafios: jogo de volta aparece como Válido logo depois de criado", () => {
+  const card = source("../../components/challenges/ChallengeCard.tsx")
+  assert.match(card, /!challenge\.licenseReturn && cancelWindowOpen/)
+  const loader = source("./dashboard-player-loader.ts")
+  assert.match(loader, /resultOpensAt: /)
+  const screen = source("../../components/dashboard/PlayerDashboard.tsx")
+  assert.match(screen, /resultOpensText\(/)
+})
