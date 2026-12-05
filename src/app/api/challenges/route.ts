@@ -1239,7 +1239,9 @@ const handleCreateChallenge = async (request: Request) => {
           // R9: o calculo do mes usa isto, nao a marcacao atual do jogador.
           access: challengerHasAccess,
         },
-        created_by: challengerId,
+        // Quem criou (o admin, no desafio manual): o cálculo da rodada usa isto
+        // para não aplicar distância, acesso e janela ao desafio do admin.
+        created_by: Number(session.userId) || challengerId,
       },
     })
 

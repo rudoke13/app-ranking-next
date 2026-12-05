@@ -90,6 +90,17 @@ test("rota: avisos só para o admin, motivo obrigatório, prévia depois do 1 jo
   assert.match(create, /reason,\s*\n\s*details:/)
 })
 
+test("o evento de criação guarda quem criou: o cálculo da rodada reconhece o desafio do admin (forma)", () => {
+  // round-actions marca adminCreatedIds pelo autor do evento "created" e o
+  // cálculo ignora distância, acesso e janela nesses jogos. Com o desafiante
+  // como autor, o desafio manual fora da regra travava o Salvar.
+  const route = readFileSync(new URL("../../app/api/challenges/route.ts", import.meta.url), "utf8")
+  assert.match(route, /created_by: Number\(session\.userId\) \|\| challengerId/)
+  assert.doesNotMatch(route, /created_by: challengerId,/)
+  const actions = readFileSync(new URL("./round-actions.ts", import.meta.url), "utf8")
+  assert.match(actions, /if \(event\.users\?\.role === "admin"\) adminCreatedIds\.add\(event\.challenge_id\)/)
+})
+
 test("tela: posição no nome, rodada, avisos em amarelo e motivo (forma)", () => {
   const client = readFileSync(new URL("../../components/challenges/DesafiosClient.tsx", import.meta.url), "utf8")
   for (const text of ["dry_run: true", "Vai para a ", "Motivo (obrigatório)", "Criar mesmo assim", "Licença · "]) {
