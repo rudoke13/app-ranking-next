@@ -3,7 +3,11 @@ import { NextResponse } from "next/server"
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { formatMonthYearPt, monthKeyFromValue, shiftMonthValue } from "@/lib/date"
 import { db } from "@/lib/db"
-import { getBluePointEvaluation } from "@/lib/domain/blue-point"
+import {
+  evaluateBluePointAfterRound,
+  getBluePointEvaluation,
+  resolveSnapshotPositions,
+} from "@/lib/domain/blue-point"
 import {
   challengeRoundMonthValue,
   challengeRoundSelect,
@@ -124,8 +128,8 @@ export async function GET(request: Request) {
   const fallbackMonth = currentMonthStart()
   const payload = await Promise.all(
     rankings.map(async (ranking: RankingRow) => {
-      const referenceMonthDate =
-        openRoundByRanking.get(ranking.id) ?? globalOpenMonth ?? fallbackMonth
+      const openMonth = openRoundByRanking.get(ranking.id) ?? globalOpenMonth
+      const referenceMonthDate = openMonth ?? fallbackMonth
       const referenceMonthValue = monthValueFromDate(referenceMonthDate)
       const historyMonthValues = buildHistoryMonthValues(referenceMonthValue)
       const oldestHistoryMonth = historyMonthValues[historyMonthValues.length - 1]
@@ -133,10 +137,16 @@ export async function GET(request: Request) {
       const historyEndExclusive = monthKeyFromValue(
         shiftMonthValue(referenceMonthValue, 1)
       )
-      const evaluation = await getBluePointEvaluation({
-        rankingId: ranking.id,
-        monthStart: referenceMonthDate,
-      })
+      // Com rodada aberta: a mesma conta do Salvar (depois da rodada, contando
+      // ela), então "pela regra" bate com a marcação depois do Salvar e os
+      // números "no mês" são da rodada aberta. Sem rodada aberta: o que vale agora.
+      const evaluation = openMonth
+        ? await evaluateBluePointAfterRound({
+            rankingId: ranking.id,
+            roundMonth: openMonth,
+            endPositions: Object.fromEntries(await resolveSnapshotPositions(ranking.id, openMonth)),
+          })
+        : await getBluePointEvaluation({ rankingId: ranking.id, monthStart: fallbackMonth })
       const historyMonthKeys = historyMonthValues
         .map((value) => monthKeyFromValue(value))
         .filter((value) => !Number.isNaN(value.getTime()))

@@ -39,3 +39,12 @@ test("rodadas seguidas vêm da lista de rodadas, não de fotos soltas", () => {
   // Rodadas antigas sem categoria valem para todas.
   assert.match(months, /\{ ranking_id: null \}/)
 })
+
+test("painel do admin: com rodada aberta, avalia a própria rodada (bate com o Salvar)", () => {
+  const route = source("../../app/api/admin/blue-point-history/route.ts")
+  // Com rodada aberta: a mesma conta do Salvar (depois da rodada, contando ela).
+  assert.match(route, /evaluateBluePointAfterRound\(\{\s*rankingId: ranking\.id,\s*roundMonth: openMonth,/)
+  assert.match(route, /resolveSnapshotPositions\(ranking\.id, openMonth\)/)
+  // Sem rodada aberta: o que vale agora (depois da última rodada).
+  assert.match(route, /: await getBluePointEvaluation\(\{ rankingId: ranking\.id, monthStart: fallbackMonth \}\)/)
+})
