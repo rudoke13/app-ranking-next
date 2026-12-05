@@ -1,11 +1,18 @@
 import { appWallTime } from "@/lib/app-month"
-import { monthKeyFromDate } from "@/lib/date"
+import { monthKeyFromDate, monthKeyFromValue } from "@/lib/date"
 import { db } from "@/lib/db"
 import {
   challengeRoundMonthValue,
   challengeRoundSelect,
   challengesInPeriod,
 } from "@/lib/domain/challenge-month"
+import {
+  BLUE_RECORD_FROM,
+  blueDecision,
+  blueStreaks,
+  noReachableOpponent,
+  type BlueRound,
+} from "@/lib/domain/blue-point-rule"
 import { getAccessThreshold, rankingConfig } from "@/lib/domain/ranking"
 
 const toMonthStart = (value: string) => new Date(`${value}-01T00:00:00`)
@@ -16,21 +23,6 @@ const toMonthValueFromDate = (value: Date) => {
   const year = monthKey.getUTCFullYear()
   const month = String(monthKey.getUTCMonth() + 1).padStart(2, "0")
   return `${year}-${month}`
-}
-
-const monthRange = (monthStart: Date) => {
-  const start = new Date(
-    monthStart.getFullYear(),
-    monthStart.getMonth(),
-    1,
-    0,
-    0,
-    0,
-    0
-  )
-  const end = new Date(start)
-  end.setMonth(end.getMonth() + 1)
-  return { start, end }
 }
 
 const formatName = (
@@ -102,19 +94,23 @@ const resolveSnapshotPositions = async (
   return new Map<number, number>()
 }
 
+// Meses de rodada da categoria antes de `monthStart` (ou até ele, com
+// inclusive), do mais novo ao mais antigo, os `limit` primeiros.
 const resolveRecentReferenceMonthKeys = async (
   rankingId: number,
   monthStart: Date,
-  limit: number
+  limit: number,
+  options: { inclusive?: boolean } = {}
 ) => {
-  const currentMonthKey = monthKeyFromDate(monthStart)
+  const monthKey = monthKeyFromDate(monthStart)
+  const bound = options.inclusive ? { lte: monthKey } : { lt: monthKey }
 
   const [roundRows, snapshotRows] = await Promise.all([
     db.rounds.findMany({
       where: {
         status: { not: "draft" },
         ranking_id: rankingId,
-        reference_month: { lt: currentMonthKey },
+        reference_month: bound,
       },
       select: { reference_month: true },
       orderBy: { reference_month: "desc" },
@@ -122,7 +118,7 @@ const resolveRecentReferenceMonthKeys = async (
     db.ranking_snapshots.findMany({
       where: {
         ranking_id: rankingId,
-        round_month: { lt: currentMonthKey },
+        round_month: bound,
       },
       select: { round_month: true },
       orderBy: { round_month: "desc" },
@@ -183,12 +179,6 @@ type MonthRoundWindow = {
   monthKey: string
   blueStart: Date
   blueEnd: Date
-}
-
-type BluePointConsecutiveState = {
-  count: number
-  months: string[]
-  lastUnusedBluePointMonth: string | null
 }
 
 // Sem rodada gravada: janela do ponto azul no dia 1 às 07:00 de Brasília, por 24 h.
@@ -263,22 +253,24 @@ const resolveMonthRoundWindows = async (
   return windows
 }
 
-export async function getBluePointEvaluation({
+// Ponto azul para a rodada seguinte à rodada R (spec 2026-12-04-blocos-6-7, A1):
+// conta os desafios até R, inclusive. Salvar, Modo edição e Fechar chamam com R
+// = a rodada salva; endPositions = lista final de R.
+export async function evaluateBluePointAfterRound({
   rankingId,
-  monthStart,
-  positionsByUser,
+  roundMonth,
+  endPositions,
 }: {
   rankingId: number
-  monthStart: Date
-  positionsByUser?: Record<number, number>
+  roundMonth: Date
+  endPositions: Record<number, number>
 }): Promise<BluePointEvaluationResult> {
-  const threshold = Math.max(
-    1,
-    rankingConfig.bluePointPolicy.consecutiveChallengesThreshold
-  )
+  const threshold = Math.max(1, rankingConfig.bluePointPolicy.consecutiveChallengesThreshold)
   const historyLimit = Math.max(threshold + 4, 8)
+  const monthKey = monthKeyFromDate(roundMonth)
+  const nextMonthKey = new Date(Date.UTC(monthKey.getUTCFullYear(), monthKey.getUTCMonth() + 1, 1))
 
-  const [members, ranking, snapshotPositions] = await Promise.all([
+  const [members, ranking, startRows, roundGames, rounds] = await Promise.all([
     db.ranking_memberships.findMany({
       where: { ranking_id: rankingId },
       select: {
@@ -288,265 +280,100 @@ export async function getBluePointEvaluation({
         is_suspended: true,
         is_blue_point: true,
         is_locked: true,
-        users: {
-          select: {
-            first_name: true,
-            last_name: true,
-            nickname: true,
-            avatarUrl: true,
-          },
-        },
+        users: { select: { first_name: true, last_name: true, nickname: true, avatarUrl: true } },
       },
       orderBy: [{ position: "asc" }, { user_id: "asc" }],
     }),
-    db.rankings.findUnique({
-      where: { id: rankingId },
-      select: {
-        id: true,
-        slug: true,
-      },
+    db.rankings.findUnique({ where: { id: rankingId }, select: { id: true, slug: true } }),
+    db.ranking_snapshots.findMany({
+      where: { ranking_id: rankingId, round_month: monthKey, snapshot_type: "start" },
+      select: { user_id: true, position: true },
     }),
-    positionsByUser
-      ? Promise.resolve(new Map<number, number>())
-      : resolveSnapshotPositions(rankingId, monthStart),
+    // Jogos da rodada R (pela rodada, não pela data).
+    db.challenges.findMany({
+      where: {
+        ranking_id: rankingId,
+        status: { in: ["completed", "scheduled", "accepted"] },
+        ...challengesInPeriod(monthKey, nextMonthKey),
+      },
+      select: { challenger_id: true, challenged_id: true },
+    }),
+    loadBlueRounds(rankingId, monthKey, historyLimit),
   ])
 
   if (!ranking) {
     throw new Error("Ranking não encontrado.")
   }
 
-  const accessLimit = getAccessThreshold(ranking.slug) ?? null
-  const maxUp = rankingConfig.maxPositionsUp
-  const positionByUser = positionsByUser
-    ? buildPositionMap(positionsByUser)
-    : snapshotPositions
-
-  const { start, end } = monthRange(monthStart)
-
-  const monthChallenges = await db.challenges.findMany({
-    where: {
-      ranking_id: rankingId,
-      OR: [
-        { status: "completed", ...challengesInPeriod(start, end) },
-        {
-          status: { in: ["scheduled", "accepted"] },
-          ...challengesInPeriod(start, end),
-        },
-      ],
-    },
-    select: { challenger_id: true, challenged_id: true },
-  })
-
-  const hasChallenge = new Set<number>()
+  const finalPositions = buildPositionMap(endPositions)
+  const busy = new Set<number>()
   const challengedCountInMonth = new Map<number, number>()
   const totalMatchesInMonth = new Map<number, number>()
-
-  for (const challenge of monthChallenges) {
-    hasChallenge.add(challenge.challenger_id)
-    hasChallenge.add(challenge.challenged_id)
-
-    totalMatchesInMonth.set(
-      challenge.challenger_id,
-      (totalMatchesInMonth.get(challenge.challenger_id) ?? 0) + 1
-    )
-    totalMatchesInMonth.set(
-      challenge.challenged_id,
-      (totalMatchesInMonth.get(challenge.challenged_id) ?? 0) + 1
-    )
-    challengedCountInMonth.set(
-      challenge.challenged_id,
-      (challengedCountInMonth.get(challenge.challenged_id) ?? 0) + 1
-    )
+  for (const game of roundGames) {
+    busy.add(game.challenger_id)
+    busy.add(game.challenged_id)
+    totalMatchesInMonth.set(game.challenger_id, (totalMatchesInMonth.get(game.challenger_id) ?? 0) + 1)
+    totalMatchesInMonth.set(game.challenged_id, (totalMatchesInMonth.get(game.challenged_id) ?? 0) + 1)
+    challengedCountInMonth.set(game.challenged_id, (challengedCountInMonth.get(game.challenged_id) ?? 0) + 1)
   }
 
-  const allRecentMonthKeys = await resolveRecentReferenceMonthKeys(
-    rankingId,
-    monthStart,
-    historyLimit
+  // "Sem adversário" na lista do início de R (sem foto de início: ninguém
+  // jogou, vale a lista final).
+  const startPositions = startRows.length
+    ? new Map(startRows.map((row) => [row.user_id, row.position]))
+    : finalPositions
+  const locked = noReachableOpponent({
+    startPositions,
+    busy,
+    accessUsers: new Set(members.filter((member) => member.is_access_challenge).map((member) => member.user_id)),
+    accessFrom: getAccessThreshold(ranking.slug) ?? null,
+    maxUp: rankingConfig.maxPositionsUp,
+  })
+
+  const streaks = blueStreaks(
+    rounds,
+    members.map((member) => member.user_id),
+    threshold
   )
-  const recentMonthKeys = allRecentMonthKeys.slice(0, threshold)
 
-  const challengedCountInRecentMonthsByUser = new Map<number, Map<string, number>>()
-  const bluePointUsedInMonthByUser = new Map<number, Set<string>>()
-
-  if (allRecentMonthKeys.length) {
-    const selectedMonthKeys = new Set(allRecentMonthKeys)
-    const oldestMonthKey = allRecentMonthKeys[allRecentMonthKeys.length - 1]
-    const oldestMonthStart = toMonthStart(oldestMonthKey)
-    const monthWindows = await resolveMonthRoundWindows(
-      rankingId,
-      allRecentMonthKeys
-    )
-
-    const relevantChallenges = await db.challenges.findMany({
-      where: {
-        ranking_id: rankingId,
-        status: { in: ["completed", "scheduled", "accepted"] },
-        ...challengesInPeriod(oldestMonthStart, start),
-      },
-      select: {
-        challenger_id: true,
-        challenged_id: true,
-        played_at: true,
-        scheduled_for: true,
-        created_at: true,
-        ...challengeRoundSelect,
-      },
-    })
-
-    for (const challenge of relevantChallenges) {
-      // Mês do desafio = mês da rodada dele (spec 2026-12-04, R2).
-      const monthKey = challengeRoundMonthValue(challenge)
-      if (!monthKey || !selectedMonthKeys.has(monthKey)) continue
-      const challengedMonths =
-        challengedCountInRecentMonthsByUser.get(challenge.challenged_id) ??
-        new Map<string, number>()
-      challengedMonths.set(
-        monthKey,
-        (challengedMonths.get(monthKey) ?? 0) + 1
-      )
-      challengedCountInRecentMonthsByUser.set(
-        challenge.challenged_id,
-        challengedMonths
-      )
-
-      const createdAt =
-        challenge.created_at ?? challenge.scheduled_for ?? challenge.played_at
-      const monthWindow = monthWindows.get(monthKey)
-      if (
-        createdAt &&
-        monthWindow &&
-        createdAt >= monthWindow.blueStart &&
-        createdAt < monthWindow.blueEnd
-      ) {
-        const usedMonths =
-          bluePointUsedInMonthByUser.get(challenge.challenger_id) ??
-          new Set<string>()
-        usedMonths.add(monthKey)
-        bluePointUsedInMonthByUser.set(challenge.challenger_id, usedMonths)
-      }
-    }
-  }
-
-  const chronologicalMonthKeys = [...allRecentMonthKeys].sort((left, right) =>
-    left.localeCompare(right)
-  )
-  const consecutiveStateByUser = new Map<number, BluePointConsecutiveState>()
-
-  for (const member of members) {
-    consecutiveStateByUser.set(member.user_id, {
-      count: 0,
-      months: [],
-      lastUnusedBluePointMonth: null,
-    })
-  }
-
-  for (const monthKey of chronologicalMonthKeys) {
-    for (const member of members) {
-      const state =
-        consecutiveStateByUser.get(member.user_id) ?? {
-          count: 0,
-          months: [],
-          lastUnusedBluePointMonth: null,
-        }
-      const challengedTimes =
-        challengedCountInRecentMonthsByUser
-          .get(member.user_id)
-          ?.get(monthKey) ?? 0
-      const usedBluePointBenefit =
-        bluePointUsedInMonthByUser.get(member.user_id)?.has(monthKey) ?? false
-      const hadBluePointBenefit = state.count >= threshold
-
-      if (hadBluePointBenefit && !usedBluePointBenefit) {
-        state.count = 0
-        state.months = []
-        state.lastUnusedBluePointMonth = monthKey
-        consecutiveStateByUser.set(member.user_id, state)
-        continue
-      }
-
-      if (challengedTimes > 0) {
-        state.count += 1
-        state.months = [...state.months, monthKey]
-      } else {
-        state.count = 0
-        state.months = []
-      }
-
-      consecutiveStateByUser.set(member.user_id, state)
-    }
-  }
-
-  const items = members.map((member) => {
+  const items = members.map((member): BluePointEvaluationItem => {
     const userId = member.user_id
-    const position = positionByUser.get(userId) ?? member.position ?? 0
-    const consecutiveState = consecutiveStateByUser.get(userId) ?? {
-      count: 0,
-      months: [],
-      lastUnusedBluePointMonth: null,
-    }
-    const challengedConsecutive = consecutiveState.count >= threshold
-    const recentChallengeMonths = consecutiveState.months.slice(-threshold)
-    const recentChallengeCount = Math.min(consecutiveState.count, threshold)
-
-    let locked = false
-    if (position > 1 && !member.is_suspended && !hasChallenge.has(userId)) {
-      locked = true
-      for (const target of members) {
-        if (target.user_id === userId) continue
-        if (target.is_suspended) continue
-
-        const targetPos = positionByUser.get(target.user_id) ?? target.position ?? 0
-        if (targetPos <= 0) continue
-
-        if (member.is_access_challenge) {
-          if (accessLimit && targetPos < accessLimit) continue
-        } else {
-          if (targetPos >= position) continue
-          if (position - targetPos > maxUp) continue
-        }
-
-        if (member.is_blue_point && target.is_blue_point) continue
-        if (hasChallenge.has(target.user_id)) continue
-        locked = false
-        break
-      }
-    }
-
-    const enabled = (position > 1 && challengedConsecutive) || locked
-    const reason: BluePointReason = locked
-      ? "no_reachable_opponent"
-      : challengedConsecutive
-      ? "consecutive_challenges"
-      : consecutiveState.lastUnusedBluePointMonth
-      ? "unused_previous_blue_point"
-      : null
-    const normalizedCurrentBluePoint =
-      position > 1 ? Boolean(member.is_blue_point) : false
-    const normalizedCurrentLocked =
-      position > 1 ? Boolean(member.is_locked) : false
-
+    // De licença: fica com a posição de volta (como antes).
+    const position = finalPositions.get(userId) ?? member.position ?? 0
+    const streak = streaks.get(userId) ?? { count: 0, months: [], lastUnused: null }
+    const challengedConsecutive = streak.count >= threshold
+    const isLocked = locked.has(userId)
+    const decision = blueDecision({
+      finalPosition: position > 0 ? position : null,
+      consecutive: challengedConsecutive,
+      locked: isLocked,
+    })
+    const reason: BluePointReason =
+      decision.reason ??
+      (isLocked
+        ? "no_reachable_opponent"
+        : challengedConsecutive
+        ? "consecutive_challenges"
+        : streak.lastUnused
+        ? "unused_previous_blue_point"
+        : null)
     return {
       userId,
-      name: formatName(
-        member.users.first_name,
-        member.users.last_name,
-        member.users.nickname
-      ),
+      name: formatName(member.users.first_name, member.users.last_name, member.users.nickname),
       avatarUrl: member.users.avatarUrl ?? null,
       position,
-      enabled,
-      locked,
+      enabled: decision.enabled,
+      locked: decision.enabled && isLocked,
       reason,
       challengedConsecutive,
-      recentChallengeMonths,
-      recentChallengeCount,
-      lastUnusedBluePointMonth: consecutiveState.lastUnusedBluePointMonth,
+      recentChallengeMonths: streak.months.slice(-threshold),
+      recentChallengeCount: Math.min(streak.count, threshold),
+      lastUnusedBluePointMonth: streak.lastUnused,
       challengedCountInMonth: challengedCountInMonth.get(userId) ?? 0,
       totalMatchesInMonth: totalMatchesInMonth.get(userId) ?? 0,
-      hasChallengeInMonth: hasChallenge.has(userId),
-      currentBluePoint: normalizedCurrentBluePoint,
-      currentLocked: normalizedCurrentLocked,
+      hasChallengeInMonth: busy.has(userId),
+      currentBluePoint: position > 1 ? Boolean(member.is_blue_point) : false,
+      currentLocked: position > 1 ? Boolean(member.is_locked) : false,
       isAccessChallenge: Boolean(member.is_access_challenge),
       isSuspended: Boolean(member.is_suspended),
     }
@@ -554,9 +381,146 @@ export async function getBluePointEvaluation({
 
   return {
     threshold,
-    recentMonthKeys,
+    recentMonthKeys: rounds
+      .map((round) => round.month)
+      .reverse()
+      .slice(0, threshold),
     items,
   }
+}
+
+// As rodadas da categoria até `upTo` (inclusive), da mais antiga à mais nova,
+// as últimas `limit`, prontas para a regra (blueStreaks).
+export async function loadBlueRounds(rankingId: number, upTo: Date, limit: number): Promise<BlueRound[]> {
+  const months = (await resolveRecentReferenceMonthKeys(rankingId, upTo, limit, { inclusive: true })).sort(
+    (left, right) => left.localeCompare(right)
+  )
+  if (!months.length) return []
+
+  const oldest = monthKeyFromValue(months[0])
+  const last = monthKeyFromValue(months[months.length - 1])
+  const endExclusive = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 1))
+  const recordMonths = months.filter((month) => month >= BLUE_RECORD_FROM)
+
+  const [windows, games, startRows, memberRows, records] = await Promise.all([
+    resolveMonthRoundWindows(rankingId, months),
+    db.challenges.findMany({
+      where: {
+        ranking_id: rankingId,
+        status: { in: ["completed", "scheduled", "accepted"] },
+        ...challengesInPeriod(oldest, endExclusive),
+      },
+      select: {
+        id: true,
+        challenger_id: true,
+        challenged_id: true,
+        played_at: true,
+        scheduled_for: true,
+        created_at: true,
+        ...challengeRoundSelect,
+      },
+    }),
+    db.ranking_snapshots.findMany({
+      where: {
+        ranking_id: rankingId,
+        snapshot_type: "start",
+        round_month: { in: months.map((month) => monthKeyFromValue(month)) },
+      },
+      select: { round_month: true, user_id: true },
+    }),
+    db.ranking_memberships.findMany({ where: { ranking_id: rankingId }, select: { user_id: true } }),
+    recordMonths.length
+      ? db.blue_point_history.findMany({
+          where: { ranking_id: rankingId, month_key: { in: recordMonths.map((month) => monthKeyFromValue(month)) } },
+          select: { month_key: true, user_id: true },
+        })
+      : Promise.resolve([] as Array<{ month_key: Date; user_id: number }>),
+  ])
+
+  // Jogo de volta da licença: marca do evento de criação (spec 2026-12-04-volta-licenca).
+  const licenseReturnIds = new Set(
+    games.length
+      ? (
+          await db.challenge_events.findMany({
+            where: {
+              challenge_id: { in: games.map((game) => game.id) },
+              event_type: "created",
+              payload: { path: ["license_return"], equals: true },
+            },
+            select: { challenge_id: true },
+          })
+        ).map((event) => event.challenge_id)
+      : []
+  )
+
+  const rounds = new Map<string, BlueRound>(
+    months.map((month) => [
+      month,
+      {
+        month,
+        challenged: new Set<number>(),
+        used: new Set<number>(),
+        couldNotUse: new Set<number>(),
+        had: month >= BLUE_RECORD_FROM ? new Set<number>() : null,
+      },
+    ])
+  )
+
+  for (const game of games) {
+    const month = challengeRoundMonthValue(game)
+    const round = rounds.get(month)
+    if (!round) continue
+    round.challenged.add(game.challenged_id)
+    if (licenseReturnIds.has(game.id)) round.couldNotUse.add(game.challenger_id)
+    const createdAt = game.created_at ?? game.scheduled_for ?? game.played_at
+    const window = windows.get(month)
+    if (createdAt && window && createdAt >= window.blueStart && createdAt < window.blueEnd) {
+      round.used.add(game.challenger_id)
+    }
+  }
+
+  // De licença na rodada: não estava na foto de início (só quando há foto).
+  const startByMonth = new Map<string, Set<number>>()
+  for (const row of startRows) {
+    const month = toMonthValueFromDate(row.round_month)
+    const set = startByMonth.get(month) ?? new Set<number>()
+    set.add(row.user_id)
+    startByMonth.set(month, set)
+  }
+  for (const [month, inStart] of startByMonth) {
+    const round = rounds.get(month)
+    if (!round) continue
+    for (const member of memberRows) {
+      if (!inStart.has(member.user_id)) round.couldNotUse.add(member.user_id)
+    }
+  }
+
+  for (const row of records) {
+    rounds.get(toMonthValueFromDate(row.month_key))?.had?.add(row.user_id)
+  }
+
+  return months.map((month) => rounds.get(month) as BlueRound)
+}
+
+// Ponto azul que vale na rodada `monthStart` (painel do admin): a avaliação
+// depois da rodada anterior a ela.
+export async function getBluePointEvaluation({
+  rankingId,
+  monthStart,
+  positionsByUser,
+}: {
+  rankingId: number
+  monthStart: Date
+  positionsByUser?: Record<number, number>
+}): Promise<BluePointEvaluationResult> {
+  const [previous] = await resolveRecentReferenceMonthKeys(rankingId, monthStart, 1)
+  const current = monthKeyFromDate(monthStart)
+  const roundMonth = previous
+    ? monthKeyFromValue(previous)
+    : new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth() - 1, 1))
+  const endPositions =
+    positionsByUser ?? Object.fromEntries(await resolveSnapshotPositions(rankingId, roundMonth))
+  return evaluateBluePointAfterRound({ rankingId, roundMonth, endPositions })
 }
 
 export async function persistBluePointEvaluation(

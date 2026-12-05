@@ -4,7 +4,7 @@ import { findOpenRound, isOpenMonthValue, openDueRounds } from "@/lib/domain/rou
 import { db } from "@/lib/db"
 import { Prisma } from "@prisma/client"
 import {
-  getBluePointEvaluation,
+  evaluateBluePointAfterRound,
   persistBluePointEvaluation,
 } from "@/lib/domain/blue-point"
 import {
@@ -101,10 +101,11 @@ const evaluateBluePoints = async (
   monthStart: Date,
   positions: Record<number, number>
 ) => {
-  const evaluation = await getBluePointEvaluation({
+  // A rodada salva conta para os 2 seguidos (spec 2026-12-04-blocos-6-7, A1).
+  const evaluation = await evaluateBluePointAfterRound({
     rankingId,
-    monthStart,
-    positionsByUser: positions,
+    roundMonth: monthStart,
+    endPositions: positions,
   })
 
   await persistBluePointEvaluation(rankingId, evaluation.items)
