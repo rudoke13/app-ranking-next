@@ -23,7 +23,7 @@ export default async function AdminMorePage() {
   return (
     <div className="space-y-6">
       <SectionTitle title="Mais" subtitle="Outras telas da administração" />
-      <Card>
+      <Card className="gap-0 py-1">
         <CardContent className="divide-y p-0">
           {links.map((link) => {
             const Icon = link.icon
