@@ -1,13 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { LogOut } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 
 export default function LogoutButton() {
-  const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
 
   const handleLogout = async () => {
@@ -16,8 +14,9 @@ export default function LogoutButton() {
     try {
       await fetch("/api/auth/logout", { method: "POST" })
     } finally {
-      router.push("/login")
-      router.refresh()
+      // Recarrega a página inteira: nada do usuário que saiu (listas guardadas
+      // na aba) passa para quem entrar depois.
+      window.location.assign("/login")
     }
   }
 

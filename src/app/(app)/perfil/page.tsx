@@ -18,6 +18,8 @@ import {
   parseVisibleRankingIdsValue,
 } from "@/lib/preferences/ranking-visibility"
 import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
+import { hasStaffAccess } from "@/lib/domain/permissions"
 
 const formatDateInput = (value?: Date | null) =>
   value ? value.toISOString().split("T")[0] : ""
@@ -31,6 +33,8 @@ const formatDateDisplay = (value?: Date | null) =>
 
 export default async function PerfilPage() {
   const session = await getSessionFromCookies()
+  // O Perfil é do jogador; a equipe tem "Minha conta" (06/12/2026).
+  if (hasStaffAccess(session)) redirect("/admin/conta")
   const userId = session?.userId ? Number(session.userId) : null
   const hasValidUserId = typeof userId === "number" && Number.isFinite(userId)
   const isRestrictedToMembership =

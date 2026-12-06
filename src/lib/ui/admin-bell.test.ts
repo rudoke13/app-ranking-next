@@ -19,14 +19,15 @@ test("rota manda os pendentes ao admin e não conta o pedido duas vezes (forma)"
   assert.match(route, /excludeTypes: \["removal_requested"\]/)
 })
 
-test("sino leva o pedido para a tela de pedidos; botão Notificações com o número (forma)", () => {
+test("sino leva o pedido para a tela de pedidos; Mais mostra o número (forma)", () => {
   const bell = read("../../components/app/NotificationBell.tsx")
   assert.match(bell, /adminBellCount\(/)
   assert.match(bell, /removal_requested/)
   assert.match(bell, /href="\/admin\/notificacoes"/)
   assert.match(bell, /Ver pedidos/)
-  const users = read("../../app/(app)/admin/usuarios/page.tsx")
-  assert.match(users, /pendingRemovals/)
+  // Painel do admin (06/12/2026): o número fica no "Pedidos de saída" do Mais.
+  const more = read("../../app/(app)/admin/mais/page.tsx")
+  assert.match(more, /countPendingRemovalRequests\(\)/)
 })
 
 test("manutenção: selo do estado, botão que diz o que faz, confirmação e grava na hora (forma)", () => {

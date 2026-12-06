@@ -59,8 +59,9 @@ test("Admin → Rodadas: programar, editar, abrir agora e excluir", () => {
   assert.equal(page.includes("Criar rodada"), false)
 })
 
-test("Admin tem atalho para Rodadas", () => {
-  assert.ok(source("../../app/(app)/admin/usuarios/page.tsx").includes('href="/admin/rodadas"'))
+// Painel do admin (06/12/2026): Rodadas fica no menu de baixo da equipe.
+test("Admin tem atalho para Rodadas (no menu)", () => {
+  assert.ok(source("../nav.ts").includes('href: "/admin/rodadas"'))
 })
 
 // Spec 2026-12-04-historico-acoes-design.md, R5: Ordenação manual pede o motivo
@@ -94,12 +95,13 @@ test("Salvar, Restaurar, Fechar mês e rodadas gravam o registro", () => {
   assert.match(source("../../app/api/admin/app-settings/route.ts"), /action: "settings_changed"/)
 })
 
-test("Histórico de ações: botão na Administração, tela e acesso do colaborador", () => {
-  const users = source("../../app/(app)/admin/usuarios/page.tsx")
-  assert.ok(users.includes('href="/admin/historico"'), "falta o botão")
-  assert.ok(users.includes("Histórico de ações"), "falta o texto do botão")
-  const proxy = source("../../proxy.ts")
-  assert.match(proxy, /"\/admin\/historico"/)
+test("Histórico de ações: link no Mais, tela e acesso do colaborador", () => {
+  const nav = source("../nav.ts")
+  assert.ok(nav.includes('href: "/admin/historico"'), "falta o link")
+  assert.ok(nav.includes("Histórico de ações"), "falta o texto do link")
+  // As telas do colaborador ficam nas regras de rota que o proxy usa.
+  const routes = source("../admin-routes.ts")
+  assert.match(routes, /"\/admin\/historico"/)
   const page = source("../../app/(app)/admin/historico/page.tsx")
   for (const text of [
     "/api/admin/actions",

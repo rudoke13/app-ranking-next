@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { Eye, EyeOff, Loader2 } from "lucide-react"
 
 import UserAvatar from "@/components/app/UserAvatar"
@@ -16,6 +15,7 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { homePathFor } from "@/lib/admin-routes"
 
 type LoginCardProps = {
   appName: string
@@ -32,7 +32,6 @@ export default function LoginCard({
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showForgotLink, setShowForgotLink] = useState(false)
-  const router = useRouter()
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -43,6 +42,8 @@ export default function LoginCard({
     const formData = new FormData(event.currentTarget)
     const email = String(formData.get("email") ?? "")
     const password = String(formData.get("password") ?? "")
+    // Indo para a próxima página: o botão fica em "Entrando..." até ela abrir.
+    let navigating = false
 
     try {
       const response = await fetch("/api/auth/login", {
@@ -59,12 +60,13 @@ export default function LoginCard({
         return
       }
 
-      router.push(data.mustResetPassword ? "/criar-senha" : "/dashboard")
-      router.refresh()
+      // Página inteira: começa limpa; a equipe vai direto ao Painel.
+      navigating = true
+      window.location.assign(data.mustResetPassword ? "/criar-senha" : homePathFor(data.user?.role))
     } catch {
       setError("Não foi possível autenticar.")
     } finally {
-      setIsLoading(false)
+      if (!navigating) setIsLoading(false)
     }
   }
 

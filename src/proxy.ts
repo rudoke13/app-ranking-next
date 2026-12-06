@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 
+import { adminRouteRedirect } from "@/lib/admin-routes"
 import { verifySession } from "@/lib/auth/jwt"
 import { SESSION_COOKIE_NAME } from "@/lib/auth/types"
 
@@ -24,26 +25,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url))
   }
 
-  if (pathname.startsWith("/admin")) {
-    if (pathname === "/admin" || pathname === "/admin/") {
-      return NextResponse.redirect(new URL("/admin/usuarios", request.url))
-    }
-
-    if (session.role === "admin") {
-      return NextResponse.next()
-    }
-
-    const isCollaborator = session.role === "collaborator"
-    const collaboratorAllowed = [
-      "/admin/usuarios",
-      "/admin/rodadas",
-      "/admin/historico",
-      "/admin/config",
-    ].some((path) => pathname === path || pathname.startsWith(`${path}/`))
-
-    if (!isCollaborator || !collaboratorAllowed) {
-      return NextResponse.redirect(new URL("/dashboard", request.url))
-    }
+  // Painel do admin (06/12/2026): regras de quem abre cada tela de admin.
+  const adminRedirect = adminRouteRedirect(pathname, session.role)
+  if (adminRedirect) {
+    return NextResponse.redirect(new URL(adminRedirect, request.url))
   }
 
   return NextResponse.next()
@@ -56,6 +41,7 @@ export const config = {
     "/regulamento/:path*",
     "/desafios/:path*",
     "/perfil/:path*",
+    "/historico/:path*",
     "/admin/:path*",
     "/criar-senha",
   ],

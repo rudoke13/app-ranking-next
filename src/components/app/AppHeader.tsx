@@ -4,6 +4,7 @@ import LogoutButton from "@/components/app/LogoutButton"
 import NotificationBell from "@/components/app/NotificationBell"
 import UserAvatar from "@/components/app/UserAvatar"
 import { Badge } from "@/components/ui/badge"
+import { homePathFor, isStaffRole } from "@/lib/admin-routes"
 import type { Role } from "@/lib/auth/types"
 import ThemeToggle from "@/components/app/ThemeToggle"
 
@@ -36,11 +37,33 @@ export default function AppHeader({
     process.env.NEXT_PUBLIC_APP_NAME ??
     "Ranking Tenis TCC"
 
+  const identity = (
+    <>
+      <UserAvatar
+        name={name}
+        src={avatarUrl}
+        size={32}
+        fallbackLabel={role === "admin" ? "TCC" : undefined}
+      />
+      <span className="hidden sm:inline">
+        Olá, <span className="font-semibold text-foreground">{name}</span>
+      </span>
+      {role === "admin" || role === "collaborator" ? (
+        <Badge
+          variant="outline"
+          className="hidden border-primary/30 bg-primary/10 text-primary sm:inline-flex"
+        >
+          {roleLabel[role]}
+        </Badge>
+      ) : null}
+    </>
+  )
+
   return (
     <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur dark:bg-sidebar/95">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
-          href="/dashboard"
+          href={homePathFor(role)}
           prefetch
           className="flex min-w-0 items-center gap-2 text-base font-semibold tracking-tight text-primary sm:gap-3 sm:text-lg"
         >
@@ -56,25 +79,19 @@ export default function AppHeader({
           <span className="truncate">{appName}</span>
         </Link>
         <div className="flex shrink-0 items-center gap-1 text-xs sm:gap-3 sm:text-sm">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <UserAvatar
-              name={name}
-              src={avatarUrl}
-              size={32}
-              fallbackLabel={role === "admin" ? "TCC" : undefined}
-            />
-            <span className="hidden sm:inline">
-              Olá, <span className="font-semibold text-foreground">{name}</span>
-            </span>
-            {role === "admin" || role === "collaborator" ? (
-              <Badge
-                variant="outline"
-                className="hidden border-primary/30 bg-primary/10 text-primary sm:inline-flex"
-              >
-                {roleLabel[role]}
-              </Badge>
-            ) : null}
-          </div>
+          {/* A equipe abre "Minha conta" (dados e senha) pelo nome (06/12/2026). */}
+          {isStaffRole(role) ? (
+            <Link
+              href="/admin/conta"
+              aria-label="Minha conta"
+              title="Minha conta"
+              className="flex items-center gap-2 rounded-lg px-1 text-muted-foreground transition-colors hover:bg-muted"
+            >
+              {identity}
+            </Link>
+          ) : (
+            <div className="flex items-center gap-2 text-muted-foreground">{identity}</div>
+          )}
           <NotificationBell />
           <ThemeToggle />
           <LogoutButton />

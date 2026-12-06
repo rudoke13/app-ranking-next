@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
-import { getNavItems } from "@/lib/nav"
+import { getNavItems, isNavItemActive } from "@/lib/nav"
 import { cn } from "@/lib/utils"
 import type { Role } from "@/lib/auth/types"
 
@@ -22,11 +22,7 @@ export default function BottomNav({ role }: BottomNavProps) {
     >
       <div className="mx-auto flex w-full max-w-6xl items-center justify-around gap-1 px-3 py-2">
         {items.map((item) => {
-          const isActive = item.activePaths?.some((path) =>
-            pathname.startsWith(path)
-          )
-            ? true
-            : pathname === item.href || pathname.startsWith(`${item.href}/`)
+          const isActive = isNavItemActive(item, pathname)
           const Icon = item.icon
 
           return (
