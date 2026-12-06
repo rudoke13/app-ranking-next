@@ -443,8 +443,13 @@ export default function AdminRodadasPage() {
             ) : null}
           </div>
         ) : null}
-        {sameDates && sameDates.names.length > 0 && sameDates.skipped.length > 0 ? (
-          <p className="text-xs text-muted-foreground">Ficam de fora: {skippedText(sameDates.skipped)}.</p>
+        {sameDates && sameDates.skipped.length > 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {sameDates.names.length
+              ? null
+              : `Nenhuma outra categoria pode receber as mesmas datas de ${sameDates.when}. `}
+            Ficam de fora: {skippedText(sameDates.skipped)}.
+          </p>
         ) : null}
         {preview.problem ? (
           <p className="text-xs text-destructive" role="alert">

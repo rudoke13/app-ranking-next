@@ -6,11 +6,28 @@ import { eventObject } from "@/lib/domain/month-flow"
 
 // W.O. automático (spec 2026-12-04-blocos-6-7, 6.9): o Salvar grava o jogo sem
 // resultado como W.O. duplo e deixa um evento com `automatic_double_walkover`.
-// Vale o último evento do jogo: resultado lançado depois, ou o Restaurar
-// (`automatic_double_walkover_undone`), tira a marca. No banco real o payload é
-// texto: lido e interpretado aqui, nunca filtrado pelo caminho do JSON.
+// Vale o último evento que mexe no resultado: resultado lançado depois, edição
+// com outro resultado, ou o Restaurar (`automatic_double_walkover_undone`), tira
+// a marca. Editar só a data, ou salvar o mesmo W.O. duplo, não tira. No banco
+// real o payload é texto: lido e interpretado aqui, nunca filtrado pelo caminho
+// do JSON.
 
-type EventRow = { id: number; challenge_id: number; created_at: Date | null; payload: unknown }
+type EventRow = { id: number; challenge_id: number; event_type: string; created_at: Date | null; payload: unknown }
+
+const isDoubleWalkover = (result: unknown) => {
+  if (!result || typeof result !== "object") return false
+  const value = result as Record<string, unknown>
+  return value.double_walkover === true || (value.challenger_walkover === true && value.challenged_walkover === true)
+}
+
+const changesResult = (event: EventRow) => {
+  if (event.event_type === "completed") return true
+  const payload = eventObject(event.payload)
+  if (!payload) return false
+  if (payload.automatic_double_walkover === true || payload.automatic_double_walkover_undone === true) return true
+  if (payload.result === null || payload.result === undefined) return false
+  return !isDoubleWalkover(payload.result)
+}
 
 const later = (a: EventRow, b: EventRow) => {
   const timeA = a.created_at?.getTime() ?? 0
@@ -21,6 +38,7 @@ const later = (a: EventRow, b: EventRow) => {
 export function autoWalkoverIdsFromEvents(events: EventRow[]): Set<number> {
   const last = new Map<number, EventRow>()
   for (const event of events) {
+    if (!changesResult(event)) continue
     const current = last.get(event.challenge_id)
     if (!current || later(event, current)) last.set(event.challenge_id, event)
   }
@@ -38,7 +56,7 @@ export async function autoWalkoverChallengeIds(
   if (!challengeIds.length) return new Set()
   const events = await client.challenge_events.findMany({
     where: { challenge_id: { in: challengeIds }, event_type: { in: ["updated", "completed"] } },
-    select: { id: true, challenge_id: true, created_at: true, payload: true },
+    select: { id: true, challenge_id: true, event_type: true, created_at: true, payload: true },
   })
   return autoWalkoverIdsFromEvents(events)
 }

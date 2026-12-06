@@ -555,7 +555,7 @@ export async function restoreMonth(rankingId: number, referenceMonth: string, ac
   if (!(await isOpenMonth(rankingId, referenceMonth))) {
     throw new MonthFlowError("Restaurar só está disponível para o mês aberto.")
   }
-  const { monthKey } = parseMonth(referenceMonth)
+  const { monthStart, monthKey } = parseMonth(referenceMonth)
 
   const memberships = await db.ranking_memberships.findMany({
     where: { ranking_id: rankingId },
@@ -565,7 +565,7 @@ export async function restoreMonth(rankingId: number, referenceMonth: string, ac
     where: { ranking_id: rankingId, round_month: monthKey, snapshot_type: "start" },
     select: { user_id: true, position: true },
   })
-  const { start, end } = monthRange(monthKey)
+  const { start, end } = monthRange(monthStart)
   const result = calcularRankingDoMes({
     start: startRows.map((row) => ({ userId: row.user_id, position: row.position })),
     members: memberships.map((member) => ({

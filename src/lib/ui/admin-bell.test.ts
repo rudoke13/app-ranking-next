@@ -35,4 +35,11 @@ test("manutenção: selo do estado, botão que diz o que faz, confirmação e gr
     assert.ok(page.includes(text), `falta "${text}"`)
   }
   assert.match(page, /apiPatch<AppSettingsData>\("\/api\/admin\/app-settings", \{ maintenanceEnabled: next \}\)/)
+  // O "Salvar configurações" não manda a manutenção: uma aba aberta antes da
+  // mudança desfaria a manutenção sem a confirmação (a rota mantém a atual).
+  const save = page.slice(page.indexOf("const handleSave = async"), page.indexOf("if (!response.ok)", page.indexOf("const handleSave = async")))
+  assert.ok(save.includes("maintenanceMessage: settings.maintenanceMessage"), "o Salvar continua mandando a mensagem")
+  assert.doesNotMatch(save, /maintenanceEnabled/)
+  const route = read("../../app/api/admin/app-settings/route.ts")
+  assert.match(route, /parsed\.data\.maintenanceEnabled \?\? existing\?\.maintenance_enabled/)
 })

@@ -184,7 +184,6 @@ export default function AdminConfiguracoesPage() {
         logoUrl: settings.logoUrl,
         faviconUrl: settings.faviconUrl,
         pwaIconUrl: settings.pwaIconUrl,
-        maintenanceEnabled: settings.maintenanceEnabled,
         maintenanceMessage: settings.maintenanceMessage,
       }
     )

@@ -139,4 +139,8 @@ test("Programar datas: nomes do regulamento e aplicar às outras categorias (6.4
   assert.match(page, /Aplicar as mesmas datas à rodada de/)
   assert.match(page, /applyToOthers/)
   assert.match(page, /Ficam de fora:/)
+  // Todas as outras de fora: o app avisa mesmo sem a opção de aplicar.
+  assert.match(page, /Nenhuma outra categoria pode receber as mesmas datas de \$?\{sameDates\.when\}/)
+  assert.match(page, /sameDates && sameDates\.skipped\.length > 0 \?/)
+  assert.doesNotMatch(page, /sameDates\.names\.length > 0 && sameDates\.skipped\.length > 0/)
 })
