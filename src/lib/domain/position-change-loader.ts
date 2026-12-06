@@ -5,7 +5,7 @@ import { accessFromCreatedEvent, buildMonthEvents, licenseReturnFromCreatedEvent
 import { explainPositionChange, type MonthGame, type PositionChange } from "@/lib/domain/position-change"
 import { monthPeriodLines } from "@/lib/domain/position-log"
 import { loadPositionLog } from "@/lib/domain/position-log-loader"
-import { maxPositionsUp } from "@/lib/domain/ranking"
+import { CATEGORY_RULES_SELECT, categoryChallengeRange } from "@/lib/domain/category-rules"
 import { resolveChallengeMonthValue } from "@/lib/domain/walkover-penalty"
 import type { WalkoverPenaltyReason } from "@/lib/domain/walkover-rules"
 import {
@@ -158,6 +158,10 @@ export async function loadPositionChanges(input: {
   const userById = new Map(users.map((user) => [user.id, user]))
   const nameOf = (userId: number) => playerFullName(userById.get(userId), userId)
   const log = input.withLog ? await loadPositionLog(input.rankingId, input.userId) : null
+  // Alcance da categoria (6.3): o texto "desafiou mais de N acima" usa o de hoje.
+  const range = categoryChallengeRange(
+    await db.rankings.findUnique({ where: { id: input.rankingId }, select: CATEGORY_RULES_SELECT })
+  )
 
   for (const month of months) {
     // Mês sem ranking gravado (recesso, sem rodada): nada aparece (spec).
@@ -172,7 +176,7 @@ export async function loadPositionChanges(input: {
               penaltyReasons: input.penaltyReasonsByMonth.get(month) ?? [],
               month,
               lastPosition: lastPositionByMonth.get(month) ?? 0,
-              maxPositionsUp: maxPositionsUp(),
+              maxPositionsUp: range,
               ...(log
                 ? {
                     logged: monthPeriodLines({

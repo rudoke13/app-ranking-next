@@ -13,7 +13,7 @@ import {
 } from "@/lib/domain/challenges"
 import { appMonthOf } from "@/lib/app-month"
 import { challengesInPeriod } from "@/lib/domain/challenge-month"
-import { getAccessThreshold, maxPositionsUp } from "@/lib/domain/ranking"
+import { CATEGORY_RULES_SELECT, categoryAccessFrom, categoryChallengeRange } from "@/lib/domain/category-rules"
 import { db } from "@/lib/db"
 import { canManageRanking } from "@/lib/domain/collaborator-access"
 import { isMonthSaved } from "@/lib/domain/round-actions"
@@ -230,6 +230,7 @@ export async function GET(
         description: true,
         is_active: true,
         only_for_enrolled_players: true,
+        ...CATEGORY_RULES_SELECT,
       },
     }),
     Number.isFinite(userId)
@@ -825,7 +826,7 @@ export async function GET(
   activePlayers.sort(sortByPosition)
   suspendedPlayers.sort(sortByPosition)
 
-  const baseAccessThreshold = getAccessThreshold(ranking.slug)
+  const baseAccessThreshold = categoryAccessFrom(ranking)
   const accessThreshold = baseAccessThreshold
     ? Math.min(baseAccessThreshold, memberships.length)
     : null
@@ -868,7 +869,7 @@ export async function GET(
         .filter((option) => option.estimated)
         .map((option) => option.value),
       accessThreshold,
-      maxPositionsUp: maxPositionsUp(),
+      maxPositionsUp: categoryChallengeRange(ranking),
       challengeWindow: windowState
         ? {
             phase: windowState.phase,

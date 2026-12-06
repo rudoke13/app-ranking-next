@@ -14,7 +14,8 @@ import {
   type BlueRound,
 } from "@/lib/domain/blue-point-rule"
 import { licenseReturnChallengeIds } from "@/lib/domain/license-return"
-import { getAccessThreshold, rankingConfig } from "@/lib/domain/ranking"
+import { CATEGORY_RULES_SELECT, categoryAccessFrom, categoryChallengeRange } from "@/lib/domain/category-rules"
+import { rankingConfig } from "@/lib/domain/ranking"
 
 const toMonthStart = (value: string) => new Date(`${value}-01T00:00:00`)
 
@@ -271,7 +272,7 @@ export async function evaluateBluePointAfterRound({
       },
       orderBy: [{ position: "asc" }, { user_id: "asc" }],
     }),
-    db.rankings.findUnique({ where: { id: rankingId }, select: { id: true, slug: true } }),
+    db.rankings.findUnique({ where: { id: rankingId }, select: { id: true, slug: true, ...CATEGORY_RULES_SELECT } }),
     db.ranking_snapshots.findMany({
       where: { ranking_id: rankingId, round_month: monthKey, snapshot_type: "start" },
       select: { user_id: true, position: true },
@@ -313,8 +314,8 @@ export async function evaluateBluePointAfterRound({
     startPositions,
     busy,
     accessUsers: new Set(members.filter((member) => member.is_access_challenge).map((member) => member.user_id)),
-    accessFrom: getAccessThreshold(ranking.slug) ?? null,
-    maxUp: rankingConfig.maxPositionsUp,
+    accessFrom: categoryAccessFrom(ranking),
+    maxUp: categoryChallengeRange(ranking),
   })
 
   const streaks = blueStreaks(

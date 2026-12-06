@@ -3,31 +3,13 @@ import { monthKeyFromValue } from "@/lib/date"
 import { db } from "@/lib/db"
 import { buildStartOrder } from "@/lib/domain/month-ranking"
 
+// Alcance do desafio e acesso por categoria: colunas de `rankings`
+// (category-rules.ts, spec 2026-12-04-blocos-6-7, 6.3).
 export const rankingConfig = {
-  maxPositionsUp: 10,
   inactiveMonths: [] as number[],
-  accessEntryRules: {
-    "ranking-masculino": 30,
-    "ranking-feminino": 10,
-    "ranking-master-45": 20,
-  },
   bluePointPolicy: {
     consecutiveChallengesThreshold: 2,
-    rangeLimit: 10,
   },
-}
-
-export function getAccessThreshold(slug?: string | null) {
-  if (!slug) return null
-  const value =
-    rankingConfig.accessEntryRules[
-      slug as keyof typeof rankingConfig.accessEntryRules
-    ]
-  return value === undefined ? null : Number(value)
-}
-
-export function maxPositionsUp() {
-  return rankingConfig.maxPositionsUp
 }
 
 // Mês (dia 1, meia-noite UTC, como round_month) em que cai o instante, no

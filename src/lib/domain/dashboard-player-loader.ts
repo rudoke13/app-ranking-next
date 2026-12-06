@@ -38,7 +38,7 @@ import {
   type ChallengeRecord,
   type HistorySituation,
 } from "@/lib/domain/player-history-loader"
-import { getAccessThreshold, maxPositionsUp } from "@/lib/domain/ranking"
+import { categoryAccessFrom, categoryChallengeRange, type CategoryRules } from "@/lib/domain/category-rules"
 import { rankingUpdatedAtQuery } from "@/lib/domain/ranking-updated-at"
 import { openPeriodBlock } from "@/lib/domain/position-log"
 import { loadPositionLog } from "@/lib/domain/position-log-loader"
@@ -106,7 +106,7 @@ const monthValueOf = (date: Date) =>
 
 export async function loadDashboardPlayer(input: {
   rankingId: number
-  rankingSlug: string
+  rankingRules: Pick<CategoryRules, "challenge_range" | "has_access_challenge" | "access_from_position">
   userId: number
   isAdmin: boolean
   now: Date
@@ -258,7 +258,7 @@ export async function loadDashboardPlayer(input: {
   const blueCanChallengeInOpen =
     effectiveBlue(viewer) && Boolean(viewer.is_blue_point) && !isBluePhaseOpen && !usedBlueWindow.has(userId)
   const busy = new Set(monthChallenges.flatMap((row) => [row.challenger_id, row.challenged_id]))
-  const baseThreshold = getAccessThreshold(input.rankingSlug)
+  const baseThreshold = categoryAccessFrom(input.rankingRules)
   const accessThreshold = baseThreshold ? Math.min(baseThreshold, memberships.length) : null
 
   const viewerState: ChallengeViewer = {
@@ -278,7 +278,7 @@ export async function loadDashboardPlayer(input: {
     isSuspended: Boolean(membership.is_suspended),
     hasChallenge: busy.has(membership.user_id),
   }))
-  const rules: ChallengeRules = { phase, maxUp: maxPositionsUp(), accessThreshold }
+  const rules: ChallengeRules = { phase, maxUp: categoryChallengeRange(input.rankingRules), accessThreshold }
   const challengeable = challengeableNow(viewerState, targets, rules)
   const candidateIds = challengeable.map((target) => target.userId)
 

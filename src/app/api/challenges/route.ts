@@ -15,7 +15,8 @@ import { findOpenRound, roundLabelsFor } from "@/lib/domain/round-lifecycle"
 import { challengeOrderProblem, manualChallengeWarnings } from "@/lib/domain/manual-challenge"
 import { ensureRoundsOpened } from "@/lib/domain/round-auto-open"
 import { notifyChallengeReceived } from "@/lib/domain/notifications"
-import { maxPositionsUp, ensureBaselineSnapshot, getAccessThreshold } from "@/lib/domain/ranking"
+import { ensureBaselineSnapshot } from "@/lib/domain/ranking"
+import { categoryAccessFrom, categoryChallengeRange } from "@/lib/domain/category-rules"
 import { monthKeyFromValue, shiftMonthValue } from "@/lib/date"
 import { accessApplies } from "@/lib/domain/access-rules"
 import { canSeeParticipantPhone } from "@/lib/domain/challenge-phone"
@@ -789,7 +790,7 @@ const handleCreateChallenge = async (request: Request) => {
   // Acesso marcado em categoria sem regra de acesso (Feminino B) não vale.
   const challengerHasAccess = accessApplies({
     isAccessChallenge: Boolean(challengerMembership.is_access_challenge),
-    accessThreshold: getAccessThreshold(ranking.slug),
+    accessThreshold: categoryAccessFrom(ranking),
   })
 
   const now = new Date()
@@ -941,7 +942,7 @@ const handleCreateChallenge = async (request: Request) => {
         )
       }
 
-      const accessLimit = getAccessThreshold(ranking.slug)
+      const accessLimit = categoryAccessFrom(ranking)
       if (accessLimit) {
         const totalMembers = await db.ranking_memberships.count({
           where: { ranking_id: rankingId },
@@ -976,11 +977,11 @@ const handleCreateChallenge = async (request: Request) => {
       challengedPosition > 0
     ) {
       const difference = challengerPosition - challengedPosition
-      if (difference > maxPositionsUp()) {
+      if (difference > categoryChallengeRange(ranking)) {
         return NextResponse.json(
           {
             ok: false,
-            message: `Você só pode desafiar até ${maxPositionsUp()} posições acima.`,
+            message: `Você só pode desafiar até ${categoryChallengeRange(ranking)} posições acima.`,
           },
           { status: 422 }
         )
@@ -1086,7 +1087,7 @@ const handleCreateChallenge = async (request: Request) => {
 
   // Desafio manual (6.5): o admin cria fora da regra, com aviso e motivo.
   const adminWindow = isAdmin ? await resolveChallengeWindows(rankingId, now) : null
-  const accessLimit = isAdmin && challengerHasAccess ? getAccessThreshold(ranking.slug) : null
+  const accessLimit = isAdmin && challengerHasAccess ? categoryAccessFrom(ranking) : null
   const accessFrom = accessLimit
     ? Math.min(accessLimit, await db.ranking_memberships.count({ where: { ranking_id: rankingId } }))
     : null
@@ -1094,7 +1095,7 @@ const handleCreateChallenge = async (request: Request) => {
     ? manualChallengeWarnings({
         challengerPosition: challengerMembership.position,
         challengedPosition: challengedMembership.position,
-        maxUp: maxPositionsUp(),
+        maxUp: categoryChallengeRange(ranking),
         challengerHasAccess,
         accessFrom,
         challengerBlue: Boolean(challengerMembership.is_blue_point),

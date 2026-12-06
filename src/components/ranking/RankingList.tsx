@@ -115,6 +115,7 @@ type RankingItem = {
   description?: string | null
   activePlayers: number
   isUserMember?: boolean
+  inCloseAll?: boolean
 }
 
 type PlayerSummary = {
@@ -1612,7 +1613,10 @@ export default function RankingList() {
       const text = includeAll
         ? closeAllConfirm({
             month,
-            names: closeAllTargets(rankings, playersData.ranking.id).map((item) => item.name),
+            names: closeAllTargets(
+              rankings.map((item) => ({ ...item, in_close_all: Boolean(item.inCloseAll) })),
+              playersData.ranking.id
+            ).map((item) => item.name),
           })
         : closeConfirm({
             roundLabel: playersData.roundLabels?.[month] ?? formatMonthYearPt(month),

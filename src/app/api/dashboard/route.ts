@@ -458,7 +458,7 @@ export async function GET(request: Request) {
       ranking_id: true,
       position: true,
       rankings: {
-        select: { id: true, name: true, slug: true },
+        select: { id: true, name: true, slug: true, challenge_range: true, has_access_challenge: true, access_from_position: true },
       },
     },
     orderBy: { ranking_id: "asc" },
@@ -479,7 +479,7 @@ export async function GET(request: Request) {
   const player = membership
     ? await loadDashboardPlayer({
         rankingId: membership.ranking_id,
-        rankingSlug: membership.rankings.slug,
+        rankingRules: membership.rankings,
         userId,
         isAdmin,
         now,

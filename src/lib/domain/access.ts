@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient } from "@prisma/client"
 
 import { db } from "@/lib/db"
 import { accessChangeBlockReason, grantsAccessOnJoin } from "@/lib/domain/access-rules"
-import { getAccessThreshold } from "@/lib/domain/ranking"
+import { CATEGORY_RULES_SELECT, categoryAccessFrom } from "@/lib/domain/category-rules"
 
 type Client = Prisma.TransactionClient | PrismaClient
 
@@ -35,10 +35,10 @@ export async function accessOnJoin(
 ) {
   const ranking = await client.rankings.findUnique({
     where: { id: rankingId },
-    select: { slug: true },
+    select: CATEGORY_RULES_SELECT,
   })
   return grantsAccessOnJoin({
-    accessThreshold: getAccessThreshold(ranking?.slug) ?? null,
+    accessThreshold: categoryAccessFrom(ranking),
     lastGameAt: await lastGameInRanking(rankingId, userId, client),
     now,
   })

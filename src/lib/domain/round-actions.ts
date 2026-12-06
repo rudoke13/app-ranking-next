@@ -12,9 +12,11 @@ import { withoutManualChanges } from "@/lib/domain/blue-point-rule"
 import { restoreRoundBluePoints } from "@/lib/domain/blue-point-record"
 import { roundAutoWalkoverIds, undoAutoWalkoverData } from "@/lib/domain/auto-walkover"
 import {
-  rankingConfig,
-  getAccessThreshold,
-} from "@/lib/domain/ranking"
+  CATEGORY_RULES_SELECT,
+  DEFAULT_CHALLENGE_RANGE,
+  categoryAccessFrom,
+  categoryChallengeRange,
+} from "@/lib/domain/category-rules"
 import { diffPositions, logAction, readPositions } from "@/lib/domain/admin-log"
 import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import {
@@ -199,7 +201,7 @@ const loadMonthCalculation = async (rankingId: number, referenceMonth: string) =
 
   const ranking = await db.rankings.findUnique({
     where: { id: rankingId },
-    select: { id: true, slug: true, name: true },
+    select: { id: true, slug: true, name: true, ...CATEGORY_RULES_SELECT },
   })
   if (!ranking) {
     throw new MonthFlowError("Ranking não encontrado.")
@@ -277,7 +279,7 @@ const loadMonthCalculation = async (rankingId: number, referenceMonth: string) =
       memberships.map((member) => [member.user_id, member.is_access_challenge])
     ),
     accessByChallenge,
-    accessLimit: getAccessThreshold(ranking.slug) ?? null,
+    accessLimit: categoryAccessFrom(ranking),
     adminCreatedIds,
     licenseReturnIds,
   })
@@ -313,7 +315,7 @@ const loadMonthCalculation = async (rankingId: number, referenceMonth: string) =
     members,
     events,
     penalizedUserIds: penalties.map((penalty) => penalty.userId),
-    maxPositionsUp: rankingConfig.maxPositionsUp,
+    maxPositionsUp: categoryChallengeRange(ranking),
     names: new Map(memberships.map((member) => [member.user_id, nameOf(member.user_id)])),
   })
 
@@ -576,7 +578,8 @@ export async function restoreMonth(rankingId: number, referenceMonth: string, ac
     })),
     events: [],
     penalizedUserIds: [],
-    maxPositionsUp: rankingConfig.maxPositionsUp,
+    // Sem jogos, o alcance não muda nada: só volta a lista do início.
+    maxPositionsUp: DEFAULT_CHALLENGE_RANGE,
   })
 
   await db.$transaction(async (tx) => {
@@ -636,7 +639,7 @@ export async function restoreMonth(rankingId: number, referenceMonth: string, ac
 
 const rolloverTargetIds = async (rankingId: number, includeAll?: boolean) => {
   if (!includeAll) return [rankingId]
-  const rankings = await db.rankings.findMany({ select: { id: true, slug: true } })
+  const rankings = await db.rankings.findMany({ select: { id: true, in_close_all: true } })
   const targets = closeAllTargets(rankings, rankingId).map((item) => item.id)
   return targets.length ? targets : [rankingId]
 }

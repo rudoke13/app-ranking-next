@@ -326,10 +326,10 @@ test("editar datas: estender e empurrar as seguintes", () => {
 
 test("Fechar todas: a categoria atual e as 3 marcadas, sem repetir; Feminino B fica de fora", () => {
   const rankings = [
-    { id: 1, slug: "ranking-masculino", name: "Masculino Geral" },
-    { id: 2, slug: "ranking-feminino", name: "Feminino A" },
-    { id: 3, slug: "ranking-master-45", name: "Master 45+" },
-    { id: 4, slug: "ranking-feminino-geral-b", name: "Feminino B" },
+    { id: 1, in_close_all: true, name: "Masculino Geral" },
+    { id: 2, in_close_all: true, name: "Feminino A" },
+    { id: 3, in_close_all: true, name: "Master 45+" },
+    { id: 4, in_close_all: false, name: "Feminino B" },
   ]
   assert.deepEqual(closeAllTargets(rankings, 2).map((item) => item.name), ["Feminino A", "Masculino Geral", "Master 45+"])
   assert.deepEqual(closeAllTargets(rankings, 4).map((item) => item.name), ["Feminino B", "Masculino Geral", "Feminino A", "Master 45+"])

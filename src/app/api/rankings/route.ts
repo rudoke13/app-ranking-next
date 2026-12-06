@@ -26,6 +26,8 @@ type RankingPayloadItem = {
   description: string | null
   activePlayers: number
   isUserMember: boolean
+  // Entra no "Fechar todas" (6.3): o Ranking monta a confirmação com isto.
+  inCloseAll: boolean
 }
 
 type RankingsCacheEntry = {
@@ -132,6 +134,7 @@ export async function GET(request: Request) {
           slug: true,
           description: true,
           only_for_enrolled_players: true,
+          in_close_all: true,
         },
         orderBy: { name: "asc" },
       }),
@@ -180,6 +183,7 @@ export async function GET(request: Request) {
       description: ranking.description,
       activePlayers: countMap.get(ranking.id) ?? 0,
       isUserMember: memberSet.has(ranking.id),
+      inCloseAll: ranking.in_close_all,
     }))
   }
 
