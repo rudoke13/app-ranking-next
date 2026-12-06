@@ -72,12 +72,14 @@ test("as contas de W.O. leem o atestado (forma)", () => {
 
 test("Desafios: o atestado aparece no jogo e o admin marca (forma)", () => {
   const list = read("../../app/api/challenges/route.ts")
-  assert.match(list, /challengerWalkoverJustified: Boolean\(challenge\.challenger_walkover_justified\)/)
-  assert.match(list, /challengedWalkoverJustified: Boolean\(challenge\.challenged_walkover_justified\)/)
+  // Atestado é dado de saúde: só a equipe vê (pedido do usuário, 06/12).
+  assert.match(list, /challengerWalkoverJustified: viewerIsStaff && Boolean\(challenge\.challenger_walkover_justified\)/)
+  assert.match(list, /challengedWalkoverJustified: viewerIsStaff && Boolean\(challenge\.challenged_walkover_justified\)/)
   const card = read("../../components/challenges/ChallengeCard.tsx")
   for (const text of ["W.O. justificado", "Atestado de ", "Tirar atestado", "/walkover-justified"]) {
     assert.ok(card.includes(text), `falta "${text}"`)
   }
+  assert.match(card, /\{isAdmin && justifiedNames\.length \? \(/)
 })
 
 test("histórico: atestado marcado e retirado", () => {

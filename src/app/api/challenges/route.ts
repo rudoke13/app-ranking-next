@@ -651,8 +651,9 @@ export async function GET(request: Request) {
       challengerWalkover: Boolean(challenge.challenger_walkover),
       challengedWalkover: Boolean(challenge.challenged_walkover),
       // W.O. justificado (atestado, 6.9).
-      challengerWalkoverJustified: Boolean(challenge.challenger_walkover_justified),
-      challengedWalkoverJustified: Boolean(challenge.challenged_walkover_justified),
+      // Atestado é dado de saúde: só a equipe vê (o jogador vê só o W.O.).
+      challengerWalkoverJustified: viewerIsStaff && Boolean(challenge.challenger_walkover_justified),
+      challengedWalkoverJustified: viewerIsStaff && Boolean(challenge.challenged_walkover_justified),
       challengerRetired: Boolean(challenge.challenger_retired),
       challengedRetired: Boolean(challenge.challenged_retired),
       challenger: {
