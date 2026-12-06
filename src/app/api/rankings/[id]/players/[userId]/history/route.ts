@@ -492,7 +492,9 @@ export async function GET(
         avatarUrl: targetMembership.users.avatarUrl ?? null,
       },
       bluePoint,
-      walkoverPenalty,
+      // A contagem deixa de fora o W.O. com atestado (dado de saúde): só o
+      // próprio jogador e a equipe da categoria recebem.
+      walkoverPenalty: viewerId === targetUserId || canManage ? walkoverPenalty : null,
       months: monthsPayload,
     },
   })

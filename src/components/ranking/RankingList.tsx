@@ -1754,7 +1754,9 @@ export default function RankingList() {
       return
     }
     setAdminActionSuccess(response.data.message)
-    await refreshPlayers(playersData.ranking.id, nextRound.referenceMonth, { bypassCache: true })
+    // Como no Fechar: solta o mês que ficou preso e mostra a rodada aberta.
+    setAdminMonth("")
+    await refreshPlayers(playersData.ranking.id, "", { bypassCache: true })
     setAdminActionLoading(null)
   }, [dialog, nextRound, playersData, refreshPlayers])
 

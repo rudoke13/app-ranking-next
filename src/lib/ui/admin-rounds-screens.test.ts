@@ -155,3 +155,15 @@ test("Ranking: Abrir agora na próxima rodada programada (forma)", () => {
   assert.ok(list.includes("As datas não mudam"), "o aviso diz que as datas não mudam")
   assert.match(list, /adminActionLoading === "open"/)
 })
+
+// Revisão (06/12/2026): depois de "Fechar rodada", a tela fica presa no mês que
+// fechou. Ao abrir a próxima, a tela tem de soltar esse mês e mostrar a rodada
+// aberta; senão volta para a fechada quando a fase muda.
+test("Ranking: Abrir agora solta o mês fechado e mostra a rodada aberta", () => {
+  const list = readFileSync(new URL("../../components/ranking/RankingList.tsx", import.meta.url), "utf8")
+  const start = list.indexOf("const handleOpenRoundNow")
+  const body = list.slice(start, list.indexOf("const categoryCards", start))
+  assert.match(body, /setAdminMonth\(""\)/)
+  assert.match(body, /refreshPlayers\(playersData\.ranking\.id, "", \{ bypassCache: true \}\)/)
+  assert.doesNotMatch(body, /refreshPlayers\(playersData\.ranking\.id, nextRound\.referenceMonth/)
+})

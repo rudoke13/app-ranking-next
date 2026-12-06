@@ -867,7 +867,7 @@ function ChallengeCardComponent({
           {challenge.autoWalkover ? (
             <p className="text-xs text-muted-foreground">Sem resultado no fechamento da rodada.</p>
           ) : null}
-          {isAdmin && justifiedNames.length ? (
+          {justifiedNames.length ? (
             <p className="text-xs text-muted-foreground">
               W.O. justificado (atestado): {justifiedNames.join(" e ")}. Não conta para a penalidade.
             </p>

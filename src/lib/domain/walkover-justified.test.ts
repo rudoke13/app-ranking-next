@@ -79,7 +79,10 @@ test("Desafios: o atestado aparece no jogo e o admin marca (forma)", () => {
   for (const text of ["W.O. justificado", "Atestado de ", "Tirar atestado", "/walkover-justified"]) {
     assert.ok(card.includes(text), `falta "${text}"`)
   }
-  assert.match(card, /\{isAdmin && justifiedNames\.length \? \(/)
+  // Colaborador também é equipe: o card mostra o que a API mandar (a API já
+  // manda falso para o jogador).
+  assert.match(card, /\{justifiedNames\.length \? \(/)
+  assert.doesNotMatch(card, /isAdmin && justifiedNames/)
 })
 
 test("histórico: atestado marcado e retirado", () => {
@@ -129,4 +132,13 @@ test("Salvar guarda quem perdeu posições; o Perfil lê de lá (forma)", () => 
   assert.match(penalty, /action: "month_saved"/)
   assert.match(penalty, /savedPenaltyReasons\(/)
   assert.match(penalty, /monthPenaltyReasons\(/)
+})
+
+// Revisão (06/12/2026): a contagem de W.O. do mês deixa de fora o W.O. com
+// atestado. Vista junto com os jogos, ela entrega o atestado de outro jogador.
+// Só o próprio jogador e a equipe da categoria recebem essa parte.
+test("histórico pela API: a contagem de W.O. só vai para o próprio jogador e a equipe", () => {
+  const route = read("../../app/api/rankings/[id]/players/[userId]/history/route.ts")
+  assert.match(route, /walkoverPenalty: viewerId === targetUserId \|\| canManage \? walkoverPenalty : null,/)
+  assert.doesNotMatch(route, /^\s*walkoverPenalty,\s*$/m)
 })
