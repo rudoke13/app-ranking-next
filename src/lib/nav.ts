@@ -24,6 +24,9 @@ export type NavItem = {
   icon: LucideIcon
   // Acende só na página exata (o Painel é /admin, prefixo de todo o admin).
   exact?: boolean
+  // false: não pré-carrega. Painel e Mais mostram pendências; uma cópia
+  // pré-carregada ficava até 5 minutos sem o que já foi resolvido.
+  prefetch?: boolean
   activePaths?: string[]
 }
 
@@ -94,7 +97,7 @@ export function staffMoreLinks(role: Role): MoreLink[] {
 }
 
 const staffNavItems: NavItem[] = [
-  { label: "Painel", href: "/admin", icon: LayoutDashboard, exact: true },
+  { label: "Painel", href: "/admin", icon: LayoutDashboard, exact: true, prefetch: false },
   { label: "Ranking", href: "/ranking", icon: Trophy },
   { label: "Desafios", href: "/desafios", icon: Swords },
   { label: "Rodadas", href: "/admin/rodadas", icon: CalendarDays },
@@ -103,6 +106,7 @@ const staffNavItems: NavItem[] = [
     label: "Mais",
     href: "/admin/mais",
     icon: Menu,
+    prefetch: false,
     activePaths: [...moreLinks.map((link) => link.href), "/admin/rankings"],
   },
 ]

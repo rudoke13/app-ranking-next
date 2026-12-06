@@ -64,7 +64,7 @@ export default function AppHeader({
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           href={homePathFor(role)}
-          prefetch
+          prefetch={!isStaffRole(role)}
           className="flex min-w-0 items-center gap-2 text-base font-semibold tracking-tight text-primary sm:gap-3 sm:text-lg"
         >
           <UserAvatar

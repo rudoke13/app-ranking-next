@@ -34,6 +34,17 @@ test("menu da equipe: Painel, Ranking, Desafios, Rodadas, Usuários, Mais", () =
   }
 })
 
+// Revisão (06/12/2026): o Painel e o Mais mostram pendências; guardados por um
+// pré-carregamento, ficavam até 5 minutos sem o que já foi resolvido.
+test("menu da equipe: Painel e Mais sempre carregam na hora (sem pré-carregar)", () => {
+  const items = getNavItems("admin")
+  assert.deepEqual(
+    items.filter((item) => item.prefetch === false).map((item) => item.label),
+    ["Painel", "Mais"]
+  )
+  assert.ok(getNavItems("player").every((item) => item.prefetch !== false))
+})
+
 test("menu da equipe: cada página acende um item só", () => {
   const items = getNavItems("admin")
   const activeOn = (pathname: string) =>

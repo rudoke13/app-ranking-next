@@ -50,6 +50,10 @@ test("Mais e Minha conta existem; a conta tem os dados e a senha (forma)", () =>
 test("topo: o logo leva à página inicial do papel; a equipe abre Minha conta pelo nome (forma)", () => {
   const header = source("../../components/app/AppHeader.tsx")
   assert.match(header, /href=\{homePathFor\(role\)\}/)
+  // O logo da equipe leva ao Painel: sem pré-carregar (pendências na hora).
+  assert.match(header, /prefetch=\{!isStaffRole\(role\)\}/)
+  const bottom = source("../../components/app/BottomNav.tsx")
+  assert.match(bottom, /prefetch=\{item\.prefetch \?\? true\}/)
   assert.match(header, /href="\/admin\/conta"/)
 })
 
