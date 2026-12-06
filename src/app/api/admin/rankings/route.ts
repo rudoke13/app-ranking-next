@@ -60,6 +60,10 @@ export async function GET() {
       description: ranking.description,
       isActive: ranking.is_active,
       onlyForEnrolledPlayers: ranking.only_for_enrolled_players,
+      challengeRange: ranking.challenge_range,
+      hasAccessChallenge: ranking.has_access_challenge,
+      accessFromPosition: ranking.access_from_position,
+      inCloseAll: ranking.in_close_all,
       activePlayers: countMap.get(ranking.id) ?? 0,
     })),
   })
@@ -115,6 +119,10 @@ export async function POST(request: Request) {
       description: ranking.description,
       isActive: ranking.is_active,
       onlyForEnrolledPlayers: ranking.only_for_enrolled_players,
+      challengeRange: ranking.challenge_range,
+      hasAccessChallenge: ranking.has_access_challenge,
+      accessFromPosition: ranking.access_from_position,
+      inCloseAll: ranking.in_close_all,
       activePlayers: 0,
     },
   })

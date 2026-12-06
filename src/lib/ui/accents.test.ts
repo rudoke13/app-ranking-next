@@ -36,6 +36,7 @@ const FORBIDDEN = [
   "adversario",
   "Icone",
   "Previa ",
+  "\"Publica\"",
 ]
 
 const files = (path: string): string[] => {

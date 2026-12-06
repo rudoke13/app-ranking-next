@@ -32,6 +32,19 @@ type RankingItem = {
   isActive: boolean
   onlyForEnrolledPlayers: boolean
   activePlayers: number
+  // Regras da categoria (6.3).
+  challengeRange: number
+  hasAccessChallenge: boolean
+  accessFromPosition: number | null
+  inCloseAll: boolean
+}
+
+type RulesDraft = {
+  id: number
+  challengeRange: string
+  hasAccess: boolean
+  accessFrom: string
+  inCloseAll: boolean
 }
 
 type PresignResponse = {
@@ -100,6 +113,8 @@ export default function AdminConfiguracoesPage() {
   const [createDescription, setCreateDescription] = useState("")
   const [creating, setCreating] = useState(false)
   const [editingRankingId, setEditingRankingId] = useState<number | null>(null)
+  const [rulesEditing, setRulesEditing] = useState<RulesDraft | null>(null)
+  const [rulesSaving, setRulesSaving] = useState(false)
   const [editName, setEditName] = useState("")
   const [editDescription, setEditDescription] = useState("")
   const [editingRanking, setEditingRanking] = useState(false)
@@ -437,6 +452,146 @@ export default function AdminConfiguracoesPage() {
     handleCancelEditRanking()
   }
 
+  // Regras da categoria (6.3): valem para os próximos desafios e para o
+  // próximo Salvar da rodada.
+  const handleSaveRules = async () => {
+    if (!rulesEditing) return
+    const range = Number(rulesEditing.challengeRange)
+    const accessFrom = rulesEditing.accessFrom.trim() ? Number(rulesEditing.accessFrom) : null
+    if (!Number.isInteger(range) || range < 1 || range > 50) {
+      setError("Alcance do desafio: de 1 a 50 posições.")
+      return
+    }
+    if (accessFrom !== null && (!Number.isInteger(accessFrom) || accessFrom < 1 || accessFrom > 999)) {
+      setError("Posição do acesso inválida.")
+      return
+    }
+    if (rulesEditing.hasAccess && accessFrom === null) {
+      setError("Informe a posição do acesso.")
+      return
+    }
+    setRulesSaving(true)
+    setError(null)
+    setSuccess(null)
+    const response = await apiPatch<RankingItem>(`/api/admin/rankings/${rulesEditing.id}`, {
+      challengeRange: range,
+      hasAccessChallenge: rulesEditing.hasAccess,
+      accessFromPosition: accessFrom,
+      inCloseAll: rulesEditing.inCloseAll,
+    })
+    setRulesSaving(false)
+    if (!response.ok) {
+      setError(response.message)
+      return
+    }
+    const id = rulesEditing.id
+    setRankings((current) =>
+      current.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              challengeRange: response.data.challengeRange,
+              hasAccessChallenge: response.data.hasAccessChallenge,
+              accessFromPosition: response.data.accessFromPosition,
+              inCloseAll: response.data.inCloseAll,
+            }
+          : item
+      )
+    )
+    setSuccess("Regras da categoria salvas.")
+    setRulesEditing(null)
+  }
+
+  const renderRules = (ranking: RankingItem) => {
+    const draft = rulesEditing?.id === ranking.id ? rulesEditing : null
+    if (!draft) {
+      return (
+        <div className="space-y-1 rounded-md border bg-background/60 p-3 text-xs text-muted-foreground">
+          <p className="font-medium text-foreground">Regras da categoria</p>
+          <p>Alcance do desafio: até {ranking.challengeRange} posições acima</p>
+          <p>
+            Desafio de acesso:{" "}
+            {ranking.hasAccessChallenge && ranking.accessFromPosition
+              ? `sim, a partir da posição ${ranking.accessFromPosition}`
+              : "não"}
+          </p>
+          <p>Entra no “Fechar todas”: {ranking.inCloseAll ? "sim" : "não"}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-1"
+            onClick={() =>
+              setRulesEditing({
+                id: ranking.id,
+                challengeRange: String(ranking.challengeRange),
+                hasAccess: ranking.hasAccessChallenge,
+                accessFrom: ranking.accessFromPosition ? String(ranking.accessFromPosition) : "",
+                inCloseAll: ranking.inCloseAll,
+              })
+            }
+            disabled={Boolean(rulesEditing) || rulesSaving}
+          >
+            Editar regras
+          </Button>
+        </div>
+      )
+    }
+    const update = (patch: Partial<RulesDraft>) =>
+      setRulesEditing((current) => (current ? { ...current, ...patch } : current))
+    return (
+      <div className="space-y-3 rounded-md border bg-background/60 p-3 text-xs">
+        <p className="font-medium text-foreground">Regras da categoria</p>
+        <div className="space-y-1">
+          <Label className="text-xs">Alcance do desafio (posições acima)</Label>
+          <Input
+            type="number"
+            min={1}
+            max={50}
+            value={draft.challengeRange}
+            onChange={(event) => update({ challengeRange: event.target.value })}
+          />
+        </div>
+        <label className="flex items-center gap-2 text-foreground">
+          <input
+            type="checkbox"
+            checked={draft.hasAccess}
+            onChange={(event) => update({ hasAccess: event.target.checked })}
+          />
+          Desafio de acesso (quem entra desafia a partir de uma posição)
+        </label>
+        {draft.hasAccess ? (
+          <div className="space-y-1">
+            <Label className="text-xs">Acesso: a partir da posição</Label>
+            <Input
+              type="number"
+              min={1}
+              value={draft.accessFrom}
+              onChange={(event) => update({ accessFrom: event.target.value })}
+            />
+          </div>
+        ) : null}
+        <label className="flex items-center gap-2 text-foreground">
+          <input
+            type="checkbox"
+            checked={draft.inCloseAll}
+            onChange={(event) => update({ inCloseAll: event.target.checked })}
+          />
+          Entra no “Fechar todas”
+        </label>
+        <p className="text-muted-foreground">Vale para os próximos desafios e para o próximo Salvar da rodada.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" onClick={handleSaveRules} disabled={rulesSaving}>
+            {rulesSaving ? "Salvando..." : "Salvar regras"}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setRulesEditing(null)} disabled={rulesSaving}>
+            Cancelar
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   const BrandingUploader = ({
     kind,
   }: {
@@ -710,6 +865,7 @@ export default function AdminConfiguracoesPage() {
                             </p>
                           </>
                         )}
+                        {renderRules(ranking)}
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge
@@ -729,7 +885,7 @@ export default function AdminConfiguracoesPage() {
                         >
                           {ranking.onlyForEnrolledPlayers
                             ? "Somente inscritos"
-                            : "Publica"}
+                            : "Pública"}
                         </Badge>
                         <Button
                           type="button"

@@ -30,6 +30,10 @@ const FIELD_NAMES: Record<string, string> = {
   description: "descrição",
   is_active: "ativa",
   only_for_enrolled_players: "só inscritos",
+  challenge_range: "alcance do desafio",
+  has_access_challenge: "desafio de acesso",
+  access_from_position: "posição do acesso",
+  in_close_all: "Fechar todas",
   // Configurações do app
   app_name: "nome do app",
   logo_url: "logo",
