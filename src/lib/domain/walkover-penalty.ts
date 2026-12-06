@@ -19,6 +19,7 @@ import {
   type WalkoverPenaltyReason,
   type WalkoverPenaltyStatus,
 } from "@/lib/domain/walkover-rules"
+import { monthPenaltyReasons, savedPenaltyReasons } from "@/lib/domain/walkover-justified"
 
 // Regra dos 2 W.O. em rodadas seguidas (regulamento, item 7.8).
 export const WALKOVER_CONSECUTIVE_TRIGGER = 2
@@ -169,7 +170,7 @@ export async function getPlayerWalkoverPenaltyHistory(
   }
 
   const monthKeys = orderedMonths.map((value) => monthKeyFromValue(value))
-  const [challenges, savedRows, roundRows] = await Promise.all([
+  const [challenges, savedRows, roundRows, saveLogs] = await Promise.all([
     db.challenges.findMany({
       where: {
         ranking_id: rankingId,
@@ -207,34 +208,67 @@ export async function getPlayerWalkoverPenaltyHistory(
       },
       select: { reference_month: true },
     }),
+    // O Salvar de cada mês guarda quem perdeu posições (o mais recente vale).
+    db.admin_actions.findMany({
+      where: { action: "month_saved", ranking_id: rankingId, round_month: { in: monthKeys } },
+      select: { round_month: true, details: true },
+      orderBy: { id: "desc" },
+    }),
   ])
   const savedMonths = new Set(savedRows.map((row) => monthValueFromDate(row.round_month)))
   const roundMonths = new Set(roundRows.map((row) => monthValueFromDate(row.reference_month)))
 
+  const summaryMonths = orderedMonths.map((month, index) => ({
+    month,
+    previousRoundMonth: previousRoundMonths[index],
+  }))
   const summary = playerWalkoverSummary({
     userId,
-    months: orderedMonths.map((month, index) => ({
-      month,
-      previousRoundMonth: previousRoundMonths[index],
-    })),
+    months: summaryMonths,
     walkovers: walkoversFromChallenges(challenges),
   })
+  // Salvar antigo, sem a lista de quem perdeu posições: foi antes do atestado
+  // existir, então todo W.O. contou.
+  const countingAll = playerWalkoverSummary({
+    userId,
+    months: summaryMonths,
+    walkovers: walkoversFromChallenges(
+      challenges.map((challenge) => ({
+        ...challenge,
+        challenger_walkover_justified: false,
+        challenged_walkover_justified: false,
+      }))
+    ),
+  })
+  const storedByMonth = new Map<string, ReturnType<typeof savedPenaltyReasons>>()
+  for (const log of saveLogs) {
+    if (!log.round_month) continue
+    const month = monthValueFromDate(log.round_month)
+    if (!storedByMonth.has(month)) storedByMonth.set(month, savedPenaltyReasons(log.details, userId))
+  }
 
   return {
     ...empty,
     consecutive: summary.consecutive,
     yearCount: summary.yearCount,
-    months: summary.months.map((item) => {
+    months: summary.months.map((item, index) => {
+      const monthSaved = savedMonths.has(item.month)
+      const penaltyReasons = monthPenaltyReasons({
+        saved: monthSaved,
+        stored: storedByMonth.get(item.month) ?? null,
+        withJustified: item.penaltyReasons,
+        countingAll: countingAll.months[index]?.penaltyReasons ?? [],
+      })
       const penaltyStatus = walkoverPenaltyStatus({
-        penaltyReasons: item.penaltyReasons,
-        monthSaved: savedMonths.has(item.month),
+        penaltyReasons,
+        monthSaved,
         roundExists: roundMonths.has(item.month),
       })
       return {
         month: { value: item.month, label: formatMonthYearPt(item.month) },
         walkoverCount: item.walkoverCount,
         // Mês sem rodada: o cálculo nunca roda, então não há penalidade.
-        penaltyReasons: penaltyStatus ? item.penaltyReasons : [],
+        penaltyReasons: penaltyStatus ? penaltyReasons : [],
         penaltyStatus,
       }
     }),

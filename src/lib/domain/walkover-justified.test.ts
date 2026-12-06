@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import { describeAdminAction } from "../ui/admin-action-text"
-import { justifiedNotice, justifiedRoundState } from "./walkover-justified"
+import { justifiedNotice, justifiedRoundState, monthPenaltyReasons, savedPenaltyReasons } from "./walkover-justified"
 import { walkoversFromChallenges } from "./walkover-rules"
 
 // W.O. justificado (spec 2026-12-04-blocos-6-7, 6.9): por jogador; não conta
@@ -90,4 +90,41 @@ test("histórico: atestado marcado e retirado", () => {
     describeAdminAction({ ...base, details: { justified: false } } as never).title,
     "Atestado retirado: P5 Envio · desafio #37"
   )
+})
+
+// Revisão final do Envio 3: marcar o atestado depois do Salvar não pode travar o
+// Fechar rodada (o resultado não muda; o registro fica no histórico do admin).
+test("rota do atestado não mexe no updated_at do jogo (forma)", () => {
+  const route = read("../../app/api/challenges/[id]/walkover-justified/route.ts")
+  const update = route.slice(route.indexOf("tx.challenges.update("), route.indexOf("await logAction("))
+  assert.ok(update.length > 0)
+  assert.doesNotMatch(update, /updated_at/)
+})
+
+// Revisão final do Envio 3: a penalidade aplicada num Salvar não é devolvida; o
+// Perfil mostra o que o Salvar aplicou, mesmo com atestado marcado depois.
+test("penalidade guardada no Salvar: lida do registro do Salvar", () => {
+  const details = { month: "2026-11", penalties: [{ userId: 5, reasons: ["consecutive"] }] }
+  assert.deepEqual(savedPenaltyReasons(details, 5), ["consecutive"])
+  assert.deepEqual(savedPenaltyReasons(details, 6), [])
+  assert.deepEqual(savedPenaltyReasons(JSON.stringify(details), 5), ["consecutive"])
+  assert.equal(savedPenaltyReasons({ month: "2026-11", autoWalkovers: [] }, 5), null)
+  assert.equal(savedPenaltyReasons(null, 5), null)
+})
+
+test("penalidade do mês no Perfil: salvo usa o Salvar; sem registro conta todo W.O.; aberto usa o atestado", () => {
+  const base = { stored: null, withJustified: [], countingAll: ["consecutive" as const] }
+  assert.deepEqual(monthPenaltyReasons({ ...base, saved: true, stored: ["year"] }), ["year"])
+  assert.deepEqual(monthPenaltyReasons({ ...base, saved: true, stored: [] }), [])
+  assert.deepEqual(monthPenaltyReasons({ ...base, saved: true }), ["consecutive"])
+  assert.deepEqual(monthPenaltyReasons({ ...base, saved: false }), [])
+})
+
+test("Salvar guarda quem perdeu posições; o Perfil lê de lá (forma)", () => {
+  const actions = read("./round-actions.ts")
+  assert.match(actions, /penalties: calc\.penalties\.map\(\(penalty\) => \(\{ userId: penalty\.userId, reasons: penalty\.reasons \}\)\)/)
+  const penalty = read("./walkover-penalty.ts")
+  assert.match(penalty, /action: "month_saved"/)
+  assert.match(penalty, /savedPenaltyReasons\(/)
+  assert.match(penalty, /monthPenaltyReasons\(/)
 })

@@ -511,7 +511,13 @@ export async function saveMonth(
         actorId,
         rankingId,
         roundMonth: calc.monthKey,
-        details: { month: referenceMonth, autoWalkovers: calc.autoChallenges.map((challenge) => challenge.id) },
+        details: {
+          month: referenceMonth,
+          autoWalkovers: calc.autoChallenges.map((challenge) => challenge.id),
+          // Quem perdeu posições neste Salvar (o Perfil mostra isso mesmo com
+          // atestado marcado depois: a penalidade não é devolvida).
+          penalties: calc.penalties.map((penalty) => ({ userId: penalty.userId, reasons: penalty.reasons })),
+        },
         positions: diffPositions(positionsBefore, await readPositions(tx, [rankingId])),
       })
 

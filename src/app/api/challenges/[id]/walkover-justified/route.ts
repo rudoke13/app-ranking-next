@@ -88,7 +88,8 @@ export async function PATCH(
         ...(side === "challenger"
           ? { challenger_walkover_justified: justified }
           : { challenged_walkover_justified: justified }),
-        updated_at: new Date(),
+        // Sem mexer na data de alteração: o resultado não muda, e jogo "alterado depois do
+        // Salvar" travaria o Fechar rodada. O registro fica no histórico do admin.
       },
     })
     await logAction(tx, {
