@@ -1,3 +1,4 @@
+import { sendDeadlineReminders } from "@/lib/domain/deadline-reminders"
 import { openDueRounds } from "@/lib/domain/round-lifecycle"
 
 // Spec 2026-12-04-rodadas-independentes-design.md (R5): a rodada programada abre
@@ -25,6 +26,12 @@ export async function ensureRoundsOpened(now: Date = new Date()): Promise<void> 
     .catch((error) => {
       // Falha ao abrir não derruba a tela: tenta de novo na próxima conferência.
       console.error("[rodadas] abrir rodadas na data falhou", error)
+    })
+    // Lembrete do prazo (6.9): 3 dias antes do prazo dos jogos.
+    .then(() => sendDeadlineReminders(now))
+    .then(() => undefined)
+    .catch((error) => {
+      console.error("[rodadas] lembrete do prazo falhou", error)
     })
     .finally(() => {
       running = null

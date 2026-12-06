@@ -8,6 +8,7 @@ export type NotificationType =
   | "removal_requested"
   | "removal_approved"
   | "removal_rejected"
+  | "match_deadline_reminder"
 
 const formatPlayerName = (
   first?: string | null,

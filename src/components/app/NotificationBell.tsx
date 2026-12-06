@@ -222,6 +222,7 @@ export default function NotificationBell() {
                       item.type === "challenge_received" &&
                       asNumber(data.challengeId) !== null
                     const isRemovalRequest = item.type === "removal_requested"
+                    const isDeadlineReminder = item.type === "match_deadline_reminder"
                     const whatsappUrl =
                       isChallenge && phone
                         ? buildWhatsAppUrl(
@@ -266,7 +267,7 @@ export default function NotificationBell() {
                                   Combinar no WhatsApp
                                 </a>
                               ) : null}
-                              {isChallenge ? (
+                              {isChallenge || isDeadlineReminder ? (
                                 <Link
                                   href="/desafios"
                                   onClick={() => {
