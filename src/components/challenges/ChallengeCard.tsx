@@ -84,6 +84,9 @@ export type ChallengeItem = {
   challengedTiebreak: number | null
   challengerWalkover: boolean
   challengedWalkover: boolean
+  // W.O. justificado (atestado, 6.9): não conta para a penalidade.
+  challengerWalkoverJustified?: boolean
+  challengedWalkoverJustified?: boolean
   challengerRetired: boolean
   challengedRetired: boolean
   challenger: { id: number; name: string; avatarUrl: string | null; phone: string | null }
@@ -464,6 +467,55 @@ function ChallengeCardComponent({
     onActionComplete?.()
   }
 
+  // W.O. justificado (6.9): o admin marca o atestado de quem teve W.O.; o
+  // resultado não muda, só a conta da penalidade.
+  const walkoverSides = (["challenger", "challenged"] as const).filter((side) =>
+    challenge.status === "completed" &&
+    (side === "challenger" ? challenge.challengerWalkover : challenge.challengedWalkover)
+  )
+  const isJustified = (side: "challenger" | "challenged") =>
+    Boolean(side === "challenger" ? challenge.challengerWalkoverJustified : challenge.challengedWalkoverJustified)
+  const justifiedNames = walkoverSides.filter(isJustified).map((side) => challenge[side].name)
+
+  const handleWalkoverJustified = async (side: "challenger" | "challenged") => {
+    if (!isAdmin) return
+    const name = challenge[side].name
+    const justified = !isJustified(side)
+    const confirmed = await dialog.confirm(
+      justified
+        ? {
+            title: `Atestado de ${name}?`,
+            description:
+              "Com o atestado, este W.O. não conta para a penalidade (2 seguidos e 3 no ano). O resultado do jogo não muda.",
+            confirmLabel: "Marcar atestado",
+          }
+        : {
+            title: `Tirar atestado de ${name}?`,
+            description: "O W.O. volta a contar para a penalidade (2 seguidos e 3 no ano).",
+            confirmLabel: "Tirar atestado",
+            destructive: true,
+          }
+    )
+    if (!confirmed) return
+    setLoading(`justified-${side}`)
+    setError(null)
+    const response = await apiPatch<{ notice: string }>(`/api/challenges/${challenge.id}/walkover-justified`, {
+      side,
+      justified,
+    })
+    setLoading(null)
+    if (!response.ok) {
+      setError(response.message)
+      return
+    }
+    await dialog.alert({
+      title: justified ? "Atestado marcado" : "Atestado retirado",
+      description: response.data.notice,
+    })
+    markChallengesUpdated()
+    onActionComplete?.()
+  }
+
   const openEdit = () => {
     const initialResultType =
       !isAdmin && defaultResultType === "none" ? "score" : defaultResultType
@@ -814,6 +866,11 @@ function ChallengeCardComponent({
           </div>
           {challenge.autoWalkover ? (
             <p className="text-xs text-muted-foreground">Sem resultado no fechamento da rodada.</p>
+          ) : null}
+          {justifiedNames.length ? (
+            <p className="text-xs text-muted-foreground">
+              W.O. justificado (atestado): {justifiedNames.join(" e ")}. Não conta para a penalidade.
+            </p>
           ) : null}
         </div>
 
@@ -1187,6 +1244,19 @@ function ChallengeCardComponent({
                 {isAdmin ? "Editar" : "Editar placar"}
               </Button>
             ) : null}
+            {isAdmin
+              ? walkoverSides.map((side) => (
+                  <Button
+                    key={side}
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleWalkoverJustified(side)}
+                    disabled={loading === `justified-${side}`}
+                  >
+                    {isJustified(side) ? `Tirar atestado de ${challenge[side].name}` : `Atestado de ${challenge[side].name}`}
+                  </Button>
+                ))
+              : null}
             {isAdmin ? (
               <Button
                 size="sm"

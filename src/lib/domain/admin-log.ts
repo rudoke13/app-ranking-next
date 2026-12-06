@@ -31,6 +31,7 @@ export const ADMIN_ACTIONS = [
   "challenge_cancelled",
   "challenge_deleted",
   "pending_unlocked",
+  "walkover_justified",
   // Ranking e rodadas
   "manual_order",
   "month_saved",
@@ -56,6 +57,7 @@ const CHALLENGE_ACTIONS = new Set<AdminActionCode>([
   "challenge_cancelled",
   "challenge_deleted",
   "pending_unlocked",
+  "walkover_justified",
 ])
 const RANKING_ACTIONS = new Set<AdminActionCode>([
   "manual_order",

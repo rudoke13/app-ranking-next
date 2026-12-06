@@ -159,6 +159,10 @@ export function describeAdminAction(input: ActionTextInput): { title: string; li
       const lines = [str(d.status) ? `situação: ${CHALLENGE_STATUS[d.status as string] ?? d.status}` : null, str(d.score) ? `placar ${d.score}` : null]
       return { title: `Desafio excluído · ${challenge}${pair()}`, lines: lines.filter((line): line is string => line !== null) }
     }
+    case "walkover_justified": {
+      const title = d.justified === true ? "W.O. justificado (atestado)" : "Atestado retirado"
+      return { title: `${title}: ${who} · desafio ${challenge}`, lines: str(d.notice) ? [str(d.notice) as string] : [] }
+    }
     case "pending_unlocked": {
       const count = Array.isArray(d.challengeIds) ? d.challengeIds.length : 0
       return { title: `Pendentes destravados: ${who} (${count} ${count === 1 ? "desafio" : "desafios"})`, lines: [] }

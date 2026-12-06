@@ -184,6 +184,8 @@ export async function getPlayerWalkoverPenaltyHistory(
         challenged_id: true,
         challenger_walkover: true,
         challenged_walkover: true,
+        challenger_walkover_justified: true,
+        challenged_walkover_justified: true,
         ...challengeRoundSelect,
       },
     }),
@@ -269,6 +271,8 @@ export async function getAutomaticWalkoverPenaltiesForRound(
       challenged_id: true,
       challenger_walkover: true,
       challenged_walkover: true,
+      challenger_walkover_justified: true,
+      challenged_walkover_justified: true,
       ...challengeRoundSelect,
     },
   })

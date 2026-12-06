@@ -34,6 +34,9 @@ type WalkoverChallenge = {
   challenged_id: number
   challenger_walkover: boolean | null
   challenged_walkover: boolean | null
+  // W.O. justificado (atestado, 6.9): não conta para a penalidade.
+  challenger_walkover_justified?: boolean | null
+  challenged_walkover_justified?: boolean | null
   // Mês do W.O. = mês da rodada do jogo (spec 2026-12-04, R2).
   rounds: { reference_month: Date } | null
 }
@@ -43,8 +46,8 @@ export function walkoversFromChallenges(rows: WalkoverChallenge[]): WalkoverEntr
   for (const row of rows) {
     const month = challengeRoundMonthValue(row)
     if (!month) continue
-    if (row.challenger_walkover) entries.push({ userId: row.challenger_id, month })
-    if (row.challenged_walkover) entries.push({ userId: row.challenged_id, month })
+    if (row.challenger_walkover && !row.challenger_walkover_justified) entries.push({ userId: row.challenger_id, month })
+    if (row.challenged_walkover && !row.challenged_walkover_justified) entries.push({ userId: row.challenged_id, month })
   }
   return entries
 }

@@ -392,6 +392,8 @@ export async function GET(request: Request) {
       challenged_tiebreak: true,
       challenger_walkover: true,
       challenged_walkover: true,
+      challenger_walkover_justified: true,
+      challenged_walkover_justified: true,
       challenger_retired: true,
       challenged_retired: true,
       challenger_id: true,
@@ -648,6 +650,9 @@ export async function GET(request: Request) {
       challengedTiebreak: challenge.challenged_tiebreak ?? null,
       challengerWalkover: Boolean(challenge.challenger_walkover),
       challengedWalkover: Boolean(challenge.challenged_walkover),
+      // W.O. justificado (atestado, 6.9).
+      challengerWalkoverJustified: Boolean(challenge.challenger_walkover_justified),
+      challengedWalkoverJustified: Boolean(challenge.challenged_walkover_justified),
       challengerRetired: Boolean(challenge.challenger_retired),
       challengedRetired: Boolean(challenge.challenged_retired),
       challenger: {

@@ -247,6 +247,8 @@ const loadMonthCalculation = async (rankingId: number, referenceMonth: string) =
       challenged_games: true,
       challenger_walkover: true,
       challenged_walkover: true,
+      challenger_walkover_justified: true,
+      challenged_walkover_justified: true,
       challenger_position_at_challenge: true,
       challenged_position_at_challenge: true,
       played_at: true,
