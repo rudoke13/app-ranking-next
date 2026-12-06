@@ -69,7 +69,7 @@ const brandingMeta: Record<
     field: "faviconUrl",
   },
   pwa: {
-    label: "Icone PWA",
+    label: "Ícone PWA",
     hint: "Recomendado 512x512 em PNG.",
     field: "pwaIconUrl",
   },

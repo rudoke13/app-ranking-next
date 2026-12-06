@@ -2280,7 +2280,7 @@ export default function RankingList() {
                         <p className="text-sm font-semibold text-foreground">
                           {playersData.roundLabels?.[visiblePreview.month]
                             ? `Prévia da ${playersData.roundLabels[visiblePreview.month]}`
-                            : `Previa de ${formatMonthYearPt(visiblePreview.month)}`}
+                            : `Prévia de ${formatMonthYearPt(visiblePreview.month)}`}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           Nada foi gravado ainda. Confira e clique em Salvar.
