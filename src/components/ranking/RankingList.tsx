@@ -52,6 +52,7 @@ import {
 import type { MonthPreview } from "@/lib/domain/round-actions"
 import { cn } from "@/lib/utils"
 import { playerCardClassName, rankingRowActions, rankingRowTone } from "@/lib/ui/ranking-card-class"
+import { playerEditChanges } from "@/lib/ui/player-edit"
 import {
   canChallengeNow,
   challengeBlockReason,
@@ -1406,9 +1407,20 @@ export default function RankingList() {
         membership: {
           id: editingPlayer.membershipId,
           ranking_id: playersData.ranking.id,
-          is_blue_point: editForm.isBluePoint,
-          is_suspended: editForm.isSuspended,
-          is_access_challenge: editForm.isAccessChallenge,
+          // O ponto azul só vai se o admin mudou o campo (o mostrado pode não
+          // ser o gravado depois do prazo do ponto azul).
+          ...playerEditChanges(
+            {
+              isBluePoint: Boolean(editingPlayer.isBluePoint),
+              isSuspended: Boolean(editingPlayer.isSuspended),
+              isAccessChallenge: Boolean(editingPlayer.isAccessChallenge),
+            },
+            {
+              isBluePoint: editForm.isBluePoint,
+              isSuspended: editForm.isSuspended,
+              isAccessChallenge: editForm.isAccessChallenge,
+            }
+          ),
         },
       }
     )
