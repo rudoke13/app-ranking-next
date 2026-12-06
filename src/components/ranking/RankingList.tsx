@@ -700,7 +700,7 @@ export default function RankingList() {
   const [adminActionError, setAdminActionError] = useState<string | null>(null)
   const [adminActionSuccess, setAdminActionSuccess] = useState<string | null>(null)
   const [adminActionLoading, setAdminActionLoading] = useState<
-    "recalculate" | "save" | "rollover" | "restore" | null
+    "recalculate" | "save" | "rollover" | "restore" | "open" | null
   >(null)
   const [monthPreview, setMonthPreview] = useState<{
     rankingId: number
@@ -1734,6 +1734,30 @@ export default function RankingList() {
     setAdminActionLoading(null)
   }, [dialog, playersData, refreshPlayers, visiblePreview])
 
+  // "Abrir agora" da próxima rodada programada (pedido do usuário, 06/12/2026):
+  // mesma ação de Admin → Rodadas; as datas programadas não mudam.
+  const handleOpenRoundNow = useCallback(async () => {
+    if (!playersData || !nextRound) return
+    const confirmed = await dialog.confirm({
+      title: `Abrir a ${nextRound.label} agora?`,
+      description: `${playersData.ranking.name}: a rodada abre já. As datas não mudam: os desafios começam nas datas do ponto azul e dos desafios livres. Para começar antes, mude as datas em Programar rodadas.`,
+      confirmLabel: "Abrir agora",
+    })
+    if (!confirmed) return
+    setAdminActionLoading("open")
+    setAdminActionError(null)
+    setAdminActionSuccess(null)
+    const response = await apiPost<{ message: string }>(`/api/admin/rounds/${nextRound.id}/open`)
+    if (!response.ok) {
+      setAdminActionError(response.message)
+      setAdminActionLoading(null)
+      return
+    }
+    setAdminActionSuccess(response.data.message)
+    await refreshPlayers(playersData.ranking.id, nextRound.referenceMonth, { bypassCache: true })
+    setAdminActionLoading(null)
+  }, [dialog, nextRound, playersData, refreshPlayers])
+
   const categoryCards = useMemo(
     () =>
       rankings.map((category) => (
@@ -2158,6 +2182,21 @@ export default function RankingList() {
                             : nextRound.state === "esperando"
                               ? `, abre quando esta fechar (era ${formatRoundMoment(new Date(nextRound.opensAt))})`
                               : " está atrasada: o ponto azul já passou."}
+                          {nextRound.state === "programada" && canManageAll && !hasOpenRound ? (
+                            <>
+                              {" "}
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="ml-1 h-7 px-2 text-xs"
+                                onClick={handleOpenRoundNow}
+                                disabled={adminActionLoading !== null}
+                              >
+                                {adminActionLoading === "open" ? "Abrindo..." : "Abrir agora"}
+                              </Button>
+                            </>
+                          ) : null}
                           {nextRound.state === "atrasada" && canManageAll ? (
                             <>
                               {" "}

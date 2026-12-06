@@ -12,6 +12,7 @@ import {
   toWindowState,
 } from "@/lib/domain/challenges"
 import { appMonthOf } from "@/lib/app-month"
+import { showsBluePoint } from "@/lib/domain/challenge-eligibility"
 import { challengesInPeriod } from "@/lib/domain/challenge-month"
 import { CATEGORY_RULES_SELECT, categoryAccessFrom, categoryChallengeRange } from "@/lib/domain/category-rules"
 import { db } from "@/lib/db"
@@ -531,9 +532,13 @@ export async function GET(
     is_blue_point: boolean | null
     user_id: number
   } | null) => {
-    if (!membership?.is_blue_point) return false
-    if (isBluePhaseOpen) return true
-    return blueUsersWhoUsedWindow.has(membership.user_id)
+    if (!membership) return false
+    return showsBluePoint({
+      hasBluePoint: Boolean(membership.is_blue_point),
+      roundOpen: Boolean(openRound),
+      bluePhaseOpen: isBluePhaseOpen,
+      usedBlueWindow: blueUsersWhoUsedWindow.has(membership.user_id),
+    })
   }
 
   const summaryTargetUserIdList = memberships

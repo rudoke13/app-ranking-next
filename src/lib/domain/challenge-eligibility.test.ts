@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import {
@@ -7,6 +8,7 @@ import {
   challengeableNow,
   challengeTypeAllowed,
   showChallengeTo,
+  showsBluePoint,
   type ChallengeRules,
   type ChallengeTarget,
   type ChallengeViewer,
@@ -210,4 +212,22 @@ test("motivo aparece se, e só se, o botão não está liberado", () => {
                       checked += 1
                     }
   assert.ok(checked > 10_000)
+})
+
+// Marca azul no Ranking (pedido do usuário, 06/12/2026): sem rodada aberta,
+// já mostra quem terá o ponto azul na próxima rodada.
+test("marca azul: sem rodada aberta mostra quem terá o ponto azul na próxima", () => {
+  const base = { hasBluePoint: true, roundOpen: false, bluePhaseOpen: false, usedBlueWindow: false }
+  assert.equal(showsBluePoint(base), true)
+  assert.equal(showsBluePoint({ ...base, hasBluePoint: false }), false)
+  assert.equal(showsBluePoint({ ...base, roundOpen: true, bluePhaseOpen: true }), true)
+  assert.equal(showsBluePoint({ ...base, roundOpen: true }), false)
+  assert.equal(showsBluePoint({ ...base, roundOpen: true, usedBlueWindow: true }), true)
+  assert.equal(showsBluePoint({ ...base, hasBluePoint: false, roundOpen: true, bluePhaseOpen: true }), false)
+})
+
+test("Ranking usa a mesma regra da marca azul (forma)", () => {
+  const route = readFileSync(new URL("../../app/api/rankings/[id]/players/route.ts", import.meta.url), "utf8")
+  assert.match(route, /showsBluePoint\(\{/)
+  assert.match(route, /roundOpen: Boolean\(openRound\)/)
 })

@@ -145,3 +145,17 @@ export function challengeBlockReason(
   }
   return null
 }
+
+// Marca azul no Ranking. Sem rodada aberta: quem terá o ponto azul na próxima
+// rodada (pedido do usuário, 06/12/2026). Com a rodada aberta: todos durante a
+// janela do ponto azul e, depois dela, só quem usou.
+export function showsBluePoint(input: {
+  hasBluePoint: boolean
+  roundOpen: boolean
+  bluePhaseOpen: boolean
+  usedBlueWindow: boolean
+}): boolean {
+  if (!input.hasBluePoint) return false
+  if (!input.roundOpen || input.bluePhaseOpen) return true
+  return input.usedBlueWindow
+}

@@ -144,3 +144,14 @@ test("Programar datas: nomes do regulamento e aplicar às outras categorias (6.4
   assert.match(page, /sameDates && sameDates\.skipped\.length > 0 \?/)
   assert.doesNotMatch(page, /sameDates\.names\.length > 0 && sameDates\.skipped\.length > 0/)
 })
+
+// Pedido do usuário (06/12/2026): o "Abrir agora" também no quadro
+// "Administração da rodada" do Ranking. Abre com as datas programadas (as
+// datas não mudam), só para o admin, e só para a rodada programada.
+test("Ranking: Abrir agora na próxima rodada programada (forma)", () => {
+  const list = readFileSync(new URL("../../components/ranking/RankingList.tsx", import.meta.url), "utf8")
+  assert.match(list, /`\/api\/admin\/rounds\/\$\{nextRound\.id\}\/open`/)
+  assert.match(list, /nextRound\.state === "programada" && canManageAll && !hasOpenRound/)
+  assert.ok(list.includes("As datas não mudam"), "o aviso diz que as datas não mudam")
+  assert.match(list, /adminActionLoading === "open"/)
+})
