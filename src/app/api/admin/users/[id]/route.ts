@@ -291,7 +291,7 @@ export async function PATCH(
     }
   }
 
-  // A própria senha/e-mail só mudam pelo Perfil, que pede a senha atual.
+  // A própria senha/e-mail só mudam em Minha conta, que pede a senha atual.
   const isSelf = userId === Number(session.userId)
   const wantsPassword =
     Boolean(parsed.data.password?.trim()) ||
@@ -303,7 +303,7 @@ export async function PATCH(
     return NextResponse.json(
       {
         ok: false,
-        message: "Para alterar sua própria senha ou e-mail, use a tela Perfil.",
+        message: "Para alterar sua própria senha ou e-mail, use Minha conta.",
       },
       { status: 400 }
     )

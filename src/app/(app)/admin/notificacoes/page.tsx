@@ -2,13 +2,14 @@ import { redirect } from "next/navigation"
 
 import SectionTitle from "@/components/app/SectionTitle"
 import RemovalRequestsAdmin from "@/components/admin/RemovalRequestsAdmin"
+import { homePathFor } from "@/lib/admin-routes"
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { hasAdminAccess } from "@/lib/domain/permissions"
 
 export default async function AdminNotificacoesPage() {
   const session = await getSessionFromCookies()
   if (!hasAdminAccess(session)) {
-    redirect("/dashboard")
+    redirect(homePathFor(session?.role))
   }
 
   return (

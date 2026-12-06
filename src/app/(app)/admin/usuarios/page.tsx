@@ -1688,7 +1688,7 @@ export default function AdminUsuariosPage() {
                       ) : null}
                       {editingId === viewerId ? (
                         <p className="text-xs text-muted-foreground md:col-span-2">
-                          Para alterar sua própria senha ou e-mail, use a tela Perfil.
+                          Para alterar sua própria senha ou e-mail, use Minha conta.
                         </p>
                       ) : (
                         <>

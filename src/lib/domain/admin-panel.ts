@@ -33,6 +33,8 @@ export function adminPanelView(input: {
   categories: PanelCategoryInput[]
   // null: quem vê não é admin (o colaborador não cuida dos pedidos).
   pendingRemovals: number | null
+  // Só o admin muda as datas das rodadas; o colaborador avisa o admin.
+  canEditRounds?: boolean
   now: Date
 }): AdminPanelView {
   const pending: PanelPending[] = []
@@ -55,7 +57,9 @@ export function adminPanelView(input: {
   for (const { summary, next } of input.categories) {
     if (next?.state === "atrasada") {
       pending.push({
-        text: `${summary.name}: a ${next.label} está atrasada (o ponto azul já passou). Ajuste as datas em Rodadas.`,
+        text: `${summary.name}: a ${next.label} está atrasada (o ponto azul já passou). ${
+          input.canEditRounds === false ? "Avise o admin para ajustar as datas." : "Ajuste as datas em Rodadas."
+        }`,
         href: "/admin/rodadas",
       })
     }

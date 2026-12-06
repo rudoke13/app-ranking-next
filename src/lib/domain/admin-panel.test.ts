@@ -122,3 +122,26 @@ test("Painel: a pendência de prazo vem antes da de datas, na ordem das categori
     ["/admin/notificacoes", "/ranking?categoria=1", "/admin/rodadas"]
   )
 })
+
+// Pedido do usuário (06/12/2026): o colaborador não muda datas (só o admin);
+// a pendência dele diz para avisar o admin.
+test("Painel do colaborador: rodada atrasada pede para avisar o admin", () => {
+  const view = adminPanelView({
+    categories: [
+      category({
+        open: null,
+        summary: { id: 2, name: "Feminino A", roundMonth: null, roundLabel: null, activePlayers: 20, pendingCount: 0 },
+        next: { label: "1ª rodada de 2027 · janeiro", opensAt: new Date("2026-12-01T11:00:00Z"), state: "atrasada" },
+      }),
+    ],
+    pendingRemovals: null,
+    canEditRounds: false,
+    now,
+  })
+  assert.deepEqual(view.pending, [
+    {
+      text: "Feminino A: a 1ª rodada de 2027 · janeiro está atrasada (o ponto azul já passou). Avise o admin para ajustar as datas.",
+      href: "/admin/rodadas",
+    },
+  ])
+})

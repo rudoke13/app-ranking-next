@@ -21,9 +21,11 @@ const MIN_LENGTH = 6
 type CreatePasswordFormProps = {
   appName: string
   logoUrl?: string | null
+  // Página inicial do papel: Painel para a equipe, Geral para o jogador.
+  homePath: string
 }
 
-export default function CreatePasswordForm({ appName, logoUrl }: CreatePasswordFormProps) {
+export default function CreatePasswordForm({ appName, logoUrl, homePath }: CreatePasswordFormProps) {
   const router = useRouter()
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
@@ -46,6 +48,8 @@ export default function CreatePasswordForm({ appName, logoUrl }: CreatePasswordF
     }
 
     setLoading(true)
+    // Indo para a próxima página: o botão fica ocupado até ela abrir.
+    let navigating = false
     try {
       const response = await fetch("/api/auth/change-password", {
         method: "POST",
@@ -61,19 +65,20 @@ export default function CreatePasswordForm({ appName, logoUrl }: CreatePasswordF
         setError(payload?.message ?? "Não foi possível salvar a senha.")
         return
       }
-      router.replace("/dashboard")
-      router.refresh()
+      // Página inteira, direto à página inicial do papel.
+      navigating = true
+      window.location.assign(homePath)
     } catch {
       setError("Não foi possível salvar a senha.")
     } finally {
-      setLoading(false)
+      if (!navigating) setLoading(false)
     }
   }
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => null)
-    router.replace("/login")
-    router.refresh()
+    // Como o Sair do topo: recarrega a página inteira.
+    window.location.assign("/login")
   }
 
   const renderPasswordField = (

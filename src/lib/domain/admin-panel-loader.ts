@@ -34,5 +34,5 @@ export async function loadAdminPanel(session: SessionPayload, now: Date): Promis
     ? await countPendingRemovalRequests().catch(() => 0)
     : null
 
-  return adminPanelView({ categories, pendingRemovals, now })
+  return adminPanelView({ categories, pendingRemovals, canEditRounds: hasAdminAccess(session), now })
 }

@@ -36,6 +36,8 @@ test("Painel: página com pendências, categorias e atalhos (forma)", () => {
   }
   // Pedidos de saída: só o admin (o colaborador não abre essa tela).
   assert.match(loader, /hasAdminAccess\(session\)/)
+  // Só o admin muda datas de rodada.
+  assert.match(loader, /canEditRounds: hasAdminAccess\(session\)/)
 })
 
 test("Mais e Minha conta existem; a conta tem os dados e a senha (forma)", () => {
@@ -77,4 +79,33 @@ test("páginas novas existem", () => {
   for (const path of ["../../app/(app)/admin/page.tsx", "../../app/(app)/admin/mais/page.tsx", "../../app/(app)/admin/conta/page.tsx"]) {
     assert.ok(existsSync(new URL(path, import.meta.url)), path)
   }
+})
+
+// Pedido do usuário (06/12/2026): a equipe troca a própria senha em
+// "Minha conta"; o texto antigo mandava para o Perfil.
+test("Usuários: a própria senha e o e-mail mudam em Minha conta (texto)", () => {
+  const users = source("../../app/(app)/admin/usuarios/page.tsx")
+  const route = source("../../app/api/admin/users/[id]/route.ts")
+  for (const file of [users, route]) {
+    assert.ok(file.includes("Para alterar sua própria senha ou e-mail, use Minha conta."))
+    assert.ok(!file.includes("use a tela Perfil"))
+  }
+})
+
+// Pedido do usuário (06/12/2026): sem passar pelo Geral; cada um vai direto à
+// página inicial do seu papel.
+test("telas que barram ou terminam mandam direto à página inicial do papel (forma)", () => {
+  for (const path of ["../../app/(app)/admin/ponto-azul/page.tsx", "../../app/(app)/admin/notificacoes/page.tsx"]) {
+    const page = source(path)
+    assert.match(page, /redirect\(homePathFor\(session\?\.role\)\)/, path)
+    assert.ok(!page.includes('redirect("/dashboard")'), path)
+  }
+  const createPage = source("../../app/(public)/criar-senha/page.tsx")
+  assert.match(createPage, /redirect\(homePathFor\(session\.role\)\)/)
+  assert.match(createPage, /homePath=\{homePathFor\(session\.role\)\}/)
+  const form = source("../../components/auth/CreatePasswordForm.tsx")
+  assert.ok(!form.includes('"/dashboard"'), "o formulário ainda manda para o Geral")
+  assert.match(form, /window\.location\.assign\(homePath\)/)
+  // Sair daqui também recarrega a página, como o Sair do topo.
+  assert.match(form, /window\.location\.assign\("\/login"\)/)
 })

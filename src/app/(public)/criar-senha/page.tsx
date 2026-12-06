@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 
 import CreatePasswordForm from "@/components/auth/CreatePasswordForm"
+import { homePathFor } from "@/lib/admin-routes"
 import { getSessionFromCookies } from "@/lib/auth/session"
 import { getAppBranding } from "@/lib/branding"
 
@@ -13,9 +14,15 @@ export default async function CreatePasswordPage() {
     redirect("/login")
   }
   if (!session.mustResetPassword) {
-    redirect("/dashboard")
+    redirect(homePathFor(session.role))
   }
 
   const branding = await getAppBranding()
-  return <CreatePasswordForm appName={branding.appName} logoUrl={branding.logoUrl} />
+  return (
+    <CreatePasswordForm
+      appName={branding.appName}
+      logoUrl={branding.logoUrl}
+      homePath={homePathFor(session.role)}
+    />
+  )
 }
