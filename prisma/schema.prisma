@@ -66,6 +66,9 @@ model challenges {
   challenged_walkover                   Boolean?              @default(false)
   challenger_retired                    Boolean?              @default(false)
   challenged_retired                    Boolean?              @default(false)
+  challenger_walkover_justified         Boolean               @default(false)
+  challenged_walkover_justified         Boolean               @default(false)
+  deadline_reminder_sent_at             DateTime?             @db.Timestamp(3)
   challenger_position_at_challenge      Int?
   challenged_position_at_challenge      Int?
   winner                                challenges_winner?
@@ -96,23 +99,23 @@ model challenges {
 }
 
 model ranking_memberships {
-  id                  Int      @id @default(autoincrement())
+  id                  Int       @id @default(autoincrement())
   ranking_id          Int
   user_id             Int
   position            Int?
-  points              Int?     @default(0)
-  is_blue_point       Boolean? @default(false)
-  is_access_challenge Boolean  @default(false)
-  is_locked           Boolean? @default(false)
-  is_suspended        Boolean? @default(false)
+  points              Int?      @default(0)
+  is_blue_point       Boolean?  @default(false)
+  is_access_challenge Boolean   @default(false)
+  is_locked           Boolean?  @default(false)
+  is_suspended        Boolean?  @default(false)
   license_position    Int?
   // Volta da licença marcada pelo jogador ("below" | "challenge"), aplicada na
   // abertura da próxima rodada. Spec 2026-12-04-volta-licenca-design.md;
   // colunas criadas por prisma/license_return.sql.
   return_mode         String?
   return_requested_at DateTime?
-  rankings            rankings @relation(fields: [ranking_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  users               users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  rankings            rankings  @relation(fields: [ranking_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users               users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([ranking_id, user_id])
   @@index([user_id])
@@ -150,13 +153,17 @@ model ranking_snapshots {
 }
 
 model rankings {
-  id                        Int                     @id @default(autoincrement())
+  id                        Int                        @id @default(autoincrement())
   name                      String
-  slug                      String                  @unique
+  slug                      String                     @unique
   description               String?
-  is_active                 Boolean                 @default(true)
-  only_for_enrolled_players Boolean                 @default(false)
-  created_at                DateTime?               @default(now())
+  is_active                 Boolean                    @default(true)
+  only_for_enrolled_players Boolean                    @default(false)
+  challenge_range           Int                        @default(10)
+  has_access_challenge      Boolean                    @default(false)
+  access_from_position      Int?
+  in_close_all              Boolean                    @default(false)
+  created_at                DateTime?                  @default(now())
   blue_point_history        blue_point_history[]
   challenges                challenges[]
   collaborator_rankings     collaborator_rankings[]
@@ -214,36 +221,36 @@ model rounds {
 }
 
 model users {
-  id                                          Int                     @id @default(autoincrement())
-  role                                        users_role              @default(player)
+  id                                          Int                        @id @default(autoincrement())
+  role                                        users_role                 @default(player)
   gender                                      users_gender?
   first_name                                  String
   last_name                                   String
   nickname                                    String?
-  email                                       String                  @unique
+  email                                       String                     @unique
   phone                                       String?
   birth_date                                  DateTime?
   password_hash                               String
-  must_reset_password                         Boolean                 @default(false)
+  must_reset_password                         Boolean                    @default(false)
   password_reset_token                        String?
   password_reset_expires_at                   DateTime?
-  sessionToken                                String?                 @map("session_token")
-  avatarUrl                                   String?                 @map("avatar_path")
-  created_at                                  DateTime?               @default(now())
+  sessionToken                                String?                    @map("session_token")
+  avatarUrl                                   String?                    @map("avatar_path")
+  created_at                                  DateTime?                  @default(now())
   updated_at                                  DateTime?
   blue_point_history                          blue_point_history[]
   challenge_events                            challenge_events[]
-  challenges_challenges_challenged_idTousers  challenges[]            @relation("challenges_challenged_idTousers")
-  challenges_challenges_challenger_idTousers  challenges[]            @relation("challenges_challenger_idTousers")
+  challenges_challenges_challenged_idTousers  challenges[]               @relation("challenges_challenged_idTousers")
+  challenges_challenges_challenger_idTousers  challenges[]               @relation("challenges_challenger_idTousers")
   collaborator_rankings                       collaborator_rankings[]
-  app_settings                                app_settings[]          @relation("app_settings_user")
+  app_settings                                app_settings[]             @relation("app_settings_user")
   notifications                               notifications[]
   ranking_removal_requests                    ranking_removal_requests[]
   ranking_memberships                         ranking_memberships[]
   ranking_snapshots                           ranking_snapshots[]
-  rounds_rounds_featured_challenged_idTousers rounds[]                @relation("rounds_featured_challenged_idTousers")
-  rounds_rounds_featured_challenger_idTousers rounds[]                @relation("rounds_featured_challenger_idTousers")
-  rounds_rounds_updated_byTousers             rounds[]                @relation("rounds_updated_byTousers")
+  rounds_rounds_featured_challenged_idTousers rounds[]                   @relation("rounds_featured_challenged_idTousers")
+  rounds_rounds_featured_challenger_idTousers rounds[]                   @relation("rounds_featured_challenger_idTousers")
+  rounds_rounds_updated_byTousers             rounds[]                   @relation("rounds_updated_byTousers")
 }
 
 model app_settings {
@@ -383,6 +390,7 @@ enum notification_type {
   removal_requested
   removal_approved
   removal_rejected
+  match_deadline_reminder
 }
 
 enum removal_request_status {
